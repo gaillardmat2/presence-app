@@ -21,15 +21,23 @@ services:
         value: prod
 
       # Base PostgreSQL geree par Render (bloc databases ci-dessous).
-      - key: DATABASE_URL
+      - key: DB_HOST
         fromDatabase:
           name: presences-db
-          property: connectionString
-      - key: DATABASE_USER
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: presences-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: presences-db
+          property: database
+      - key: DB_USER
         fromDatabase:
           name: presences-db
           property: user
-      - key: DATABASE_PASSWORD
+      - key: DB_PASSWORD
         fromDatabase:
           name: presences-db
           property: password
