@@ -1,0 +1,30 @@
+# Profil de developpement : base H2 sur fichier, donnees de demonstration,
+# aucun envoi d'e-mail reel (les messages partent dans les logs).
+spring:
+  datasource:
+    url: jdbc:h2:file:./data/presences;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: update
+    database-platform: org.hibernate.dialect.H2Dialect
+  flyway:
+    enabled: false
+  h2:
+    console:
+      enabled: true
+      path: /h2
+
+app:
+  base-url: http://localhost:8080
+  mail:
+    enabled: false
+
+presences:
+  demo-data: true
+
+logging:
+  level:
+    fr.clubsportif.presences: DEBUG

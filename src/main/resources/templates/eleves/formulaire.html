@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Fiche élève')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${group.name}">Groupe</div>
+            <h1 th:text="${studentForm.id == null} ? 'Nouvel élève' : 'Modifier la fiche'">Nouvel élève</h1>
+        </div>
+    </div>
+
+    <form method="post" th:object="${studentForm}"
+          th:action="${studentForm.id == null} ? @{/eleves/nouveau} : @{'/eleves/' + ${studentForm.id} + '/modifier'}">
+
+        <input type="hidden" th:field="*{id}">
+        <input type="hidden" th:field="*{groupId}">
+
+        <div class="card" style="margin-bottom: 16px">
+            <div class="card-head">Identité</div>
+            <div class="card-body">
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="firstName">Prénom</label>
+                        <input type="text" id="firstName" th:field="*{firstName}" required>
+                        <span class="field-error" th:if="${#fields.hasErrors('firstName')}"
+                              th:errors="*{firstName}"></span>
+                    </div>
+                    <div class="field">
+                        <label for="lastName">Nom</label>
+                        <input type="text" id="lastName" th:field="*{lastName}" required>
+                        <span class="field-error" th:if="${#fields.hasErrors('lastName')}"
+                              th:errors="*{lastName}"></span>
+                    </div>
+                    <div class="field">
+                        <label for="birthDate">Date de naissance</label>
+                        <input type="date" id="birthDate" th:field="*{birthDate}">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card card-accent" style="margin-bottom: 16px">
+            <div class="card-body">
+                <p style="margin: 0; font-size: 14px; color: var(--text-second); line-height: 1.6">
+                    Les coordonnées sont facultatives à la création : notez ce que vous avez sous la main.
+                    L'application les réclamera d'elle-même dès qu'un élève cumulera des absences, pour que
+                    personne n'ait à chercher un numéro dans l'urgence.
+                </p>
+            </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 16px">
+            <div class="card-head">Coordonnées</div>
+            <div class="card-body">
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="guardianName">Responsable légal</label>
+                        <input type="text" id="guardianName" th:field="*{guardianName}"
+                               placeholder="Prénom et nom du parent">
+                    </div>
+                    <div class="field">
+                        <label for="guardianPhone">Téléphone du responsable</label>
+                        <input type="tel" id="guardianPhone" th:field="*{guardianPhone}">
+                    </div>
+                    <div class="field">
+                        <label for="guardianEmail">E-mail du responsable</label>
+                        <input type="email" id="guardianEmail" th:field="*{guardianEmail}">
+                        <span class="field-error" th:if="${#fields.hasErrors('guardianEmail')}"
+                              th:errors="*{guardianEmail}"></span>
+                    </div>
+                    <div class="field">
+                        <label for="studentPhone">Téléphone de l'élève</label>
+                        <input type="tel" id="studentPhone" th:field="*{studentPhone}">
+                    </div>
+                    <div class="field">
+                        <label for="studentEmail">E-mail de l'élève</label>
+                        <input type="email" id="studentEmail" th:field="*{studentEmail}">
+                        <span class="field-error" th:if="${#fields.hasErrors('studentEmail')}"
+                              th:errors="*{studentEmail}"></span>
+                    </div>
+                    <div class="field full">
+                        <label for="notes">Notes</label>
+                        <textarea id="notes" th:field="*{notes}"
+                                  placeholder="Consigne du club, allergie signalée par la famille, autorisation de sortie…"></textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button class="btn btn-accent" type="submit">Enregistrer</button>
+            <a class="btn btn-outline" href="/eleves">Annuler</a>
+        </div>
+    </form>
+
+    <div class="section" th:if="${studentForm.id != null}">
+        <form method="post" th:action="@{'/eleves/' + ${studentForm.id} + '/desactiver'}"
+              onsubmit="return confirm('Retirer cet élève du groupe ? Son historique de présence est conservé.');">
+            <button class="btn btn-danger-outline" type="submit">Retirer du groupe</button>
+        </form>
+        <p class="hint" style="margin-top: 8px">
+            L'élève disparaît des appels à venir, mais reste dans le registre des séances passées.
+        </p>
+    </div>
+
+</main>
+
+<nav th:replace="~{fragments/layout :: bottomnav('eleves')}"></nav>
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script src="/js/app.js"></script>
+
+</body>
+</html>

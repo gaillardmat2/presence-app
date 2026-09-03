@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Fiche moniteur')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{fragments/adminnav :: nav('moniteurs')}"></nav>
+
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${club.name}">Club</div>
+            <h1 th:text="${monitorForm.id == null} ? 'Nouveau moniteur' : 'Modifier le moniteur'">Nouveau moniteur</h1>
+        </div>
+    </div>
+
+    <div class="card" th:if="${monitor != null}" style="margin-bottom: 16px">
+        <div class="card-body">
+            <div class="contact-row">
+                <span class="contact-label">État du compte</span>
+                <span th:if="${monitor.registered}">Activé</span>
+                <span th:unless="${monitor.registered}">Lien d'inscription non utilisé</span>
+            </div>
+            <div class="contact-row">
+                <span class="contact-label">Dernière connexion</span>
+                <span th:if="${monitor.lastLoginAt != null}"
+                      th:text="${#temporals.format(monitor.lastLoginAt, 'dd/MM/yyyy HH:mm')}">—</span>
+                <span th:if="${monitor.lastLoginAt == null}">Jamais</span>
+            </div>
+        </div>
+    </div>
+
+    <form method="post" th:action="@{/admin/moniteurs}" th:object="${monitorForm}">
+        <input type="hidden" th:field="*{id}">
+        <input type="hidden" th:field="*{clubId}">
+
+        <div class="card" style="margin-bottom: 16px">
+            <div class="card-head">Identité</div>
+            <div class="card-body">
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="firstName">Prénom</label>
+                        <input type="text" id="firstName" th:field="*{firstName}" required>
+                        <span class="field-error" th:if="${#fields.hasErrors('firstName')}"
+                              th:errors="*{firstName}"></span>
+                    </div>
+                    <div class="field">
+                        <label for="lastName">Nom</label>
+                        <input type="text" id="lastName" th:field="*{lastName}" required>
+                        <span class="field-error" th:if="${#fields.hasErrors('lastName')}"
+                              th:errors="*{lastName}"></span>
+                    </div>
+                    <div class="field">
+                        <label for="email">Adresse e-mail</label>
+                        <input type="email" id="email" th:field="*{email}" required>
+                        <span class="hint">C'est son identifiant de connexion.</span>
+                        <span class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></span>
+                    </div>
+                    <div class="field">
+                        <label for="phone">Téléphone</label>
+                        <input type="tel" id="phone" th:field="*{phone}">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 16px">
+            <div class="card-head">Rattachement et droits</div>
+            <div class="card-body">
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="groupId">Groupe</label>
+                        <select id="groupId" th:field="*{groupId}">
+                            <option th:value="${null}">Aucun groupe</option>
+                            <option th:each="g : ${groups}" th:value="${g.id}" th:text="${g.name}">Groupe</option>
+                        </select>
+                        <span class="hint">Un moniteur n'appartient qu'à un seul groupe.</span>
+                    </div>
+                    <div class="field">
+                        <label for="role">Rôle</label>
+                        <select id="role" th:field="*{role}">
+                            <option th:each="r : ${roles}" th:value="${r.name()}" th:text="${r.label}">Rôle</option>
+                        </select>
+                        <span class="hint">
+                            Un administrateur de club accède à cette interface et agit sur tous les groupes du club.
+                        </span>
+                    </div>
+                </div>
+
+                <div class="checkbox">
+                    <input type="checkbox" id="enabled" th:field="*{enabled}">
+                    <label for="enabled">Compte actif</label>
+                </div>
+
+                <div class="checkbox" th:if="${monitorForm.id == null}">
+                    <input type="checkbox" id="sendInvitation" th:field="*{sendInvitation}">
+                    <label for="sendInvitation">Envoyer tout de suite le lien d'inscription par e-mail</label>
+                </div>
+                <p class="hint" th:if="${monitorForm.id == null}">
+                    C'est le seul moyen pour un moniteur de créer son mot de passe et d'accéder à l'application.
+                </p>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button class="btn btn-accent" type="submit">Enregistrer</button>
+            <a class="btn btn-outline" href="/admin/moniteurs">Annuler</a>
+        </div>
+    </form>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script src="/js/app.js"></script>
+
+</body>
+</html>

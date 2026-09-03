@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Fiche club')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{fragments/adminnav :: nav('clubs')}"></nav>
+
+    <div class="page-head">
+        <div>
+            <h1 th:text="${clubForm.id == null} ? 'Nouveau club' : 'Modifier le club'">Nouveau club</h1>
+        </div>
+    </div>
+
+    <form method="post" th:action="@{/admin/clubs}" th:object="${clubForm}">
+        <input type="hidden" th:field="*{id}">
+
+        <div class="card" style="margin-bottom: 16px">
+            <div class="card-body">
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="name">Nom du club</label>
+                        <input type="text" id="name" th:field="*{name}" required>
+                        <span class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></span>
+                    </div>
+                    <div class="field">
+                        <label for="city">Ville</label>
+                        <input type="text" id="city" th:field="*{city}">
+                    </div>
+                    <div class="field">
+                        <label for="contactEmail">E-mail de contact</label>
+                        <input type="email" id="contactEmail" th:field="*{contactEmail}">
+                        <span class="field-error" th:if="${#fields.hasErrors('contactEmail')}"
+                              th:errors="*{contactEmail}"></span>
+                    </div>
+                    <div class="field">
+                        <label for="absenceThresholdWeeks">Seuil d'absences</label>
+                        <input type="number" id="absenceThresholdWeeks" th:field="*{absenceThresholdWeeks}"
+                               min="1" max="20">
+                        <span class="hint">
+                            Nombre de séances consécutives sans présence déclenchant une alerte.
+                            Laisser vide pour utiliser le seuil défini par l'administrateur système.
+                        </span>
+                        <span class="field-error" th:if="${#fields.hasErrors('absenceThresholdWeeks')}"
+                              th:errors="*{absenceThresholdWeeks}"></span>
+                    </div>
+                </div>
+
+                <div class="checkbox">
+                    <input type="checkbox" id="active" th:field="*{active}">
+                    <label for="active">Club actif</label>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button class="btn btn-accent" type="submit">Enregistrer</button>
+            <a class="btn btn-outline" href="/admin/clubs">Annuler</a>
+        </div>
+    </form>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script src="/js/app.js"></script>
+
+</body>
+</html>

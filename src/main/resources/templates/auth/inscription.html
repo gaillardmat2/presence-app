@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Activation du compte')}"></head>
+<body>
+
+<div class="auth-shell">
+    <div class="auth-card">
+
+        <div class="auth-brand">
+            <span class="brand-mark">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#0d1117" stroke-width="3"
+                     stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>
+            </span>
+            <span class="brand-name">PRÉSENCES</span>
+        </div>
+
+        <!-- Lien expiré -->
+        <div th:if="${expired}">
+            <div class="flash flash-error">Ce lien d'inscription a expiré.</div>
+            <p class="auth-lead">
+                Demandez à un administrateur de votre club de vous renvoyer un lien depuis l'interface
+                d'administration.
+            </p>
+            <a class="btn btn-outline btn-lg btn-block" href="/login">Retour à la connexion</a>
+        </div>
+
+        <!-- Activation -->
+        <div th:unless="${expired}">
+            <p class="auth-lead">
+                Bienvenue <strong th:text="${monitor.firstName}">Prénom</strong>.
+                Choisissez votre mot de passe pour activer votre compte.
+            </p>
+
+            <div class="card" style="margin-bottom: 18px">
+                <div class="card-body">
+                    <div class="contact-row">
+                        <span class="contact-label">Nom</span>
+                        <span th:text="${monitor.fullName}">Nom</span>
+                    </div>
+                    <div class="contact-row">
+                        <span class="contact-label">E-mail</span>
+                        <span th:text="${monitor.email}">e-mail</span>
+                    </div>
+                    <div class="contact-row">
+                        <span class="contact-label">Club</span>
+                        <span th:text="${monitor.club.name}">Club</span>
+                    </div>
+                    <div class="contact-row" th:if="${monitor.group != null}">
+                        <span class="contact-label">Groupe</span>
+                        <span th:text="${monitor.group.name}">Groupe</span>
+                    </div>
+                </div>
+            </div>
+
+            <form method="post" th:action="@{'/inscription/' + ${token}}" th:object="${passwordForm}">
+                <div class="field">
+                    <label for="password">Mot de passe</label>
+                    <input type="password" id="password" th:field="*{password}"
+                           autocomplete="new-password" required autofocus>
+                    <span class="hint">10 caractères minimum.</span>
+                    <span class="field-error" th:if="${#fields.hasErrors('password')}"
+                          th:errors="*{password}"></span>
+                </div>
+
+                <div class="field">
+                    <label for="confirmation">Confirmation</label>
+                    <input type="password" id="confirmation" th:field="*{confirmation}"
+                           autocomplete="new-password" required>
+                    <span class="field-error" th:if="${#fields.hasErrors('confirmation')}"
+                          th:errors="*{confirmation}"></span>
+                </div>
+
+                <button class="btn btn-accent btn-lg btn-block" type="submit">ACTIVER MON COMPTE</button>
+            </form>
+        </div>
+
+    </div>
+</div>
+
+</body>
+</html>

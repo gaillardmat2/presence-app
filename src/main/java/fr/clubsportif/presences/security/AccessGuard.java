@@ -1,0 +1,112 @@
+package fr.clubsportif.presences.security;
+
+import fr.clubsportif.presences.domain.Club;
+import fr.clubsportif.presences.domain.Monitor;
+import fr.clubsportif.presences.domain.Student;
+import fr.clubsportif.presences.domain.TrainingGroup;
+import fr.clubsportif.presences.repository.StudentRepository;
+import fr.clubsportif.presences.repository.TrainingGroupRepository;
+import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
+
+/**
+ * Regles d'acces metier, appelees explicitement par les services et les
+ * controleurs. Regle de base : un moniteur ne voit que son groupe ; un
+ * administrateur voit tout son club ; un sysadmin voit tous les clubs.
+ */
+@Component("guard")
+public class AccessGuard {
+
+    private final CurrentUser currentUser;
+    private final TrainingGroupRepository groupRepository;
+    private final StudentRepository studentRepository;
+
+    public AccessGuard(CurrentUser currentUser,
+                       TrainingGroupRepository groupRepository,
+                       StudentRepository studentRepository) {
+        this.currentUser = currentUser;
+        this.groupRepository = groupRepository;
+        this.studentRepository = studentRepository;
+    }
+
+    /** Acces en lecture et en pointage sur un groupe. */
+    public boolean canAccessGroup(Long groupId) {
+        if (groupId == null) {
+            return false;
+        }
+        MonitorPrincipal principal = currentUser.principal().orElse(null);
+        if (principal == null) {
+            return false;
+        }
+        if (principal.isSysadmin()) {
+            return true;
+        }
+        TrainingGroup group = groupRepository.findById(groupId).orElse(null);
+        if (group == null) {
+            return false;
+        }
+        Club club = group.getClub();
+        boolean sameClub = club != null && club.getId().equals(principal.getClubId());
+        if (principal.isAdmin()) {
+            return sameClub;
+        }
+        return sameClub && groupId.equals(principal.getGroupId());
+    }
+
+    /** Meme regle, mais leve une 403 au lieu de renvoyer false. */
+    public void requireGroupAccess(Long groupId) {
+        if (!canAccessGroup(groupId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Ce groupe ne vous est pas accessible");
+        }
+    }
+
+    public boolean canAccessStudent(Long studentId) {
+        Student student = studentRepository.findById(studentId).orElse(null);
+        return student != null && canAccessGroup(student.getGroup().getId());
+    }
+
+    public void requireStudentAccess(Long studentId) {
+        if (!canAccessStudent(studentId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cet eleve ne vous est pas accessible");
+        }
+    }
+
+    /** Un administrateur de club ne sort pas de son club, un sysadmin oui. */
+    public boolean canAccessClub(Long clubId) {
+        MonitorPrincipal principal = currentUser.principal().orElse(null);
+        if (principal == null || clubId == null) {
+            return false;
+        }
+        return principal.isSysadmin() || clubId.equals(principal.getClubId());
+    }
+
+    public void requireClubAccess(Long clubId) {
+        if (!canAccessClub(clubId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Ce club ne vous est pas accessible");
+        }
+    }
+
+    public void requireSysadmin() {
+        MonitorPrincipal principal = currentUser.principal().orElse(null);
+        if (principal == null || !principal.isSysadmin()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Reserve a l'administrateur systeme");
+        }
+    }
+
+    /**
+     * Hors interface d'administration, meme un administrateur est limite a son
+     * propre groupe : c'est la regle 7 du cahier des charges.
+     */
+    public void requireOwnGroup(Long groupId) {
+        MonitorPrincipal principal = currentUser.principal().orElse(null);
+        if (principal == null || groupId == null || !groupId.equals(principal.getGroupId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Hors de l'administration, vous n'agissez que sur votre propre groupe");
+        }
+    }
+
+    public Monitor monitor() {
+        return currentUser.requireMonitor();
+    }
+}

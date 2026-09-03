@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Élèves')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{fragments/adminnav :: nav('eleves')}"></nav>
+
+    <div class="page-head">
+        <div>
+            <h1>Élèves</h1>
+            <div class="subtitle" th:text="|${club.name} · ${students.size()} élève(s) affiché(s)|">Club</div>
+        </div>
+        <a class="btn btn-accent" th:href="@{/admin/eleves/nouveau(club=${club.id})}">Ajouter un élève</a>
+    </div>
+
+    <form method="get" th:action="@{/admin/eleves}" style="margin-bottom: 16px">
+        <input type="hidden" name="club" th:value="${club.id}">
+        <div class="field" style="max-width: 320px; margin: 0">
+            <label for="groupe">Filtrer par groupe</label>
+            <select id="groupe" name="groupe" onchange="this.form.submit()">
+                <option value="">Tous les groupes</option>
+                <option th:each="g : ${groups}" th:value="${g.id}" th:text="${g.name}"
+                        th:selected="${selectedGroupId != null and selectedGroupId == g.id}">Groupe</option>
+            </select>
+        </div>
+    </form>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+            <tr>
+                <th>Élève</th>
+                <th>Naissance</th>
+                <th>Groupe</th>
+                <th>Responsable légal</th>
+                <th>Coordonnées</th>
+                <th>État</th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="s : ${students}">
+                <td>
+                    <span class="row-inline">
+                        <span class="roster-avatar" style="width: 30px; height: 30px; font-size: 12px"
+                              th:text="${s.initials}">LB</span>
+                        <span th:text="${s.fullName}">Nom</span>
+                    </span>
+                </td>
+                <td th:text="${s.birthDate != null} ? ${#temporals.format(s.birthDate, 'dd/MM/yyyy')} : '—'">—</td>
+                <td th:text="${s.group.name}">Groupe</td>
+                <td>
+                    <div th:text="${s.guardianName} ?: '—'">Nom</div>
+                    <div class="stat-note" th:if="${s.guardianPhone != null}" th:text="${s.guardianPhone}">06…</div>
+                </td>
+                <td>
+                    <span class="pill pill-accent" th:if="${s.contactComplete}">Complètes</span>
+                    <span class="pill pill-danger" th:unless="${s.contactComplete}">À compléter</span>
+                </td>
+                <td>
+                    <span class="pill pill-accent" th:if="${s.active}">Actif</span>
+                    <span class="pill pill-muted" th:unless="${s.active}">Retiré</span>
+                </td>
+                <td class="actions">
+                    <a class="btn btn-outline btn-sm" th:href="@{'/admin/eleves/' + ${s.id}}">Modifier</a>
+
+                    <form method="post" th:action="@{'/admin/eleves/' + ${s.id} + '/desactiver'}"
+                          th:if="${s.active}" class="inline">
+                        <button class="btn btn-ghost btn-sm" type="submit">Désactiver</button>
+                    </form>
+
+                    <form method="post" th:action="@{'/admin/eleves/' + ${s.id} + '/supprimer'}" class="inline"
+                          onsubmit="return confirm('Supprimer définitivement cet élève et tout son historique de présence ?');">
+                        <button class="btn btn-danger-outline btn-sm" type="submit">Supprimer</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="empty" th:if="${students.isEmpty()}" style="margin-top: 14px">
+        Aucun élève pour ce filtre.
+    </div>
+
+    <p class="hint" style="margin-top: 12px">
+        Désactiver conserve l'historique de présence, supprimer l'efface définitivement.
+    </p>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script src="/js/app.js"></script>
+
+</body>
+</html>

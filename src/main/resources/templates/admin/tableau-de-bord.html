@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Administration')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{fragments/adminnav :: nav('accueil')}"></nav>
+
+    <div class="page-head">
+        <div>
+            <div class="overline">Administration</div>
+            <h1 th:text="${club.name}">Club</h1>
+            <div class="subtitle" th:if="${club.city != null}" th:text="${club.city}">Ville</div>
+        </div>
+        <div class="row-inline">
+            <a class="btn btn-outline" href="/admin/groupes/nouveau">Nouveau groupe</a>
+            <a class="btn btn-accent" href="/admin/moniteurs/nouveau">Ajouter un moniteur</a>
+        </div>
+    </div>
+
+    <form th:replace="~{fragments/adminnav :: clubpicker('/admin')}"></form>
+
+    <div class="stat-grid-4" style="margin-bottom: 18px">
+        <div class="stat stat-accent">
+            <span class="stat-value" th:text="${groups.size()}">0</span>
+            <span class="stat-label">Groupes</span>
+        </div>
+        <div class="stat stat-info">
+            <span class="stat-value" th:text="${monitors.size()}">0</span>
+            <span class="stat-label">Moniteurs</span>
+        </div>
+        <div class="stat">
+            <span class="stat-value" th:text="${studentCount}">0</span>
+            <span class="stat-label">Élèves</span>
+        </div>
+        <div class="stat" th:classappend="${groupsWithoutResponsible.size() > 0} ? 'stat-danger' : ''">
+            <span class="stat-value" th:text="${groupsWithoutResponsible.size()}">0</span>
+            <span class="stat-label">Sans responsable</span>
+        </div>
+    </div>
+
+    <div class="card card-danger" th:unless="${groupsWithoutResponsible.isEmpty()}" style="margin-bottom: 18px">
+        <div class="card-body">
+            <h3 style="margin-bottom: 8px">Groupes sans moniteur responsable</h3>
+            <p style="margin: 0 0 12px 0; font-size: 14px; color: var(--danger-soft); line-height: 1.5">
+                Sans responsable désigné, personne ne reçoit les alertes d'absences répétées de ces groupes.
+            </p>
+            <div class="stack">
+                <div class="row-inline" th:each="group : ${groupsWithoutResponsible}">
+                    <span class="grow" th:text="${group.name}">Groupe</span>
+                    <a class="btn btn-outline btn-sm" th:href="@{'/admin/groupes/' + ${group.id}}">
+                        Désigner un responsable
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+            <tr>
+                <th>Groupe</th>
+                <th>Horaire</th>
+                <th>Lieu</th>
+                <th>Responsable</th>
+                <th>État</th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="group : ${groups}">
+                <td th:text="${group.name}">Groupe</td>
+                <td th:text="${group.scheduleLabel}">Dimanche</td>
+                <td th:text="${group.location} ?: '—'">Lieu</td>
+                <td>
+                    <span th:if="${group.responsibleMonitor != null}"
+                          th:text="${group.responsibleMonitor.fullName}">Nom</span>
+                    <span class="pill pill-danger" th:if="${group.responsibleMonitor == null}">Aucun</span>
+                </td>
+                <td>
+                    <span class="pill pill-accent" th:if="${group.active}">Actif</span>
+                    <span class="pill pill-muted" th:unless="${group.active}">Inactif</span>
+                </td>
+                <td class="actions">
+                    <a class="btn btn-outline btn-sm" th:href="@{'/admin/groupes/' + ${group.id}}">Modifier</a>
+                    <a class="btn btn-ghost btn-sm" th:href="@{/appel(groupe=${group.id})}">Ouvrir l'appel</a>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="empty" th:if="${groups.isEmpty()}" style="margin-top: 14px">
+        Aucun groupe dans ce club. <a href="/admin/groupes/nouveau">Créer le premier groupe</a>
+    </div>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script src="/js/app.js"></script>
+
+</body>
+</html>

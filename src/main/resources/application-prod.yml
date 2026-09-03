@@ -1,0 +1,55 @@
+# Profil de production : PostgreSQL (Supabase), schema gere par Flyway,
+# envoi d'e-mails via un fournisseur SMTP (Brevo, Mailjet...).
+#
+# Variables d'environnement attendues :
+#   DATABASE_URL      jdbc:postgresql://<hote>:5432/postgres?sslmode=require
+#   DATABASE_USER     postgres.<referenceduprojet>
+#   DATABASE_PASSWORD ...
+#   MAIL_HOST         smtp-relay.brevo.com
+#   MAIL_PORT         587
+#   MAIL_USER         ...
+#   MAIL_PASSWORD     ...
+#   MAIL_FROM         presences@votre-club.fr
+#   APP_BASE_URL      https://presences.votre-club.fr
+spring:
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USER}
+    password: ${DATABASE_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 5
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+  thymeleaf:
+    cache: true
+  mail:
+    host: ${MAIL_HOST}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USER}
+    password: ${MAIL_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
+app:
+  base-url: ${APP_BASE_URL}
+  mail:
+    enabled: true
+    from: ${MAIL_FROM}
+    from-name: Presences
+
+presences:
+  demo-data: false
+
+server:
+  forward-headers-strategy: framework

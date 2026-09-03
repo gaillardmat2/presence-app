@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Accès à l\'administration')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{fragments/adminnav :: nav('administrateurs')}"></nav>
+
+    <div class="page-head">
+        <div>
+            <h1>Accès à l'administration</h1>
+            <div class="subtitle">
+                Seuls des moniteurs existants peuvent recevoir cet accès : c'est leur compte de connexion
+                habituel qui ouvre alors cette interface.
+            </div>
+        </div>
+    </div>
+
+    <form th:replace="~{fragments/adminnav :: clubpicker('/admin/administrateurs')}"></form>
+
+    <div class="section">
+        <span class="overline">Ont accès aujourd'hui</span>
+        <div class="roster" style="margin-top: 8px">
+            <div class="roster-row" th:each="a : ${admins}">
+                <span class="roster-avatar" th:text="${a.initials}">YP</span>
+                <div class="roster-main">
+                    <span class="roster-name" th:text="${a.fullName}">Nom</span>
+                    <span class="roster-note" th:text="${a.email}">e-mail</span>
+                </div>
+                <span class="pill pill-accent" th:text="${a.role.label}">Rôle</span>
+                <form method="post" th:action="@{'/admin/administrateurs/' + ${a.id} + '/retirer'}"
+                      class="inline"
+                      onsubmit="return confirm('Retirer l\'accès à l\'administration à cette personne ?');">
+                    <button class="btn btn-danger-outline btn-sm" type="submit">Retirer l'accès</button>
+                </form>
+            </div>
+
+            <div class="empty" th:if="${admins.isEmpty()}">
+                Personne n'a encore accès à l'administration de ce club.
+            </div>
+        </div>
+    </div>
+
+    <div class="card section">
+        <div class="card-head">Donner l'accès à un moniteur</div>
+        <div class="card-body">
+
+            <form method="post" th:action="@{/admin/administrateurs}" th:if="${!assignable.isEmpty()}">
+                <div class="field" style="max-width: 420px">
+                    <label for="monitorId">Moniteur</label>
+                    <select id="monitorId" name="monitorId" required>
+                        <option th:each="m : ${assignable}" th:value="${m.id}"
+                                th:text="|${m.fullName} — ${m.email}|">Nom</option>
+                    </select>
+                    <span class="hint">
+                        La liste ne montre que les moniteurs de ce club qui n'ont pas encore cet accès.
+                    </span>
+                </div>
+                <button class="btn btn-accent" type="submit">Donner l'accès</button>
+            </form>
+
+            <div class="empty" th:if="${assignable.isEmpty()}">
+                Tous les moniteurs de ce club ont déjà accès à l'administration.<br>
+                <a href="/admin/moniteurs/nouveau">Ajouter un moniteur</a>
+            </div>
+
+        </div>
+    </div>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script src="/js/app.js"></script>
+
+</body>
+</html>

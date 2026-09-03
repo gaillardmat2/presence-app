@@ -1,0 +1,130 @@
+package fr.clubsportif.presences.web;
+
+import fr.clubsportif.presences.domain.*;
+import fr.clubsportif.presences.security.AccessGuard;
+import fr.clubsportif.presences.security.CurrentUser;
+import fr.clubsportif.presences.service.AttendanceService;
+import fr.clubsportif.presences.service.ClubService;
+import fr.clubsportif.presences.service.SundayCalendar;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.time.LocalDate;
+
+/**
+ * Feuille d'appel. Un moniteur ne voit que son groupe ; un administrateur peut
+ * ouvrir un autre groupe de son club en precisant le parametre "groupe".
+ */
+@Controller
+@RequestMapping("/appel")
+public class AttendanceController {
+
+    private final AttendanceService attendanceService;
+    private final ClubService clubService;
+    private final CurrentUser currentUser;
+    private final AccessGuard guard;
+    private final SundayCalendar calendar;
+
+    public AttendanceController(AttendanceService attendanceService,
+                                ClubService clubService,
+                                CurrentUser currentUser,
+                                AccessGuard guard,
+                                SundayCalendar calendar) {
+        this.attendanceService = attendanceService;
+        this.clubService = clubService;
+        this.currentUser = currentUser;
+        this.guard = guard;
+        this.calendar = calendar;
+    }
+
+    @GetMapping
+    public String current(@RequestParam(value = "groupe", required = false) Long groupId) {
+        LocalDate date = calendar.currentSunday(LocalDate.now());
+        String suffix = groupId == null ? "" : "?groupe=" + groupId;
+        return "redirect:/appel/" + date + suffix;
+    }
+
+    @GetMapping("/{date}")
+    public String sheet(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                        @RequestParam(value = "groupe", required = false) Long groupId,
+                        Model model) {
+
+        TrainingGroup group = resolveGroup(groupId);
+        var sheet = attendanceService.sheet(group, date);
+
+        model.addAttribute("sheet", sheet);
+        model.addAttribute("date", date);
+        model.addAttribute("previousDate", calendar.previousSunday(date));
+        model.addAttribute("nextDate", calendar.nextSunday(date));
+        model.addAttribute("isFuture", date.isAfter(LocalDate.now()));
+        model.addAttribute("statuses", AttendanceStatus.values());
+        return "appel";
+    }
+
+    @PostMapping("/{date}/eleve/{studentId}")
+    public String setStudent(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                             @PathVariable Long studentId,
+                             @RequestParam("statut") AttendanceStatus status,
+                             @RequestParam(value = "commentaire", required = false) String comment,
+                             @RequestParam(value = "groupe", required = false) Long groupId,
+                             RedirectAttributes redirect) {
+
+        TrainingGroup group = resolveGroup(groupId);
+        TrainingSession session = attendanceService.getOrCreateSession(group, date);
+        attendanceService.setStudentStatus(session, studentId, status, comment, currentUser.requireMonitor());
+        return redirectToSheet(date, groupId);
+    }
+
+    @PostMapping("/{date}/moniteur/{monitorId}")
+    public String setMonitor(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                             @PathVariable Long monitorId,
+                             @RequestParam("statut") MonitorPresence status,
+                             @RequestParam(value = "motif", required = false) String reason,
+                             @RequestParam(value = "groupe", required = false) Long groupId,
+                             RedirectAttributes redirect) {
+
+        TrainingGroup group = resolveGroup(groupId);
+        TrainingSession session = attendanceService.getOrCreateSession(group, date);
+        attendanceService.setMonitorStatus(session, monitorId, status, reason,
+                currentUser.requireMonitor(), date.isAfter(LocalDate.now()));
+        return redirectToSheet(date, groupId);
+    }
+
+    @PostMapping("/{date}/valider")
+    public String validate(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                           @RequestParam(value = "groupe", required = false) Long groupId,
+                           RedirectAttributes redirect) {
+
+        TrainingGroup group = resolveGroup(groupId);
+        TrainingSession session = attendanceService.getOrCreateSession(group, date);
+        attendanceService.validate(session, currentUser.requireMonitor());
+        redirect.addFlashAttribute("info", "Appel valide pour le " + date + ".");
+        return redirectToSheet(date, groupId);
+    }
+
+    private String redirectToSheet(LocalDate date, Long groupId) {
+        return "redirect:/appel/" + date + (groupId == null ? "" : "?groupe=" + groupId);
+    }
+
+    /**
+     * Sans parametre, c'est le groupe du moniteur connecte. Avec parametre,
+     * seul un administrateur du club peut ouvrir un autre groupe.
+     */
+    private TrainingGroup resolveGroup(Long groupId) {
+        if (groupId == null) {
+            Monitor monitor = currentUser.requireMonitor();
+            if (monitor.getGroup() == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Vous n'etes rattache a aucun groupe");
+            }
+            return monitor.getGroup();
+        }
+        guard.requireGroupAccess(groupId);
+        return clubService.requireGroup(groupId);
+    }
+}
