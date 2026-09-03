@@ -1,16 +1,21 @@
-# Profil de production : PostgreSQL (Supabase), schema gere par Flyway,
-# envoi d'e-mails via un fournisseur SMTP (Brevo, Mailjet...).
+# Profil de production : PostgreSQL, schema gere par Flyway, envoi d'e-mails
+# via un fournisseur SMTP (Brevo, Mailjet...).
+#
+# Toutes les variables ont une valeur par defaut : l'application demarre meme
+# si le SMTP n'est pas encore configure. Tant que MAIL_ENABLED n'est pas mis a
+# true, les messages partent dans les logs au lieu d'etre envoyes.
 #
 # Variables d'environnement attendues :
-#   DATABASE_URL      jdbc:postgresql://<hote>:5432/postgres?sslmode=require
-#   DATABASE_USER     postgres.<referenceduprojet>
+#   DATABASE_URL      jdbc:postgresql://<hote>:5432/<base>
+#   DATABASE_USER     ...
 #   DATABASE_PASSWORD ...
+#   APP_BASE_URL      https://presences.votre-club.fr   (sert aux liens envoyes par e-mail)
+#   MAIL_ENABLED      true, une fois le SMTP renseigne
 #   MAIL_HOST         smtp-relay.brevo.com
 #   MAIL_PORT         587
 #   MAIL_USER         ...
 #   MAIL_PASSWORD     ...
 #   MAIL_FROM         presences@votre-club.fr
-#   APP_BASE_URL      https://presences.votre-club.fr
 spring:
   datasource:
     url: ${DATABASE_URL}
@@ -30,10 +35,10 @@ spring:
   thymeleaf:
     cache: true
   mail:
-    host: ${MAIL_HOST}
+    host: ${MAIL_HOST:smtp-relay.brevo.com}
     port: ${MAIL_PORT:587}
-    username: ${MAIL_USER}
-    password: ${MAIL_PASSWORD}
+    username: ${MAIL_USER:}
+    password: ${MAIL_PASSWORD:}
     properties:
       mail:
         smtp:
@@ -42,10 +47,10 @@ spring:
             enable: true
 
 app:
-  base-url: ${APP_BASE_URL}
+  base-url: ${APP_BASE_URL:http://localhost:8080}
   mail:
-    enabled: true
-    from: ${MAIL_FROM}
+    enabled: ${MAIL_ENABLED:false}
+    from: ${MAIL_FROM:presences@exemple.fr}
     from-name: Presences
 
 presences:
@@ -53,3 +58,7 @@ presences:
 
 server:
   forward-headers-strategy: framework
+
+logging:
+  level:
+    fr.clubsportif.presences: INFO
