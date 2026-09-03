@@ -2,9 +2,10 @@
 # Render lit ce fichier a la racine du depot : il cree le service web et la
 # base PostgreSQL sans qu'il y ait a remplir de formulaire.
 #
-# Apres le premier deploiement, trois variables restent a renseigner a la main
-# dans le tableau de bord (elles sont marquees sync: false) : les identifiants
-# SMTP du fournisseur d'e-mails.
+# Les variables marquees sync: false ne sont PAS gerees par ce fichier : elles
+# se renseignent une fois pour toutes dans le tableau de bord Render. Tant
+# qu'elles sont vides, l'application demarre quand meme et ecrit les e-mails
+# dans ses logs (voir application-prod.yml).
 
 services:
   - type: web
@@ -33,19 +34,24 @@ services:
           name: presences-db
           property: password
 
-      # URL publique : sert a construire les liens d'inscription et de
-      # reinitialisation envoyes par e-mail. Une valeur fausse rend ces liens
-      # inutilisables.
+      # URL publique reelle du service : elle construit les liens d'inscription
+      # et de reinitialisation envoyes par e-mail. Une valeur fausse rend ces
+      # liens inutilisables.
       - key: APP_BASE_URL
-        value: https://presences.onrender.com
+        value: https://presences-78m8.onrender.com
 
-      # Compte administrateur cree au tout premier demarrage.
+      # Compte administrateur systeme cree au tout premier demarrage.
+      # Le mot de passe est genere par Render : il se lit dans l'onglet
+      # Environment du service.
       - key: PRESENCES_BOOTSTRAP_EMAIL
         sync: false
       - key: PRESENCES_BOOTSTRAP_PASSWORD
         generateValue: true
 
-      # SMTP du fournisseur d'e-mails (Brevo, Mailjet...).
+      # SMTP. Mettre MAIL_ENABLED a true une fois MAIL_USER, MAIL_PASSWORD et
+      # MAIL_FROM renseignes ; avant cela, aucun e-mail n'est reellement envoye.
+      - key: MAIL_ENABLED
+        sync: false
       - key: MAIL_HOST
         value: smtp-relay.brevo.com
       - key: MAIL_PORT
