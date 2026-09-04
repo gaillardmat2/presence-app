@@ -3,6 +3,13 @@
 Application web Spring Boot, installable sur téléphone (PWA), pour relever les
 présences des élèves et des moniteurs, club par club et groupe par groupe.
 
+**Documentation** — dans [`docs/`](docs/), à ouvrir dans un navigateur :
+
+- [Guide du moniteur](docs/guide-moniteur.html) — prise en main pour les moniteurs
+  et administrateurs du club.
+- [Dossier technique](docs/dossier-technique.html) — architecture, règles métier,
+  variables d'environnement, déploiement et pièges d'hébergement.
+
 ---
 
 ## Ce que fait l'application
@@ -63,25 +70,37 @@ utilisateur `sa`, mot de passe vide).
 
 ---
 
-## Mise en production (Supabase + Brevo)
+## Mise en production (Render + Brevo)
 
-Le profil `prod` utilise PostgreSQL, Flyway pour le schéma, et un vrai SMTP.
+Le profil `prod` utilise PostgreSQL, Flyway pour le schéma, et l'API HTTPS de Brevo
+pour les e-mails.
 
 ```bash
 export SPRING_PROFILES_ACTIVE=prod
-export DATABASE_URL="jdbc:postgresql://<hôte>:5432/postgres?sslmode=require"
-export DATABASE_USER="postgres.<référence-du-projet>"
-export DATABASE_PASSWORD="…"
-export MAIL_HOST="smtp-relay.brevo.com"
-export MAIL_PORT=587
-export MAIL_USER="…"
-export MAIL_PASSWORD="…"
-export MAIL_FROM="presences@votre-club.fr"
+export DB_HOST="<hôte>"
+export DB_PORT=5432
+export DB_NAME="<base>"
+export DB_USER="…"
+export DB_PASSWORD="…"
+export MAIL_ENABLED=true
+export BREVO_API_KEY="…"                      # clé d'API v3, onglet "API Keys"
+export MAIL_FROM="presences@votre-club.fr"    # expéditeur VÉRIFIÉ chez Brevo
 export APP_BASE_URL="https://presences.votre-club.fr"
 
 mvn clean package
 java -jar target/presences-0.1.0.jar
 ```
+
+> **Pourquoi l'API et pas le SMTP.** Render bloque le trafic sortant vers les ports
+> SMTP 25, 465 et 587 sur ses services gratuits. Le symptôme est un
+> `ConnectException: Operation timed out`, et il touche tous les fournisseurs, Gmail
+> compris. `MailService` conserve une voie SMTP (`MAIL_HOST`, `MAIL_PORT`,
+> `MAIL_USER`, `MAIL_PASSWORD`) utilisée seulement si `BREVO_API_KEY` est vide.
+>
+> Côté Brevo, deux réglages bloquent l'envoi s'ils sont mal posés : l'adresse
+> `MAIL_FROM` doit être un expéditeur vérifié, et le blocage par IP des clés d'API
+> (Sécurité → IPs autorisées) doit être désactivé ou couvrir les plages de sortie
+> de l'hébergeur.
 
 `APP_BASE_URL` sert à construire les liens d'inscription et de
 réinitialisation : s'il est faux, les liens reçus par e-mail ne fonctionneront pas.

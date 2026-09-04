@@ -1,0 +1,782 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html { color-scheme: light dark; }
+  body { margin: 0; font-family: system-ui, sans-serif; }
+  img { max-width: 100%; }
+  [hidden] { display: none !important; }
+</style>
+<title>Guide du moniteur</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+
+<style>
+  :root {
+    --ground: #F6F4EF;
+    --surface: #FFFFFF;
+    --surface-sunk: #EFECE4;
+    --ink: #1B1F27;
+    --ink-soft: #565D6C;
+    --line: #E0DBD1;
+    --line-strong: #C9C2B4;
+    --accent: #2A3B52;
+    --accent-soft: #E6EAF0;
+    --ok: #5E7343;
+    --ok-soft: #E8EDDF;
+    --warn: #9C6535;
+    --warn-soft: #F6EADC;
+    --alert: #9E4234;
+    --alert-soft: #F7E4E0;
+
+    --display: "Newsreader", Georgia, "Times New Roman", serif;
+    --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground: #14171C;
+      --surface: #1B1F26;
+      --surface-sunk: #22272F;
+      --ink: #E9E7E2;
+      --ink-soft: #A0A7B4;
+      --line: #2B313A;
+      --line-strong: #3C444F;
+      --accent: #9DB6D2;
+      --accent-soft: #232C38;
+      --ok: #A3BC80;
+      --ok-soft: #232B1F;
+      --warn: #D19A62;
+      --warn-soft: #2E2519;
+      --alert: #D98374;
+      --alert-soft: #31201D;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --ground: #14171C;
+    --surface: #1B1F26;
+    --surface-sunk: #22272F;
+    --ink: #E9E7E2;
+    --ink-soft: #A0A7B4;
+    --line: #2B313A;
+    --line-strong: #3C444F;
+    --accent: #9DB6D2;
+    --accent-soft: #232C38;
+    --ok: #A3BC80;
+    --ok-soft: #232B1F;
+    --warn: #D19A62;
+    --warn-soft: #2E2519;
+    --alert: #D98374;
+    --alert-soft: #31201D;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--body);
+    font-size: 16px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 0 24px 96px;
+  }
+
+  /* ---------- en-tete ---------- */
+
+  header.masthead {
+    border-bottom: 1px solid var(--line);
+    padding: 56px 0 36px;
+    margin-bottom: 48px;
+  }
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin: 0 0 18px;
+  }
+
+  h1 {
+    font-family: var(--display);
+    font-weight: 500;
+    font-size: clamp(38px, 6vw, 58px);
+    line-height: 1.08;
+    letter-spacing: -0.015em;
+    margin: 0 0 18px;
+    text-wrap: balance;
+  }
+
+  .standfirst {
+    font-size: 19px;
+    line-height: 1.6;
+    color: var(--ink-soft);
+    max-width: 60ch;
+    margin: 0 0 32px;
+  }
+
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 40px;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .facts div {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .facts dt {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+
+  .facts dd {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .facts a { color: var(--accent); }
+
+  /* ---------- grille ---------- */
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 48px;
+    align-items: start;
+  }
+
+  @media (min-width: 980px) {
+    .layout { grid-template-columns: 216px minmax(0, 68ch); gap: 64px; }
+    nav.toc { position: sticky; top: 32px; }
+  }
+
+  nav.toc h2 {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin: 0 0 14px;
+    font-weight: 500;
+  }
+
+  nav.toc ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    counter-reset: toc;
+  }
+
+  nav.toc a {
+    display: flex;
+    gap: 10px;
+    color: var(--ink-soft);
+    text-decoration: none;
+    font-size: 14px;
+    line-height: 1.35;
+    border-left: 2px solid transparent;
+    padding-left: 10px;
+  }
+
+  nav.toc li { counter-increment: toc; }
+
+  nav.toc a::before {
+    content: counter(toc, decimal-leading-zero);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--line-strong);
+    padding-top: 3px;
+  }
+
+  nav.toc a:hover { color: var(--accent); border-left-color: var(--accent); }
+  nav.toc a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  /* ---------- sections ---------- */
+
+  section + section { margin-top: 56px; }
+
+  h2.section {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 27px;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    margin: 0 0 6px;
+    text-wrap: balance;
+    scroll-margin-top: 24px;
+  }
+
+  .section-note {
+    font-size: 14px;
+    color: var(--ink-soft);
+    margin: 0 0 22px;
+  }
+
+  h3 {
+    font-family: var(--body);
+    font-weight: 600;
+    font-size: 16px;
+    margin: 30px 0 8px;
+    letter-spacing: 0.005em;
+  }
+
+  p { margin: 0 0 16px; max-width: 68ch; }
+
+  ul.plain {
+    margin: 0 0 18px;
+    padding-left: 20px;
+    max-width: 68ch;
+  }
+
+  ul.plain li { margin-bottom: 7px; }
+
+  ol.steps {
+    counter-reset: step;
+    list-style: none;
+    margin: 0 0 20px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-width: 68ch;
+  }
+
+  ol.steps li {
+    counter-increment: step;
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+  }
+
+  ol.steps li::before {
+    content: counter(step);
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-radius: 50%;
+    width: 30px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+  }
+
+  ol.steps p { margin: 0; }
+  ol.steps strong { font-weight: 600; }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.88em;
+    background: var(--surface-sunk);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 1px 5px;
+  }
+
+  a { color: var(--accent); }
+
+  /* ---------- roles ---------- */
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 3px;
+    white-space: nowrap;
+  }
+
+  .chip-mon { background: var(--accent-soft); color: var(--accent); }
+  .chip-adm { background: var(--warn-soft); color: var(--warn); }
+  .chip-sys { background: var(--alert-soft); color: var(--alert); }
+
+  .roles {
+    display: grid;
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow: hidden;
+    margin-bottom: 20px;
+  }
+
+  .roles > div {
+    background: var(--surface);
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .roles p { margin: 0; font-size: 15px; color: var(--ink-soft); }
+  .roles .chip { align-self: flex-start; }
+
+  /* ---------- tableaux ---------- */
+
+  .table-scroll { overflow-x: auto; margin-bottom: 20px; }
+
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 15px;
+    min-width: 480px;
+  }
+
+  th, td {
+    text-align: left;
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+  }
+
+  thead th {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    font-weight: 500;
+    border-bottom: 1px solid var(--line-strong);
+  }
+
+  tbody tr:last-child td { border-bottom: none; }
+
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .dot-ok { background: var(--ok); }
+  .dot-warn { background: var(--warn); }
+  .dot-alert { background: var(--alert); }
+
+  .counts { color: var(--ink-soft); font-size: 14px; }
+
+  /* ---------- encadres ---------- */
+
+  .callout {
+    border-left: 3px solid var(--accent);
+    background: var(--surface);
+    padding: 16px 20px;
+    margin: 0 0 20px;
+    max-width: 68ch;
+    border-radius: 0 5px 5px 0;
+  }
+
+  .callout p { margin: 0; font-size: 15px; }
+  .callout p + p { margin-top: 10px; }
+  .callout .label {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+    display: block;
+    margin-bottom: 6px;
+  }
+
+  .callout.attention { border-left-color: var(--alert); }
+  .callout.attention .label { color: var(--alert); }
+
+  /* ---------- ecrans ---------- */
+
+  .screens {
+    display: grid;
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .screens > div {
+    background: var(--surface);
+    padding: 15px 18px;
+    display: grid;
+    grid-template-columns: 150px minmax(0, 1fr);
+    gap: 16px;
+    align-items: baseline;
+  }
+
+  @media (max-width: 620px) {
+    .screens > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  }
+
+  .screens code { background: none; border: none; padding: 0; color: var(--accent); font-size: 13px; }
+  .screens p { margin: 0; font-size: 15px; }
+
+  /* ---------- pied ---------- */
+
+  footer {
+    margin-top: 72px;
+    padding-top: 24px;
+    border-top: 1px solid var(--line);
+    font-size: 14px;
+    color: var(--ink-soft);
+    max-width: 68ch;
+  }
+
+  footer p { margin: 0 0 10px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+
+<div class="wrap">
+
+  <header class="masthead">
+    <p class="eyebrow">Aiki Jutsu Ciney &middot; Application Présences</p>
+    <h1>Guide du moniteur</h1>
+    <p class="standfirst">
+      Relever les présences du cours du dimanche, tenir à jour les coordonnées des élèves
+      et suivre les absences répétées, depuis un téléphone ou un ordinateur.
+    </p>
+    <dl class="facts">
+      <div>
+        <dt>Adresse</dt>
+        <dd><a href="https://presences-78m8.onrender.com">presences-78m8.onrender.com</a></dd>
+      </div>
+      <div>
+        <dt>Version</dt>
+        <dd>Prototype de test</dd>
+      </div>
+      <div>
+        <dt>Jour des séances</dt>
+        <dd>Dimanche uniquement</dd>
+      </div>
+    </dl>
+  </header>
+
+  <div class="layout">
+
+    <nav class="toc" aria-label="Sommaire">
+      <h2>Sommaire</h2>
+      <ol>
+        <li><a href="#compte">Activer son compte</a></li>
+        <li><a href="#telephone">Installer sur téléphone</a></li>
+        <li><a href="#roles">Qui voit quoi</a></li>
+        <li><a href="#appel">Faire l'appel</a></li>
+        <li><a href="#ma-presence">Déclarer sa présence</a></li>
+        <li><a href="#eleves">Gérer ses élèves</a></li>
+        <li><a href="#alertes">Les alertes d'absence</a></li>
+        <li><a href="#registre">Consulter le registre</a></li>
+        <li><a href="#admin">L'administration</a></li>
+        <li><a href="#limites">Limites du prototype</a></li>
+      </ol>
+    </nav>
+
+    <main>
+
+      <section id="compte">
+        <h2 class="section">Activer son compte</h2>
+        <p class="section-note">Il n'y a pas d'inscription libre : un administrateur vous ajoute, l'application vous envoie un lien.</p>
+
+        <ol class="steps">
+          <li><p>Vous recevez un e-mail intitulé <strong>« Activez votre compte moniteur »</strong>. Regardez dans les indésirables au premier envoi : l'expéditeur est <code>aiki.jutsu.ciney@gmail.com</code>.</p></li>
+          <li><p>Cliquez sur le lien. Il reste valable <strong>14 jours</strong> et ne sert qu'une seule fois.</p></li>
+          <li><p>Choisissez votre mot de passe, deux fois. C'est vous qui le définissez : personne d'autre ne le connaît.</p></li>
+          <li><p>Connectez-vous avec votre <strong>adresse e-mail</strong> et ce mot de passe.</p></li>
+        </ol>
+
+        <h3>Mot de passe oublié</h3>
+        <p>
+          Sur la page de connexion, cliquez sur « Mot de passe oublié ». Vous recevez un lien de
+          réinitialisation valable <strong>2 heures</strong>. Par sécurité, le message affiché à l'écran est
+          le même que l'adresse existe ou non.
+        </p>
+
+        <div class="callout">
+          <span class="label">Lien expiré</span>
+          <p>Si votre lien d'activation a expiré, ne recommencez pas la procédure vous-même : demandez à un administrateur de vous en renvoyer un depuis l'administration.</p>
+        </div>
+      </section>
+
+      <section id="telephone">
+        <h2 class="section">Installer sur téléphone</h2>
+        <p class="section-note">Il n'y a rien à télécharger sur un store : l'application s'installe depuis le navigateur.</p>
+
+        <p>
+          Ouvrez l'adresse de l'application, puis choisissez <strong>« Ajouter à l'écran d'accueil »</strong> —
+          dans le menu de Chrome sur Android, dans le menu de partage de Safari sur iPhone.
+          L'application s'ouvre ensuite en plein écran, avec son icône, comme une application classique.
+        </p>
+        <p>
+          Les pages déjà consultées restent lisibles en cas de coupure réseau, et une page dédiée
+          s'affiche quand la connexion manque. En revanche, <strong>un appel saisi hors ligne n'est pas
+          enregistré</strong> : il faut du réseau au moment de valider.
+        </p>
+
+        <div class="callout">
+          <span class="label">Premier chargement lent</span>
+          <p>L'hébergement gratuit met le serveur en veille après une période sans visite. Le tout premier accès de la journée peut demander <strong>une cinquantaine de secondes</strong>. Les suivants sont immédiats. Ce n'est pas un blocage : laissez la page charger.</p>
+        </div>
+      </section>
+
+      <section id="roles">
+        <h2 class="section">Qui voit quoi</h2>
+        <p class="section-note">Trois rôles, du plus restreint au plus large. Seuls les moniteurs se connectent : les élèves n'ont pas de compte.</p>
+
+        <div class="roles">
+          <div>
+            <span class="chip chip-mon">Moniteur</span>
+            <p>Voit uniquement <strong>son groupe</strong> : la feuille d'appel, les élèves de ce groupe, le registre, ses propres disponibilités. C'est le rôle par défaut.</p>
+          </div>
+          <div>
+            <span class="chip chip-adm">Administrateur du club</span>
+            <p>Tout ce qui précède, plus <strong>l'interface d'administration de son club</strong> : groupes, moniteurs, élèves de tous les groupes, destinataires des alertes.</p>
+          </div>
+          <div>
+            <span class="chip chip-sys">Administrateur système</span>
+            <p>Tout ce qui précède, sur <strong>tous les clubs</strong>, plus les paramètres système : seuil d'alerte, durée de validité des liens.</p>
+          </div>
+        </div>
+
+        <div class="callout">
+          <span class="label">Règle importante</span>
+          <p>Même en tant qu'administrateur, <strong>hors de l'interface d'administration vous restez limité à votre propre groupe</strong>. Pour intervenir sur un autre groupe, passez par le menu Administration.</p>
+        </div>
+      </section>
+
+      <section id="appel">
+        <h2 class="section">Faire l'appel</h2>
+        <p class="section-note">Écran <code>Appel</code>. La feuille contient les élèves <em>et</em> les moniteurs du groupe.</p>
+
+        <ol class="steps">
+          <li><p>Ouvrez <strong>Appel</strong>. L'application propose le dimanche de la semaine en cours ; vous pouvez choisir une autre date.</p></li>
+          <li><p>Pour chaque élève, touchez le statut qui convient. La saisie est enregistrée <strong>au fur et à mesure</strong>, sans bouton « enregistrer ».</p></li>
+          <li><p>Faites de même pour les moniteurs présents sur le tapis, vous compris.</p></li>
+          <li><p>Touchez <strong>Valider l'appel</strong>. C'est cette validation qui déclenche le calcul des absences répétées.</p></li>
+        </ol>
+
+        <h3>Les quatre statuts</h3>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Statut</th>
+                <th scope="col">Compte comme</th>
+                <th scope="col">Quand l'utiliser</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="status"><span class="dot dot-ok"></span>Présent</span></td>
+                <td class="counts">Présence</td>
+                <td>L'élève est là.</td>
+              </tr>
+              <tr>
+                <td><span class="status"><span class="dot dot-ok"></span>Retard</span></td>
+                <td class="counts">Présence</td>
+                <td>Arrivé après le début du cours, mais présent.</td>
+              </tr>
+              <tr>
+                <td><span class="status"><span class="dot dot-warn"></span>Absence excusée</span></td>
+                <td class="counts">Absence</td>
+                <td>Absence annoncée. Utile pour l'historique, mais elle <strong>compte quand même</strong> dans le calcul des alertes.</td>
+              </tr>
+              <tr>
+                <td><span class="status"><span class="dot dot-alert"></span>Absent</span></td>
+                <td class="counts">Absence</td>
+                <td>Absent sans nouvelle.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout attention">
+          <span class="label">Attention</span>
+          <p>Une <strong>absence excusée reste une absence</strong> dans le décompte : trois excuses d'affilée déclenchent une alerte, exactement comme trois absences sèches. C'est voulu — un élève absent trois dimanches de suite mérite un appel, même pour de bonnes raisons.</p>
+          <p>Un appel validé <strong>ne peut être rouvert que par un administrateur</strong>. En cas d'erreur, demandez plutôt que de tout ressaisir.</p>
+        </div>
+      </section>
+
+      <section id="ma-presence">
+        <h2 class="section">Déclarer sa présence</h2>
+        <p class="section-note">Écran <code>Ma présence</code>. À remplir <em>à l'avance</em>, pour que le club puisse s'organiser.</p>
+
+        <p>
+          L'écran liste les <strong>8 prochains dimanches</strong>. Pour chacun, indiquez si vous serez présent
+          ou absent, et ajoutez un motif si vous le souhaitez.
+        </p>
+        <p>
+          Quand vous déclarez une absence, <strong>le moniteur responsable de votre groupe est prévenu</strong> :
+          il reçoit une alerte dans l'application et peut organiser un remplacement. C'est la principale
+          raison d'être de cet écran — ne l'utilisez pas seulement le jour même.
+        </p>
+      </section>
+
+      <section id="eleves">
+        <h2 class="section">Gérer ses élèves</h2>
+        <p class="section-note">Écran <code>Élèves</code>. Vous ajoutez et modifiez les élèves <strong>de votre groupe</strong>.</p>
+
+        <p>
+          Depuis la liste, vous pouvez ajouter un élève, ouvrir sa fiche pour consulter son historique
+          de présences, corriger ses coordonnées, ou le désactiver s'il quitte le club — la désactivation
+          conserve l'historique, contrairement à une suppression.
+        </p>
+
+        <h3>Ce qu'est une fiche complète</h3>
+        <p>
+          L'application considère les coordonnées comme complètes quand elle dispose du
+          <strong>nom d'un responsable</strong> et d'<strong>au moins un moyen de le joindre</strong> : téléphone ou
+          e-mail, celui de l'élève ou celui du responsable. C'est le minimum pour pouvoir contacter
+          une famille le jour où c'est nécessaire.
+        </p>
+        <p>
+          Tant qu'une fiche est incomplète, l'application vous le rappellera par une pop-up dès qu'un
+          élève déclenche une alerte. Autant remplir ces champs à l'inscription.
+        </p>
+      </section>
+
+      <section id="alertes">
+        <h2 class="section">Les alertes d'absence</h2>
+        <p class="section-note">Écran <code>Alertes</code>, plus une pop-up à la connexion et un e-mail.</p>
+
+        <p>
+          Quand un élève n'a été présent à <strong>aucune</strong> des trois dernières séances validées de son
+          groupe, l'application lève une alerte. Le seuil est réglable par l'administrateur système
+          et peut être ajusté club par club ; trois est la valeur par défaut.
+        </p>
+
+        <h3>Ce qui se passe alors</h3>
+        <ul class="plain">
+          <li>Une <strong>pop-up</strong> s'affiche au moniteur responsable du groupe, avec les coordonnées de contact de l'élève — ou une demande de les compléter si elles manquent.</li>
+          <li>Un <strong>e-mail</strong> part vers les personnes définies dans l'administration du club, plus le responsable du groupe.</li>
+          <li>L'alerte reste listée dans l'écran <strong>Alertes</strong> jusqu'à traitement.</li>
+        </ul>
+
+        <h3>Traiter une alerte</h3>
+        <p>
+          Une alerte passe par trois états : <strong>vue</strong> quand vous fermez la pop-up, <strong>lue</strong> quand
+          vous l'ouvrez depuis la liste, et <strong>traitée</strong> quand vous confirmez avoir contacté la
+          famille. Marquez-la traitée uniquement après l'appel : c'est ce qui la referme.
+        </p>
+        <p>
+          Un contrôle automatique repasse sur tous les groupes <strong>chaque lundi à 8 h</strong>, en filet de
+          sécurité, au cas où un appel aurait été validé tardivement.
+        </p>
+      </section>
+
+      <section id="registre">
+        <h2 class="section">Consulter le registre</h2>
+        <p class="section-note">Écran <code>Registre</code>. Une vue d'ensemble du groupe, semaine par semaine.</p>
+        <p>
+          Le registre affiche une ligne par élève et une colonne par dimanche, sur les
+          <strong>10 dernières semaines</strong> par défaut. Vous pouvez élargir la fenêtre jusqu'à 26 semaines
+          ou la réduire à 4. C'est la vue à ouvrir avant une réunion de comité, ou pour repérer un
+          décrochage progressif qui n'a pas encore déclenché d'alerte.
+        </p>
+      </section>
+
+      <section id="admin">
+        <h2 class="section">L'administration</h2>
+        <p class="section-note">Menu <code>Administration</code> — visible seulement pour les rôles administrateur.</p>
+
+        <div class="screens">
+          <div>
+            <code>Clubs</code>
+            <p>Créer et modifier les clubs. Réservé à l'administrateur système.</p>
+          </div>
+          <div>
+            <code>Groupes</code>
+            <p>Créer les groupes, définir horaire et lieu, et désigner le <strong>moniteur responsable</strong> qui recevra les alertes.</p>
+          </div>
+          <div>
+            <code>Moniteurs</code>
+            <p>Ajouter un moniteur, l'affecter à un groupe, lui envoyer ou renvoyer son lien d'inscription, le désactiver.</p>
+          </div>
+          <div>
+            <code>Élèves</code>
+            <p>Mêmes opérations que l'écran Élèves, mais <strong>sur tous les groupes</strong> du club.</p>
+          </div>
+          <div>
+            <code>Destinataires</code>
+            <p>Les adresses e-mail qui reçoivent les alertes d'absences répétées, en plus du responsable du groupe.</p>
+          </div>
+          <div>
+            <code>Administrateurs</code>
+            <p>Accorder l'accès à l'administration, via une liste des moniteurs qui ne l'ont pas encore, ou le retirer.</p>
+          </div>
+          <div>
+            <code>Système</code>
+            <p>Seuil d'alerte (de 1 à 20 séances), durée de validité des liens d'inscription et de réinitialisation, et relance manuelle du calcul des alertes.</p>
+          </div>
+        </div>
+
+        <div class="callout">
+          <span class="label">Un moniteur, un groupe</span>
+          <p>Un moniteur ne peut appartenir qu'à un seul groupe. Pour qu'il intervienne ailleurs ponctuellement, il faut aujourd'hui le déplacer — c'est une limite assumée de cette première version.</p>
+        </div>
+      </section>
+
+      <section id="limites">
+        <h2 class="section">Limites du prototype</h2>
+        <p class="section-note">À connaître avant de tester, pour ne pas signaler comme bogue ce qui est un choix.</p>
+
+        <ul class="plain">
+          <li>Les séances ont lieu <strong>le dimanche uniquement</strong>. Aucune autre date n'est proposée.</li>
+          <li>Un moniteur appartient à <strong>un seul groupe</strong>.</li>
+          <li>Seuls les moniteurs se connectent. Les élèves et les familles n'ont pas d'accès.</li>
+          <li>Les notifications sont <strong>dans l'application et par e-mail</strong>. Pas de notification poussée sur le téléphone.</li>
+          <li>La saisie hors ligne n'est pas enregistrée : il faut du réseau pour valider un appel.</li>
+          <li>Le serveur gratuit s'endort après une période d'inactivité : premier accès lent.</li>
+        </ul>
+
+        <h3>Signaler un problème</h3>
+        <p>
+          Pendant la phase de test, notez si possible <strong>l'écran</strong>, <strong>l'heure</strong> et <strong>ce que vous
+          faisiez</strong> au moment du problème. Ces trois éléments suffisent presque toujours à retrouver la
+          trace correspondante dans les journaux du serveur et à corriger.
+        </p>
+      </section>
+
+    </main>
+  </div>
+
+  <footer>
+    <p>Application Présences — prototype de test pour Aiki Jutsu Ciney. Les données saisies pendant cette phase sont réelles et conservées : traitez-les comme telles.</p>
+    <p>Documentation technique, déploiement et architecture : voir le dossier technique du projet.</p>
+  </footer>
+
+</div>
+
+</body>
+</html>

@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html { color-scheme: light dark; }
+  body { margin: 0; font-family: system-ui, sans-serif; }
+  img { max-width: 100%; }
+  [hidden] { display: none !important; }
+</style>
+<title>Dossier technique Présences</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+
+<style>
+  :root {
+    --ground: #F6F4EF;
+    --surface: #FFFFFF;
+    --surface-sunk: #EFECE4;
+    --ink: #1B1F27;
+    --ink-soft: #565D6C;
+    --line: #E0DBD1;
+    --line-strong: #C9C2B4;
+    --accent: #2A3B52;
+    --accent-soft: #E6EAF0;
+    --ok: #5E7343;
+    --ok-soft: #E8EDDF;
+    --warn: #9C6535;
+    --warn-soft: #F6EADC;
+    --alert: #9E4234;
+    --alert-soft: #F7E4E0;
+
+    --display: "Newsreader", Georgia, "Times New Roman", serif;
+    --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground: #14171C;
+      --surface: #1B1F26;
+      --surface-sunk: #22272F;
+      --ink: #E9E7E2;
+      --ink-soft: #A0A7B4;
+      --line: #2B313A;
+      --line-strong: #3C444F;
+      --accent: #9DB6D2;
+      --accent-soft: #232C38;
+      --ok: #A3BC80;
+      --ok-soft: #232B1F;
+      --warn: #D19A62;
+      --warn-soft: #2E2519;
+      --alert: #D98374;
+      --alert-soft: #31201D;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --ground: #14171C;
+    --surface: #1B1F26;
+    --surface-sunk: #22272F;
+    --ink: #E9E7E2;
+    --ink-soft: #A0A7B4;
+    --line: #2B313A;
+    --line-strong: #3C444F;
+    --accent: #9DB6D2;
+    --accent-soft: #232C38;
+    --ok: #A3BC80;
+    --ok-soft: #232B1F;
+    --warn: #D19A62;
+    --warn-soft: #2E2519;
+    --alert: #D98374;
+    --alert-soft: #31201D;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--body);
+    font-size: 16px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px 96px; }
+
+  header.masthead {
+    border-bottom: 1px solid var(--line);
+    padding: 56px 0 36px;
+    margin-bottom: 48px;
+  }
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin: 0 0 18px;
+  }
+
+  h1 {
+    font-family: var(--display);
+    font-weight: 500;
+    font-size: clamp(36px, 5.5vw, 54px);
+    line-height: 1.08;
+    letter-spacing: -0.015em;
+    margin: 0 0 18px;
+    text-wrap: balance;
+  }
+
+  .standfirst {
+    font-size: 19px;
+    line-height: 1.6;
+    color: var(--ink-soft);
+    max-width: 62ch;
+    margin: 0 0 32px;
+  }
+
+  .facts { display: flex; flex-wrap: wrap; gap: 12px 40px; padding: 0; margin: 0; }
+  .facts div { display: flex; flex-direction: column; gap: 3px; }
+  .facts dt {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+  .facts dd { margin: 0; font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 48px; align-items: start; }
+
+  @media (min-width: 1000px) {
+    .layout { grid-template-columns: 210px minmax(0, 1fr); gap: 64px; }
+    nav.toc { position: sticky; top: 32px; }
+  }
+
+  nav.toc h2 {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin: 0 0 14px;
+    font-weight: 500;
+  }
+
+  nav.toc ol {
+    list-style: none; margin: 0; padding: 0;
+    display: flex; flex-direction: column; gap: 9px;
+    counter-reset: toc;
+  }
+  nav.toc li { counter-increment: toc; }
+  nav.toc a {
+    display: flex; gap: 10px;
+    color: var(--ink-soft); text-decoration: none;
+    font-size: 14px; line-height: 1.35;
+    border-left: 2px solid transparent; padding-left: 10px;
+  }
+  nav.toc a::before {
+    content: counter(toc, decimal-leading-zero);
+    font-family: var(--mono); font-size: 11px;
+    color: var(--line-strong); padding-top: 3px;
+  }
+  nav.toc a:hover { color: var(--accent); border-left-color: var(--accent); }
+  nav.toc a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  section + section { margin-top: 56px; }
+
+  h2.section {
+    font-family: var(--display);
+    font-weight: 600; font-size: 27px; line-height: 1.2;
+    letter-spacing: -0.01em; margin: 0 0 6px;
+    text-wrap: balance; scroll-margin-top: 24px;
+  }
+
+  .section-note { font-size: 14px; color: var(--ink-soft); margin: 0 0 22px; }
+
+  h3 {
+    font-family: var(--body); font-weight: 600; font-size: 16px;
+    margin: 30px 0 8px;
+  }
+
+  p { margin: 0 0 16px; max-width: 72ch; }
+
+  ul.plain { margin: 0 0 18px; padding-left: 20px; max-width: 72ch; }
+  ul.plain li { margin-bottom: 7px; }
+
+  code {
+    font-family: var(--mono); font-size: 0.88em;
+    background: var(--surface-sunk); border: 1px solid var(--line);
+    border-radius: 4px; padding: 1px 5px;
+  }
+
+  a { color: var(--accent); }
+
+  pre {
+    font-family: var(--mono); font-size: 13px; line-height: 1.7;
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 6px; padding: 16px 18px;
+    overflow-x: auto; margin: 0 0 20px;
+  }
+  pre code { background: none; border: none; padding: 0; font-size: inherit; }
+  pre .c { color: var(--ink-soft); }
+
+  .table-scroll { overflow-x: auto; margin-bottom: 20px; }
+
+  table { border-collapse: collapse; width: 100%; font-size: 15px; min-width: 560px; }
+  th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  thead th {
+    font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--ink-soft); font-weight: 500;
+    border-bottom: 1px solid var(--line-strong);
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  td code { font-size: 13px; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  .req {
+    font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em;
+    text-transform: uppercase; padding: 2px 6px; border-radius: 3px; white-space: nowrap;
+  }
+  .req-must { background: var(--alert-soft); color: var(--alert); }
+  .req-opt { background: var(--surface-sunk); color: var(--ink-soft); }
+  .req-auto { background: var(--ok-soft); color: var(--ok); }
+
+  .callout {
+    border-left: 3px solid var(--accent); background: var(--surface);
+    padding: 16px 20px; margin: 0 0 20px; max-width: 72ch;
+    border-radius: 0 5px 5px 0;
+  }
+  .callout p { margin: 0; font-size: 15px; }
+  .callout p + p { margin-top: 10px; }
+  .callout .label {
+    font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--accent); display: block; margin-bottom: 6px;
+  }
+  .callout.attention { border-left-color: var(--alert); }
+  .callout.attention .label { color: var(--alert); }
+
+  /* couches applicatives */
+  .layers { display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; margin-bottom: 20px; }
+  .layers > div { background: var(--surface); padding: 15px 18px; display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 16px; align-items: baseline; }
+  @media (max-width: 680px) { .layers > div { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
+  .layers code { background: none; border: none; padding: 0; color: var(--accent); font-size: 13px; }
+  .layers p { margin: 0; font-size: 15px; }
+
+  /* journal des decisions */
+  .log { display: flex; flex-direction: column; gap: 0; margin-bottom: 20px; border-left: 1px solid var(--line-strong); }
+  .log > div { padding: 0 0 26px 22px; position: relative; }
+  .log > div::before {
+    content: ""; position: absolute; left: -5px; top: 7px;
+    width: 9px; height: 9px; border-radius: 50%;
+    background: var(--ground); border: 2px solid var(--accent);
+  }
+  .log h4 { margin: 0 0 5px; font-size: 15px; font-weight: 600; font-family: var(--body); }
+  .log p { margin: 0; font-size: 15px; color: var(--ink-soft); max-width: 70ch; }
+
+  footer {
+    margin-top: 72px; padding-top: 24px; border-top: 1px solid var(--line);
+    font-size: 14px; color: var(--ink-soft); max-width: 72ch;
+  }
+  footer p { margin: 0 0 10px; }
+
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+
+
+<div class="wrap">
+
+  <header class="masthead">
+    <p class="eyebrow">Application Présences &middot; Aiki Jutsu Ciney</p>
+    <h1>Dossier technique</h1>
+    <p class="standfirst">
+      Architecture, règles métier, configuration et déploiement de l'application de gestion
+      des présences — y compris les contraintes d'hébergement découvertes en production.
+    </p>
+    <dl class="facts">
+      <div><dt>Pile</dt><dd>Spring Boot 3.3.5 · Java 21</dd></div>
+      <div><dt>Dépôt</dt><dd>MatMat2-info/presences-app-aiki-ciney</dd></div>
+      <div><dt>Hébergement</dt><dd>Render · PostgreSQL 16</dd></div>
+      <div><dt>État</dt><dd>Prototype en test</dd></div>
+    </dl>
+  </header>
+
+  <div class="layout">
+
+    <nav class="toc" aria-label="Sommaire">
+      <h2>Sommaire</h2>
+      <ol>
+        <li><a href="#pile">Pile technique</a></li>
+        <li><a href="#structure">Structure du code</a></li>
+        <li><a href="#modele">Modèle de données</a></li>
+        <li><a href="#regles">Règles métier</a></li>
+        <li><a href="#securite">Sécurité et rôles</a></li>
+        <li><a href="#comptes">Comptes et jetons</a></li>
+        <li><a href="#config">Variables d'environnement</a></li>
+        <li><a href="#mail">Envoi des e-mails</a></li>
+        <li><a href="#deploiement">Déploiement</a></li>
+        <li><a href="#local">Développement local</a></li>
+        <li><a href="#decisions">Journal des décisions</a></li>
+        <li><a href="#dettes">Dettes et pistes</a></li>
+      </ol>
+    </nav>
+
+    <main>
+
+      <section id="pile">
+        <h2 class="section">Pile technique</h2>
+        <p class="section-note">Un seul projet Maven, une seule application déployable.</p>
+
+        <p>
+          L'application est une <strong>PWA servie par Spring Boot</strong> : les pages sont rendues côté serveur
+          avec Thymeleaf, et un service worker les met en cache pour l'installation sur téléphone.
+          Il n'y a ni API REST séparée, ni front-end à construire — un choix assumé pour un projet
+          maintenu par une seule personne.
+        </p>
+
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th scope="col">Brique</th><th scope="col">Choix</th><th scope="col">Remarque</th></tr></thead>
+            <tbody>
+              <tr><td>Framework</td><td>Spring Boot 3.3.5</td><td>Web MVC, Data JPA, Security, Mail, Validation</td></tr>
+              <tr><td>Langage</td><td>Java 21</td><td>Text blocks et records utilisés</td></tr>
+              <tr><td>Vues</td><td>Thymeleaf</td><td>Avec <code>thymeleaf-extras-springsecurity6</code></td></tr>
+              <tr><td>Base (prod)</td><td>PostgreSQL 16</td><td>Schéma géré par Flyway</td></tr>
+              <tr><td>Base (dev)</td><td>H2 fichier</td><td>Schéma généré par Hibernate</td></tr>
+              <tr><td>Build</td><td>Maven</td><td>Compilation dans l'image Docker</td></tr>
+              <tr><td>CI</td><td>GitHub Actions</td><td><code>mvn clean verify</code> à chaque poussée</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="structure">
+        <h2 class="section">Structure du code</h2>
+        <p class="section-note">Paquet racine <code>fr.clubsportif.presences</code>.</p>
+
+        <div class="layers">
+          <div><code>domain/</code><p>Entités JPA et énumérations. Les règles qui appartiennent à une donnée vivent ici : <code>Student.isContactComplete()</code>, <code>AttendanceStatus.isCountsAsPresent()</code>.</p></div>
+          <div><code>repository/</code><p>Interfaces Spring Data, une par entité.</p></div>
+          <div><code>service/</code><p>Règles métier : <code>AttendanceService</code>, <code>AlertService</code>, <code>AccountService</code>, <code>SundayCalendar</code>, <code>SettingsService</code>, <code>MailService</code>.</p></div>
+          <div><code>security/</code><p><code>AccessGuard</code> centralise <em>toutes</em> les règles d'accès, <code>CurrentUser</code> expose le moniteur connecté.</p></div>
+          <div><code>web/</code><p>Contrôleurs moniteur : appel, élèves, alertes, registre, disponibilités.</p></div>
+          <div><code>web/admin/</code><p>Contrôleurs d'administration, tous sous <code>/admin</code>.</p></div>
+          <div><code>config/</code><p><code>SecurityConfig</code>, <code>AppProperties</code>, <code>DataInitializer</code>.</p></div>
+        </div>
+
+        <div class="callout">
+          <span class="label">Deux points d'entrée à connaître</span>
+          <p><code>SundayCalendar</code> est le <strong>seul endroit</strong> qui décide du jour des séances. <code>AccessGuard</code> est le seul endroit qui décide qui voit quoi. Toute évolution sur ces deux sujets passe par ces classes, pas par les contrôleurs.</p>
+        </div>
+      </section>
+
+      <section id="modele">
+        <h2 class="section">Modèle de données</h2>
+        <p class="section-note">Un club contient des groupes, un groupe contient des élèves et des moniteurs.</p>
+
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th scope="col">Entité</th><th scope="col">Rôle</th><th scope="col">Relations notables</th></tr></thead>
+            <tbody>
+              <tr><td><code>Club</code></td><td>Sous-club de l'organisation</td><td>Peut surcharger le seuil d'alerte</td></tr>
+              <tr><td><code>TrainingGroup</code></td><td>Groupe d'entraînement</td><td>Appartient à un club, désigne un <strong>moniteur responsable</strong></td></tr>
+              <tr><td><code>Monitor</code></td><td>Compte connectable</td><td>Un club, <strong>au plus un groupe</strong>, un rôle</td></tr>
+              <tr><td><code>Student</code></td><td>Élève</td><td>Un groupe ; coordonnées élève <em>et</em> responsable</td></tr>
+              <tr><td><code>TrainingSession</code></td><td>Séance d'un dimanche</td><td>Un groupe, une date, un statut</td></tr>
+              <tr><td><code>StudentAttendance</code></td><td>Présence d'un élève</td><td>Séance × élève × statut</td></tr>
+              <tr><td><code>MonitorAttendance</code></td><td>Présence d'un moniteur</td><td>Sert aussi aux déclarations à l'avance</td></tr>
+              <tr><td><code>Alert</code></td><td>Alerte levée</td><td>Type, élève ou moniteur concerné, état</td></tr>
+              <tr><td><code>AlertRecipient</code></td><td>Destinataire e-mail</td><td>Défini par club</td></tr>
+              <tr><td><code>InvitationToken</code></td><td>Lien d'activation</td><td>Rattaché à un moniteur</td></tr>
+              <tr><td><code>PasswordResetToken</code></td><td>Lien de réinitialisation</td><td>Rattaché à un moniteur</td></tr>
+              <tr><td><code>SystemSetting</code></td><td>Paramètre global</td><td>Clé / valeur, modifiable par le sysadmin</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout attention">
+          <span class="label">Migrations</span>
+          <p>En production, le schéma vient de <code>db/migration/V1__schema.sql</code> et Hibernate se contente de le <strong>valider</strong> (<code>ddl-auto: validate</code>). Toute modification d'entité doit donc s'accompagner d'une migration <code>V2__….sql</code>, sinon le démarrage échoue.</p>
+        </div>
+      </section>
+
+      <section id="regles">
+        <h2 class="section">Règles métier</h2>
+        <p class="section-note">Les quatre décisions qui structurent le comportement de l'application.</p>
+
+        <h3>Le dimanche, et rien d'autre</h3>
+        <p>
+          <code>SundayCalendar</code> expose <code>isSessionDay</code>, <code>currentSunday</code>,
+          <code>nextSunday</code>, <code>previousSunday</code>, <code>lastSundays</code> et
+          <code>upcomingSundays</code>. Aucun contrôleur ne calcule de date lui-même. Passer à
+          plusieurs créneaux revient à généraliser cette classe et à porter le jour sur le groupe.
+        </p>
+
+        <h3>Un retard est une présence</h3>
+        <p>
+          <code>AttendanceStatus</code> porte un booléen <code>countsAsPresent</code> :
+          <code>PRESENT</code> et <code>LATE</code> comptent comme présences, <code>ABSENT</code> et
+          <code>EXCUSED</code> comme absences. C'est cette valeur, et rien d'autre, qui alimente le
+          calcul des absences répétées — une absence excusée déclenche donc une alerte au même titre
+          qu'une absence sèche, ce qui est voulu.
+        </p>
+
+        <h3>Le seuil d'alerte</h3>
+        <p>
+          <code>AlertService.evaluateStudent</code> lève une alerte quand un élève n'a été présent à
+          aucune des <em>N</em> dernières séances <strong>validées</strong> de son groupe. <em>N</em> vaut
+          3 par défaut (<code>SettingsService</code>), peut être changé globalement entre 1 et 20, et
+          peut être surchargé par club via <code>Club.absenceThresholdWeeks</code>.
+        </p>
+        <p>
+          L'évaluation se déclenche à la <strong>validation d'un appel</strong>, et un filet de sécurité
+          hebdomadaire repasse sur tous les groupes le <strong>lundi à 8 h</strong>
+          (<code>AlertScheduler</code>, cron <code>0 0 8 * * MON</code>).
+        </p>
+
+        <h3>Coordonnées complètes</h3>
+        <p>
+          <code>Student.isContactComplete()</code> exige un nom de responsable <strong>et</strong> au moins
+          un moyen de contact parmi quatre champs (téléphone ou e-mail, de l'élève ou du responsable).
+          Une alerte sur un élève dont la fiche est incomplète devient une alerte de type
+          <code>STUDENT_CONTACT_INCOMPLETE</code>, qui demande de compléter la fiche au lieu d'afficher
+          des coordonnées vides.
+        </p>
+      </section>
+
+      <section id="securite">
+        <h2 class="section">Sécurité et rôles</h2>
+        <p class="section-note">Authentification par formulaire, autorisation centralisée dans <code>AccessGuard</code>.</p>
+
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th scope="col">Rôle</th><th scope="col">Portée</th><th scope="col">URL protégées</th></tr></thead>
+            <tbody>
+              <tr><td><code>MONITOR</code></td><td>Son groupe</td><td>Tout sauf <code>/admin/**</code></td></tr>
+              <tr><td><code>CLUB_ADMIN</code></td><td>Son club</td><td><code>/admin/**</code></td></tr>
+              <tr><td><code>SYSADMIN</code></td><td>Tous les clubs</td><td><code>/admin/**</code> et <code>/admin/systeme/**</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          La configuration Spring Security ne fait que le gros œuvre : <code>/admin/systeme/**</code>
+          exige <code>SYSADMIN</code>, <code>/admin/**</code> exige un rôle administrateur, le reste
+          exige d'être authentifié. Le contrôle fin — « ce groupe est-il le mien ? », « ce club est-il
+          le mien ? » — appartient à <code>AccessGuard</code>, appelé explicitement par les contrôleurs.
+        </p>
+
+        <div class="callout">
+          <span class="label">La règle la moins évidente</span>
+          <p><code>AccessGuard.requireOwnGroup</code> restreint <strong>même un administrateur</strong> à son propre groupe en dehors de l'interface d'administration. Un admin qui veut agir sur un autre groupe doit passer par <code>/admin</code>. Sans cette règle, un admin verrait par accident les données d'un autre groupe depuis les écrans moniteur.</p>
+        </div>
+
+        <p>
+          Le formulaire de connexion est en <code>/login</code>, la déconnexion en
+          <code>/deconnexion</code>, l'accès refusé en <code>/acces-refuse</code>. Le « se souvenir de
+          moi » est actif, et <code>LoginAuditListener</code> met à jour <code>lastLoginAt</code>.
+        </p>
+      </section>
+
+      <section id="comptes">
+        <h2 class="section">Comptes et jetons</h2>
+        <p class="section-note">Aucune inscription libre : tout compte naît d'une invitation.</p>
+
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th scope="col">Jeton</th><th scope="col">Créé par</th><th scope="col">Validité</th><th scope="col">Route</th></tr></thead>
+            <tbody>
+              <tr><td>Invitation</td><td><code>AccountService.invite()</code>, depuis l'admin</td><td class="num">14 jours</td><td><code>/inscription/{token}</code></td></tr>
+              <tr><td>Réinitialisation</td><td>Page « mot de passe oublié »</td><td class="num">2 heures</td><td><code>/reinitialisation/{token}</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          Les deux durées sont modifiables dans <code>/admin/systeme</code>. Un jeton ne sert qu'une
+          fois. La page « mot de passe oublié » renvoie <strong>toujours le même message</strong>, que
+          l'adresse existe ou non, pour ne pas révéler qui possède un compte.
+        </p>
+
+        <h3>Le compte d'amorçage</h3>
+        <p>
+          Au tout premier démarrage sur une base vide, <code>DataInitializer</code> crée un compte
+          <code>SYSADMIN</code> à partir de <code>PRESENCES_BOOTSTRAP_EMAIL</code> et
+          <code>PRESENCES_BOOTSTRAP_PASSWORD</code>, et <strong>écrit ces identifiants dans les journaux
+          de démarrage</strong>. Sans ce compte, personne ne pourrait se connecter pour créer le premier
+          moniteur.
+        </p>
+        <div class="callout attention">
+          <span class="label">Un seul passage</span>
+          <p>Ce bloc ne s'exécute que si la table <code>monitor</code> est vide. Une fois un premier compte créé, changer <code>PRESENCES_BOOTSTRAP_*</code> n'a plus aucun effet : le mot de passe est figé en base sous forme de condensat. Pour le changer ensuite, passer par « mot de passe oublié ».</p>
+        </div>
+      </section>
+
+      <section id="config">
+        <h2 class="section">Variables d'environnement</h2>
+        <p class="section-note">Profil <code>prod</code>. Toutes ont une valeur par défaut : l'application démarre même incomplètement configurée.</p>
+
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th scope="col">Variable</th><th scope="col">Rôle</th><th scope="col">Statut</th></tr></thead>
+            <tbody>
+              <tr><td><code>SPRING_PROFILES_ACTIVE</code></td><td>Doit valoir <code>prod</code></td><td><span class="req req-must">requis</span></td></tr>
+              <tr><td><code>DB_HOST</code></td><td>Hôte PostgreSQL</td><td><span class="req req-auto">auto</span></td></tr>
+              <tr><td><code>DB_PORT</code></td><td>Port, 5432 par défaut</td><td><span class="req req-auto">auto</span></td></tr>
+              <tr><td><code>DB_NAME</code></td><td>Nom de la base</td><td><span class="req req-auto">auto</span></td></tr>
+              <tr><td><code>DB_USER</code></td><td>Utilisateur</td><td><span class="req req-auto">auto</span></td></tr>
+              <tr><td><code>DB_PASSWORD</code></td><td>Mot de passe</td><td><span class="req req-auto">auto</span></td></tr>
+              <tr><td><code>APP_BASE_URL</code></td><td>URL publique, sert à construire les liens envoyés par e-mail</td><td><span class="req req-must">requis</span></td></tr>
+              <tr><td><code>MAIL_ENABLED</code></td><td><code>true</code> pour envoyer réellement ; sinon les messages partent dans les journaux</td><td><span class="req req-must">requis</span></td></tr>
+              <tr><td><code>BREVO_API_KEY</code></td><td>Clé d'API Brevo v3 — active l'envoi par HTTPS</td><td><span class="req req-must">requis</span></td></tr>
+              <tr><td><code>MAIL_FROM</code></td><td>Adresse expéditrice, <strong>vérifiée chez Brevo</strong></td><td><span class="req req-must">requis</span></td></tr>
+              <tr><td><code>PRESENCES_BOOTSTRAP_EMAIL</code></td><td>Compte sysadmin initial</td><td><span class="req req-opt">1<sup>er</sup> démarrage</span></td></tr>
+              <tr><td><code>PRESENCES_BOOTSTRAP_PASSWORD</code></td><td>Son mot de passe, généré par Render</td><td><span class="req req-opt">1<sup>er</sup> démarrage</span></td></tr>
+              <tr><td><code>MAIL_HOST</code> <code>MAIL_PORT</code> <code>MAIL_USER</code> <code>MAIL_PASSWORD</code></td><td>Repli SMTP, inutilisé tant que <code>BREVO_API_KEY</code> est renseignée</td><td><span class="req req-opt">optionnel</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          <span class="req req-auto">auto</span> signifie que Render renseigne la valeur depuis la base
+          gérée, via <code>fromDatabase</code> dans <code>render.yaml</code>.
+        </p>
+      </section>
+
+      <section id="mail">
+        <h2 class="section">Envoi des e-mails</h2>
+        <p class="section-note">Le sujet qui a coûté le plus de temps en production. À lire avant d'y toucher.</p>
+
+        <p>
+          <code>MailService</code> dispose de deux voies. Si <code>app.mail.api-key</code> est renseignée,
+          il poste sur <code>https://api.brevo.com/v3/smtp/email</code> avec <code>HttpClient</code> du JDK.
+          Sinon il retombe sur <code>JavaMailSender</code> et le SMTP classique. Dans les deux cas,
+          <code>app.mail.enabled=false</code> court-circuite tout et écrit le message dans les journaux.
+        </p>
+
+        <div class="callout attention">
+          <span class="label">Pourquoi pas de SMTP en production</span>
+          <p><strong>Render bloque le trafic sortant vers les ports SMTP 25, 465 et 587 sur les services gratuits</strong>, depuis le 26 septembre 2025. Le symptôme est un <code>ConnectException: Operation timed out</code> après un long blocage — jamais un refus franc, ce qui rend le diagnostic trompeur.</p>
+          <p>Ce blocage vise le port, pas le fournisseur : Brevo et Gmail échouent exactement pareil sur 587. Seul un port non standard passe, ou l'API HTTPS. Un plan payant Render lève la restriction.</p>
+        </div>
+
+        <h3>Deux pièges côté Brevo</h3>
+        <ul class="plain">
+          <li>L'adresse dans <code>MAIL_FROM</code> doit être un <strong>expéditeur vérifié</strong> dans le compte Brevo, sinon l'envoi est refusé.</li>
+          <li>Brevo peut <strong>bloquer les appels d'API par adresse IP</strong> (Sécurité → IPs autorisées). Si le blocage est actif et la liste vide, tout appel échoue. Les adresses de sortie de Render sont partagées et changeantes : autoriser les plages du service, ou désactiver le blocage pour les clés d'API.</li>
+        </ul>
+
+        <p>
+          Les délais du client HTTP sont volontairement courts — <strong>10 s</strong> à la connexion,
+          <strong>15 s</strong> par requête. C'est une correction directe d'un incident : les tentatives SMTP
+          bloquaient près de deux minutes en gardant une connexion à la base, ce qui épuisait le pool
+          HikariCP (5 connexions) et faisait échouer des requêtes sans rapport.
+        </p>
+      </section>
+
+      <section id="deploiement">
+        <h2 class="section">Déploiement</h2>
+        <p class="section-note">Render lit <code>render.yaml</code> à la racine et construit l'image Docker.</p>
+
+        <p>
+          Le <code>Dockerfile</code> est en deux étapes : compilation Maven dans
+          <code>maven:3.9-eclipse-temurin-21</code>, exécution dans <code>eclipse-temurin:21-jre-alpine</code>
+          sous un utilisateur non privilégié. La compilation a donc lieu <em>pendant la construction de
+          l'image</em> — aucun outil Java n'est nécessaire en local pour déployer.
+        </p>
+
+        <p>
+          <code>autoDeploy</code> est actif : <strong>toute poussée sur <code>main</code> déclenche un
+          déploiement</strong>. Comptez environ trois minutes, dont l'essentiel en compilation quand les
+          sources changent.
+        </p>
+
+        <div class="callout">
+          <span class="label">Le format d'URL JDBC</span>
+          <p>Render expose la connexion PostgreSQL sous forme d'URI libpq (<code>postgresql://user:pass@hôte/base</code>), que le pilote JDBC <strong>refuse</strong>. L'URL est donc reconstruite dans <code>application-prod.yml</code> à partir des propriétés séparées : <code>jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}</code>. Ne pas revenir à <code>connectionString</code>.</p>
+        </div>
+
+        <h3>Contraintes du plan gratuit</h3>
+        <ul class="plain">
+          <li>Mise en veille après inactivité : premier accès d'environ 50 secondes.</li>
+          <li>Ports SMTP sortants bloqués (voir plus haut).</li>
+          <li>Instance limitée, pool de connexions réglé à 5.</li>
+        </ul>
+      </section>
+
+      <section id="local">
+        <h2 class="section">Développement local</h2>
+        <p class="section-note">Profil <code>dev</code> actif par défaut. Prérequis : JDK 21 et Maven 3.9+.</p>
+
+<pre><code>git clone https://github.com/MatMat2-info/presences-app-aiki-ciney.git
+cd presences-app-aiki-ciney
+mvn spring-boot:run
+<span class="c"># puis http://localhost:8080</span></code></pre>
+
+        <p>
+          Le profil <code>dev</code> utilise une base <strong>H2 fichier</strong> dans <code>./data/</code>,
+          crée un jeu de démonstration au premier lancement et <strong>n'envoie aucun e-mail</strong> : les
+          messages sont écrits dans les journaux, préfixés <code>[MAIL SIMULE]</code>. La console H2 est
+          exposée sur <code>/h2</code>.
+        </p>
+        <p>
+          Le jeu de démonstration contient trois dimanches validés où un élève est absent et sans
+          coordonnées : de quoi voir la pop-up de demande de complétion sans rien saisir.
+        </p>
+
+        <div class="callout">
+          <span class="label">Vérification de la compilation</span>
+          <p>Le workflow GitHub Actions exécute <code>mvn -B clean verify</code> à chaque poussée et conserve le jar en artefact. C'est le filet de sécurité quand on ne peut pas compiler en local.</p>
+        </div>
+      </section>
+
+      <section id="decisions">
+        <h2 class="section">Journal des décisions</h2>
+        <p class="section-note">Ce qui a été tranché, et pourquoi — pour ne pas refaire les mêmes essais.</p>
+
+        <div class="log">
+          <div>
+            <h4>PWA Thymeleaf plutôt qu'API + front séparé</h4>
+            <p>Un seul projet à construire, déployer et maintenir. L'installation sur téléphone passe par le manifeste et un service worker, sans store ni build front.</p>
+          </div>
+          <div>
+            <h4>PostgreSQL géré par Render plutôt que Supabase</h4>
+            <p>La base est déclarée dans <code>render.yaml</code> et ses identifiants sont injectés automatiquement : une dépendance externe de moins.</p>
+          </div>
+          <div>
+            <h4>API HTTPS Brevo plutôt que SMTP</h4>
+            <p>Imposé par le blocage des ports SMTP sortants de Render. Le SMTP reste dans le code comme repli pour un autre hébergement.</p>
+          </div>
+          <div>
+            <h4><code>open-in-view</code> laissé à <code>true</code></h4>
+            <p>Contraire à l'usage recommandé, mais les gabarits Thymeleaf parcourent des associations paresseuses directement dans la vue. Le désactiver demanderait de charger explicitement ces associations dans chaque contrôleur.</p>
+          </div>
+          <div>
+            <h4>Schéma figé en production, généré en développement</h4>
+            <p>Flyway et <code>validate</code> en production pour éviter toute modification implicite ; <code>update</code> en développement pour itérer vite. Le prix à payer est une migration à écrire à chaque changement d'entité.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="dettes">
+        <h2 class="section">Dettes et pistes</h2>
+        <p class="section-note">Connu, non corrigé à ce stade du prototype.</p>
+
+        <h3>À corriger</h3>
+        <ul class="plain">
+          <li>
+            <strong>Contrainte de clé étrangère sur <code>invitation_token</code>.</strong> Supprimer ou
+            modifier un moniteur qui possède encore une invitation lève
+            <code>violates foreign key constraint invitation_token_monitor_id_fkey</code>. Il manque une
+            suppression en cascade, ou un nettoyage explicite des jetons avant la suppression.
+          </li>
+          <li>
+            <strong>Envoi d'e-mail synchrone.</strong> L'envoi a lieu dans le fil de la requête web. Un
+            fournisseur lent ralentit l'utilisateur. Un <code>@Async</code> avec une file simple suffirait.
+          </li>
+          <li>
+            <strong>Jeu de démonstration daté.</strong> Les groupes d'exemple (« Dauphins », « Bassin »)
+            viennent d'un club de natation et n'ont rien à voir avec un club d'aïkido.
+          </li>
+        </ul>
+
+        <h3>Évolutions naturelles</h3>
+        <ul class="plain">
+          <li>Plusieurs créneaux par semaine : généraliser <code>SundayCalendar</code> et porter le jour sur <code>TrainingGroup</code>.</li>
+          <li>Un moniteur dans plusieurs groupes : passer <code>Monitor.group</code> en relation multiple, et ajuster <code>AccessGuard</code>.</li>
+          <li>Notifications poussées sur téléphone, en complément de la pop-up et de l'e-mail.</li>
+          <li>Export CSV du registre pour les réunions de comité.</li>
+        </ul>
+      </section>
+
+    </main>
+  </div>
+
+  <footer>
+    <p>Dossier technique de l'application Présences — état du prototype au moment de la première mise en test.</p>
+    <p>Documentation destinée aux moniteurs et administrateurs du club : voir le guide du moniteur.</p>
+  </footer>
+
+</div>
+
+</body>
+</html>
