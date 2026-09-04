@@ -1,0 +1,452 @@
+package fr.clubsportif.presences.service;
+
+import fr.clubsportif.presences.domain.*;
+import fr.clubsportif.presences.repository.*;
+import fr.clubsportif.presences.security.AccessGuard;
+import fr.clubsportif.presences.web.form.MonitorForm;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+
+/**
+ * Gestion des moniteurs depuis l'administration.
+ * Regles : un moniteur appartient a un seul club et a au plus un groupe ;
+ * les administrateurs sont choisis parmi les moniteurs existants.
+ */
+@Service
+public class MonitorService {
+
+    /**
+     * Plafond d'administrateurs systeme. Ce role donne acces a tous les clubs et
+     * aux parametres du systeme : le limiter est une decision de securite, pas
+     * une contrainte technique.
+     */
+    public static final int SYSADMIN_LIMIT = 6;
+
+    private final MonitorRepository monitorRepository;
+    private final ClubRepository clubRepository;
+    private final TrainingGroupRepository groupRepository;
+    private final InvitationTokenRepository invitationRepository;
+    private final PasswordResetTokenRepository resetRepository;
+    private final MonitorAttendanceRepository monitorAttendanceRepository;
+    private final AccountService accountService;
+    private final AccessGuard guard;
+    private final AccountJournal journal;
+    private final ClubMembershipRepository membershipRepository;
+
+    public MonitorService(MonitorRepository monitorRepository,
+                          ClubRepository clubRepository,
+                          TrainingGroupRepository groupRepository,
+                          InvitationTokenRepository invitationRepository,
+                          PasswordResetTokenRepository resetRepository,
+                          MonitorAttendanceRepository monitorAttendanceRepository,
+                          AccountService accountService,
+                          AccessGuard guard,
+                          AccountJournal journal,
+                          ClubMembershipRepository membershipRepository) {
+        this.monitorRepository = monitorRepository;
+        this.clubRepository = clubRepository;
+        this.groupRepository = groupRepository;
+        this.invitationRepository = invitationRepository;
+        this.resetRepository = resetRepository;
+        this.monitorAttendanceRepository = monitorAttendanceRepository;
+        this.accountService = accountService;
+        this.guard = guard;
+        this.journal = journal;
+        this.membershipRepository = membershipRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public Monitor require(Long id) {
+        return monitorRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Moniteur introuvable"));
+    }
+
+    @Transactional(readOnly = true)
+    public List<Monitor> ofClub(Club club) {
+        return monitorRepository.findByClubOrderByLastNameAscFirstNameAsc(club);
+    }
+
+    /** Appartenances a un club, pour l'ecran d'administration des moniteurs. */
+    @Transactional(readOnly = true)
+    public List<ClubMembership> membershipsOfClub(Club club) {
+        return membershipRepository.findByClubOrderByMonitor_LastNameAscMonitor_FirstNameAsc(club);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Monitor> ofGroup(TrainingGroup group) {
+        return monitorRepository.findByGroupOrderByLastNameAscFirstNameAsc(group);
+    }
+
+    /** Moniteurs du club qui n'encadrent encore aucun groupe. */
+    @Transactional(readOnly = true)
+    public List<Monitor> unassignedIn(Club club) {
+        return monitorRepository.findUnassignedInClub(club);
+    }
+
+    /**
+     * Moniteurs qui encadrent ailleurs. Seuls leur nom et leur prenom sont
+     * exposes : de quoi reconnaitre la personne que l'on accueille, sans ouvrir
+     * l'annuaire d'un autre club.
+     */
+    @Transactional(readOnly = true)
+    public List<Monitor> outsideOf(Club club) {
+        return monitorRepository.findOutsideClub(club);
+    }
+
+    /**
+     * Rattache un moniteur a un groupe. S'il n'appartenait pas encore au club, il
+     * y est accueilli au passage, comme simple moniteur : c'est le cas de la
+     * personne qui encadre deja dans un autre club.
+     *
+     * Un moniteur n'a qu'un seul groupe par club : celui qu'il avait dans ce
+     * club est donc remplace, et la responsabilite qu'il y tenait liberee.
+     */
+    @Transactional
+    public void assignToGroup(Long groupId, Long monitorId) {
+        TrainingGroup group = groupRepository.findById(groupId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Groupe introuvable"));
+        Club club = group.getClub();
+        guard.requireClubAccess(club.getId());
+
+        Monitor monitor = require(monitorId);
+        boolean nouveau = !monitor.belongsTo(club.getId());
+        ClubMembership membership = monitor.join(club);
+        if (nouveau) {
+            membership.setRole(Role.MONITOR);
+        }
+        assignGroup(membership, groupId, club);
+        monitorRepository.save(monitor);
+
+        journal.recordAdmin(monitor, nouveau
+                ? "Vous etes maintenant rattache au club " + club.getName()
+                        + ", groupe " + group.getName() + "."
+                : "Vous encadrez maintenant le groupe " + group.getName() + ".");
+    }
+
+    /** Retire un moniteur de son groupe, sans le retirer du club. */
+    @Transactional
+    public void removeFromGroup(Long groupId, Long monitorId) {
+        TrainingGroup group = groupRepository.findById(groupId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Groupe introuvable"));
+        guard.requireClubAccess(group.getClub().getId());
+
+        Monitor monitor = require(monitorId);
+        ClubMembership membership = monitor.membershipIn(group.getClub().getId());
+        if (membership == null || membership.getGroup() == null
+                || !membership.getGroup().getId().equals(groupId)) {
+            return;
+        }
+        detachFromGroup(membership);
+        membership.setGroup(null);
+        monitorRepository.save(monitor);
+        journal.recordAdmin(monitor, "Vous n'encadrez plus le groupe " + group.getName() + ".");
+    }
+
+    /**
+     * Moniteurs du club auxquels on peut encore accorder l'acces a
+     * l'administration : ceux qui ont uniquement le role MONITOR.
+     * C'est la liste du menu deroulant demande au point 6.
+     */
+    @Transactional(readOnly = true)
+    public List<Monitor> assignableAdmins(Club club) {
+        return monitorRepository.findByClubAndRoleOrderByLastNameAscFirstNameAsc(club, Role.MONITOR);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Monitor> currentAdmins(Club club) {
+        return monitorRepository.findByClubAndRoleInOrderByLastNameAsc(club, List.of(Role.CLUB_ADMIN, Role.SYSADMIN));
+    }
+
+    @Transactional
+    public Monitor create(MonitorForm form, Monitor author) {
+        guard.requireClubAccess(form.getClubId());
+        String email = normalizeEmail(form.getEmail());
+        if (monitorRepository.existsByEmailIgnoreCase(email)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Un compte utilise deja cette adresse e-mail");
+        }
+        Club club = requireClub(form.getClubId());
+
+        Monitor monitor = new Monitor();
+        applyIdentity(form, monitor, email);
+        applyMembership(form, monitor, club);
+        monitorRepository.save(monitor);
+
+        if (form.isSendInvitation()) {
+            accountService.invite(monitor, author);
+        }
+        return monitor;
+    }
+
+    /**
+     * Mise a jour depuis l'administration d'un club. Le formulaire porte sur
+     * <strong>ce club-la</strong> : role, groupe et acces aux statistiques
+     * concernent cette appartenance, pas les autres clubs du moniteur. Si le
+     * moniteur n'y appartenait pas encore, l'appartenance est creee.
+     */
+    @Transactional
+    public Monitor update(Long id, MonitorForm form) {
+        Monitor monitor = require(id);
+        Club club = requireClub(form.getClubId());
+        guard.requireClubAccess(club.getId());
+
+        String email = normalizeEmail(form.getEmail());
+        if (!email.equalsIgnoreCase(monitor.getEmail()) && monitorRepository.existsByEmailIgnoreCase(email)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Un compte utilise deja cette adresse e-mail");
+        }
+
+        String identiteAvant = identite(monitor);
+        applyIdentity(form, monitor, email);
+        applyMembership(form, monitor, club);
+        Monitor enregistre = monitorRepository.save(monitor);
+
+        // Role, club, groupe et responsabilite sont annonces par
+        // AccountChangeFilter des la requete suivante du moniteur concerne.
+        // Restent les coordonnees, qu'il n'a pas modifiees lui-meme : sans cette
+        // ligne, il verrait son adresse changer sans savoir pourquoi.
+        if (!identite(enregistre).equals(identiteAvant)) {
+            journal.recordAdmin(enregistre, "Vos coordonnees ont ete modifiees depuis l'administration.");
+        }
+        return enregistre;
+    }
+
+    /**
+     * Rattache un moniteur existant a un club supplementaire. Reserve a qui
+     * administre ce club : c'est lui qui accueille la personne.
+     */
+    @Transactional
+    public void addMembership(Long monitorId, Long clubId, Role role, Long groupId) {
+        Monitor monitor = require(monitorId);
+        Club club = requireClub(clubId);
+        guard.requireClubAccess(clubId);
+        if (monitor.belongsTo(clubId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ce moniteur appartient deja a ce club");
+        }
+        ClubMembership membership = monitor.join(club);
+        membership.setRole(clubRole(role));
+        assignGroup(membership, groupId, club);
+        monitorRepository.save(monitor);
+        journal.recordAdmin(monitor, "Vous etes maintenant rattache au club " + club.getName() + ".");
+    }
+
+    /**
+     * Retire un moniteur d'un club. Son compte subsiste : il peut encadrer
+     * ailleurs. Le retrait libere aussi la responsabilite du groupe qu'il y
+     * tenait — un groupe ne reste pas avec un responsable parti.
+     */
+    @Transactional
+    public void removeMembership(Long monitorId, Long clubId) {
+        Monitor monitor = require(monitorId);
+        Club club = requireClub(clubId);
+        guard.requireClubAccess(clubId);
+
+        ClubMembership membership = monitor.membershipIn(clubId);
+        if (membership == null) {
+            return;
+        }
+        releaseResponsibility(monitor, club);
+        monitor.getMemberships().remove(membership);
+        if (clubId.equals(monitor.getActiveClubId())) {
+            monitor.setActiveClubId(monitor.getMemberships().isEmpty()
+                    ? null
+                    : monitor.getMemberships().get(0).getClubId());
+        }
+        monitorRepository.save(monitor);
+        journal.recordAdmin(monitor, "Vous n'etes plus rattache au club " + club.getName() + ".");
+    }
+
+    /**
+     * Accorde ou retire le role d'administrateur systeme. Il ne depend d'aucun
+     * club, et leur nombre est plafonne a {@value #SYSADMIN_LIMIT} : au-dela, le
+     * role perdrait le peu d'exception qui en fait la valeur.
+     */
+    @Transactional
+    public void setSysadmin(Long monitorId, boolean sysadmin) {
+        guard.requireSysadmin();
+        Monitor monitor = require(monitorId);
+        if (monitor.isSysadmin() == sysadmin) {
+            return;
+        }
+        if (sysadmin && monitorRepository.countBySysadminTrue() >= SYSADMIN_LIMIT) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Le nombre d'administrateurs systeme est limite a " + SYSADMIN_LIMIT
+                            + ". Retirez le role a quelqu'un avant de l'accorder.");
+        }
+        monitor.setSysadmin(sysadmin);
+        monitorRepository.save(monitor);
+        journal.recordAdmin(monitor, sysadmin
+                ? "Vous etes desormais administrateur systeme."
+                : "Vous n'etes plus administrateur systeme.");
+    }
+
+    /** Places d'administrateur systeme encore disponibles. */
+    @Transactional(readOnly = true)
+    public long sysadminSlotsLeft() {
+        return Math.max(0, SYSADMIN_LIMIT - monitorRepository.countBySysadminTrue());
+    }
+
+    @Transactional(readOnly = true)
+    public List<Monitor> sysadmins() {
+        return monitorRepository.findBySysadminTrueAndEnabledTrueOrderByLastNameAsc();
+    }
+
+    /** Empreinte des champs d'identite, pour detecter une retouche par un tiers. */
+    private String identite(Monitor monitor) {
+        return monitor.getFirstName() + "|" + monitor.getLastName()
+                + "|" + monitor.getEmail() + "|" + monitor.getPhone();
+    }
+
+    /** Renvoi d'un lien d'inscription depuis l'administration. */
+    @Transactional
+    public void resendInvitation(Long id, Monitor author) {
+        Monitor monitor = require(id);
+        requireSomeClubAccess(monitor);
+        accountService.invite(monitor, author);
+    }
+
+    @Transactional
+    public void setEnabled(Long id, boolean enabled) {
+        Monitor monitor = require(id);
+        requireSomeClubAccess(monitor);
+        boolean avant = monitor.isEnabled();
+        monitor.setEnabled(enabled);
+        monitorRepository.save(monitor);
+
+        // Un compte desactive est deconnecte : la ligne ne sera lue qu'a la
+        // reactivation. Elle est ecrite quand meme, pour que l'historique soit
+        // complet une fois l'acces rendu.
+        if (avant != enabled) {
+            journal.recordAdmin(monitor, enabled
+                    ? "Votre compte a ete reactive."
+                    : "Votre compte a ete desactive.");
+        }
+    }
+
+    /**
+     * Suppression. Refusee si le moniteur a deja des pointages : on desactive
+     * son compte a la place, pour ne pas casser l'historique.
+     */
+    @Transactional
+    public void delete(Long id) {
+        Monitor monitor = require(id);
+        requireSomeClubAccess(monitor);
+
+        if (!monitorAttendanceRepository.findByMonitorOrderBySession_DateDesc(monitor).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Ce moniteur a un historique de presence. Desactivez son compte plutot que de le supprimer.");
+        }
+        // Un groupe ne peut pas rester avec un responsable supprime — et le
+        // moniteur a pu en encadrer un dans chacun de ses clubs.
+        for (ClubMembership membership : List.copyOf(monitor.getMemberships())) {
+            releaseResponsibility(monitor, membership.getClub());
+        }
+        invitationRepository.deleteByMonitor(monitor);
+        resetRepository.deleteByMonitor(monitor);
+        monitorRepository.delete(monitor);
+    }
+
+    private void applyIdentity(MonitorForm form, Monitor monitor, String email) {
+        monitor.setFirstName(form.getFirstName().trim());
+        monitor.setLastName(form.getLastName().trim());
+        monitor.setEmail(email);
+        monitor.setPhone(form.getPhone() == null || form.getPhone().isBlank() ? null : form.getPhone().trim());
+        monitor.setEnabled(form.isEnabled());
+    }
+
+    /** Role, groupe et statistiques : tout cela ne vaut que dans un club donne. */
+    private void applyMembership(MonitorForm form, Monitor monitor, Club club) {
+        ClubMembership membership = monitor.join(club);
+        membership.setRole(clubRole(form.getRole()));
+        membership.setStatsAllGroups(form.isStatsAllGroups());
+        assignGroup(membership, form.getGroupId(), club);
+    }
+
+    /**
+     * Affecte le groupe d'une appartenance. Le groupe doit appartenir au club de
+     * l'appartenance : sans cette verification, un administrateur pourrait
+     * envoyer un moniteur dans le groupe d'un autre club.
+     */
+    private void assignGroup(ClubMembership membership, Long groupId, Club club) {
+        TrainingGroup previous = membership.getGroup();
+        if (groupId == null) {
+            detachFromGroup(membership);
+            membership.setGroup(null);
+            return;
+        }
+        TrainingGroup group = groupRepository.findById(groupId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Groupe introuvable"));
+        if (group.getClub() == null || !group.getClub().getId().equals(club.getId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Le groupe choisi n'appartient pas a ce club");
+        }
+        if (previous != null && !previous.getId().equals(group.getId())) {
+            detachFromGroup(membership);
+        }
+        membership.setGroup(group);
+    }
+
+    /** Un moniteur qui quitte un groupe ne peut pas en rester le responsable. */
+    private void detachFromGroup(ClubMembership membership) {
+        TrainingGroup previous = membership.getGroup();
+        Monitor monitor = membership.getMonitor();
+        if (previous != null
+                && monitor != null
+                && previous.getResponsibleMonitor() != null
+                && previous.getResponsibleMonitor().getId().equals(monitor.getId())) {
+            previous.setResponsibleMonitor(null);
+            groupRepository.save(previous);
+        }
+    }
+
+    /** Libere la responsabilite que le moniteur tenait dans les groupes d'un club. */
+    private void releaseResponsibility(Monitor monitor, Club club) {
+        if (club == null) {
+            return;
+        }
+        for (TrainingGroup group : groupRepository.findByClubOrderByNameAsc(club)) {
+            if (group.getResponsibleMonitor() != null
+                    && group.getResponsibleMonitor().getId().equals(monitor.getId())) {
+                group.setResponsibleMonitor(null);
+                groupRepository.save(group);
+            }
+        }
+    }
+
+    /** SYSADMIN n'est pas un role de club : il est refuse ici. */
+    private Role clubRole(Role role) {
+        return role == null || role == Role.SYSADMIN ? Role.MONITOR : role;
+    }
+
+    private Club requireClub(Long clubId) {
+        if (clubId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Le club est obligatoire");
+        }
+        return clubRepository.findById(clubId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Club introuvable"));
+    }
+
+    /**
+     * Agir sur un compte suppose administrer au moins un de ses clubs. Un compte
+     * sans aucun club n'est joignable que par un administrateur systeme : personne
+     * d'autre ne le revendique.
+     */
+    private void requireSomeClubAccess(Monitor monitor) {
+        if (monitor.getMemberships().isEmpty()) {
+            guard.requireSysadmin();
+            return;
+        }
+        for (ClubMembership membership : monitor.getMemberships()) {
+            if (guard.canAccessClub(membership.getClubId())) {
+                return;
+            }
+        }
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Ce moniteur ne releve pas de votre club");
+    }
+
+    private String normalizeEmail(String email) {
+        return email == null ? "" : email.trim().toLowerCase();
+    }
+}

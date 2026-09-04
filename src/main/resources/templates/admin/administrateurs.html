@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Accès à l\'administration')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{fragments/adminnav :: nav('administrateurs')}"></nav>
+
+    <div class="page-head">
+        <div>
+            <h1>Accès à l'administration</h1>
+            <div class="subtitle">
+                Seuls des moniteurs existants peuvent recevoir cet accès : c'est leur compte de connexion
+                habituel qui ouvre alors cette interface.
+            </div>
+        </div>
+    </div>
+
+    <form th:replace="~{fragments/adminnav :: clubpicker('/admin/administrateurs')}"></form>
+
+    <div class="section">
+        <span class="overline">Ont accès aujourd'hui</span>
+        <div class="roster" style="margin-top: 8px">
+            <div class="roster-row" th:each="a : ${admins}">
+                <span class="roster-avatar" th:text="${a.initials}">YP</span>
+                <div class="roster-main">
+                    <span class="roster-name" th:text="${a.fullName}">Nom</span>
+                    <span class="roster-note" th:text="${a.email}">e-mail</span>
+                </div>
+                <span class="pill pill-accent">Administrateur du club</span>
+                <span class="pill pill-muted" th:if="${a.sysadmin}">Système</span>
+                <!-- Un administrateur système garde l'accès quoi qu'il arrive : le retrait ne le concerne pas. -->
+                <form method="post" class="inline" th:unless="${a.sysadmin}"
+                      th:action="@{/admin/administrateurs/{id}/retirer(id=${a.id}, club=${club.id})}"
+                      onsubmit="return confirm('Retirer l\'accès à l\'administration à cette personne ?');">
+                    <button class="btn btn-danger-outline btn-sm" type="submit">Retirer l'accès</button>
+                </form>
+            </div>
+
+            <div class="empty" th:if="${admins.isEmpty()}">
+                Personne n'a encore accès à l'administration de ce club.
+            </div>
+        </div>
+    </div>
+
+    <div class="card section">
+        <div class="card-head">Donner l'accès à un moniteur</div>
+        <div class="card-body">
+
+            <form method="post" th:action="@{/admin/administrateurs}" th:if="${!assignable.isEmpty()}">
+                <input type="hidden" name="club" th:value="${club.id}">
+                <div class="field" style="max-width: 420px">
+                    <label for="monitorId">Moniteur</label>
+                    <select id="monitorId" name="monitorId" required>
+                        <option th:each="m : ${assignable}" th:value="${m.id}"
+                                th:text="${m.nameWithClubs}">Prénom Nom — Club</option>
+                    </select>
+                    <span class="hint">
+                        La liste ne montre que les moniteurs de ce club qui n'ont pas encore cet accès.
+                    </span>
+                </div>
+                <button class="btn btn-accent" type="submit">Donner l'accès</button>
+            </form>
+
+            <div class="empty" th:if="${assignable.isEmpty()}">
+                Tous les moniteurs de ce club ont déjà accès à l'administration.<br>
+                <a href="/admin/moniteurs/nouveau">Ajouter un moniteur</a>
+            </div>
+
+        </div>
+    </div>
+
+    <!--
+      Les administrateurs système ne dépendent d'aucun club : ils administrent
+      tout. Leur nombre est plafonné, d'où le compteur de places restantes.
+    -->
+    <div class="card section" sec:authorize="hasRole('SYSADMIN')">
+        <div class="card-head">Administrateurs système</div>
+        <div class="card-body">
+
+            <p class="hint" style="margin: 0 0 14px">
+                Ce rôle ne porte pas sur un club : il donne accès à tous les clubs et aux paramètres
+                du système. Il est limité à <span th:text="${sysadminLimit}">6</span> personnes —
+                <strong th:text="${sysadminSlotsLeft}">2</strong> place(s) restante(s).
+            </p>
+
+            <div class="roster">
+                <div class="roster-row" th:each="s : ${sysadmins}">
+                    <span class="roster-avatar" th:text="${s.initials}">AS</span>
+                    <div class="roster-main">
+                        <span class="roster-name" th:text="${s.fullName}">Nom</span>
+                        <span class="roster-note" th:text="${s.email}">e-mail</span>
+                    </div>
+                    <form method="post" class="inline"
+                          th:action="@{/admin/administrateurs/systeme/{id}/retirer(id=${s.id})}"
+                          onsubmit="return confirm('Retirer le rôle d\'administrateur système ?');">
+                        <button class="btn btn-danger-outline btn-sm" type="submit">Retirer</button>
+                    </form>
+                </div>
+                <div class="empty" th:if="${sysadmins.isEmpty()}">
+                    Aucun administrateur système actif.
+                </div>
+            </div>
+
+            <form method="post" th:action="@{/admin/administrateurs/systeme}" style="margin-top: 16px"
+                  th:if="${sysadminSlotsLeft > 0 and !admins.isEmpty()}">
+                <div class="field" style="max-width: 420px">
+                    <label for="sysadminId">Nommer un administrateur système</label>
+                    <select id="sysadminId" name="monitorId" required>
+                        <option th:each="a : ${admins}" th:if="${!a.sysadmin}" th:value="${a.id}"
+                                th:text="${a.nameWithClubs}">Prénom Nom — Club</option>
+                    </select>
+                    <span class="hint">À choisir parmi les administrateurs de ce club.</span>
+                </div>
+                <button class="btn btn-accent" type="submit">Nommer</button>
+            </form>
+
+            <div class="empty" th:if="${sysadminSlotsLeft == 0}" style="margin-top: 16px">
+                Toutes les places sont prises. Retirez le rôle à quelqu'un avant de l'accorder.
+            </div>
+
+        </div>
+    </div>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script src="/js/app.js"></script>
+
+</body>
+</html>

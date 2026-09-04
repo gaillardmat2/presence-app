@@ -1,0 +1,184 @@
+package fr.clubsportif.presences.web.admin;
+
+import fr.clubsportif.presences.domain.Club;
+import fr.clubsportif.presences.domain.TrainingGroup;
+import fr.clubsportif.presences.repository.StudentRepository;
+import fr.clubsportif.presences.security.CurrentUser;
+import fr.clubsportif.presences.service.ClubService;
+import fr.clubsportif.presences.service.MonitorService;
+import fr.clubsportif.presences.web.form.ClubForm;
+import fr.clubsportif.presences.web.form.GroupForm;
+import jakarta.validation.Valid;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+/** Administration : tableau de bord, clubs et groupes. */
+@Controller
+@RequestMapping("/admin")
+public class AdminController {
+
+    private final ClubService clubService;
+    private final MonitorService monitorService;
+    private final StudentRepository studentRepository;
+    private final AdminSupport support;
+    private final CurrentUser currentUser;
+
+    public AdminController(ClubService clubService,
+                           MonitorService monitorService,
+                           StudentRepository studentRepository,
+                           AdminSupport support,
+                           CurrentUser currentUser) {
+        this.clubService = clubService;
+        this.monitorService = monitorService;
+        this.studentRepository = studentRepository;
+        this.support = support;
+        this.currentUser = currentUser;
+    }
+
+    @GetMapping
+    public String dashboard(@RequestParam(value = "club", required = false) Long clubId, Model model) {
+        Club club = support.prepare(model, clubId);
+        var groups = clubService.groupsOf(club);
+        model.addAttribute("groups", groups);
+        model.addAttribute("monitors", monitorService.ofClub(club));
+        model.addAttribute("studentCount", studentRepository.findByClubId(club.getId()).size());
+        model.addAttribute("groupsWithoutResponsible",
+                groups.stream().filter(group -> group.getResponsibleMonitor() == null).toList());
+        return "admin/tableau-de-bord";
+    }
+
+    // ----------------------------------------------------------------- clubs
+
+    @GetMapping("/clubs")
+    public String clubs(Model model) {
+        model.addAttribute("clubs", clubService.allClubs());
+        model.addAttribute("isSysadmin", currentUser.requirePrincipal().isSysadmin());
+        return "admin/clubs";
+    }
+
+    @GetMapping("/clubs/nouveau")
+    public String newClub(Model model) {
+        model.addAttribute("clubForm", new ClubForm());
+        return "admin/club-formulaire";
+    }
+
+    @GetMapping("/clubs/{id}")
+    public String editClub(@PathVariable Long id, Model model) {
+        model.addAttribute("clubForm", ClubForm.of(clubService.requireClub(id)));
+        return "admin/club-formulaire";
+    }
+
+    @PostMapping("/clubs")
+    public String saveClub(@Valid @ModelAttribute("clubForm") ClubForm form,
+                           BindingResult binding,
+                           RedirectAttributes redirect) {
+        if (binding.hasErrors()) {
+            return "admin/club-formulaire";
+        }
+        if (form.getId() == null) {
+            clubService.createClub(form);
+            redirect.addFlashAttribute("info", "Club cree.");
+        } else {
+            clubService.updateClub(form.getId(), form);
+            redirect.addFlashAttribute("info", "Club mis a jour.");
+        }
+        return "redirect:/admin/clubs";
+    }
+
+    @PostMapping("/clubs/{id}/supprimer")
+    public String deleteClub(@PathVariable Long id, RedirectAttributes redirect) {
+        clubService.deleteClub(id);
+        redirect.addFlashAttribute("info", "Club supprime.");
+        return "redirect:/admin/clubs";
+    }
+
+    // --------------------------------------------------------------- groupes
+
+    @GetMapping("/groupes")
+    public String groups(@RequestParam(value = "club", required = false) Long clubId, Model model) {
+        Club club = support.prepare(model, clubId);
+        model.addAttribute("groups", clubService.groupsOf(club));
+        return "admin/groupes";
+    }
+
+    @GetMapping("/groupes/nouveau")
+    public String newGroup(@RequestParam(value = "club", required = false) Long clubId, Model model) {
+        Club club = support.prepare(model, clubId);
+        GroupForm form = new GroupForm();
+        form.setClubId(club.getId());
+        model.addAttribute("groupForm", form);
+        model.addAttribute("candidates", java.util.List.of());
+        return "admin/groupe-formulaire";
+    }
+
+    @GetMapping("/groupes/{id}")
+    public String editGroup(@PathVariable Long id, Model model) {
+        TrainingGroup group = clubService.requireGroup(id);
+        support.prepare(model, group.getClub().getId());
+        model.addAttribute("groupForm", GroupForm.of(group));
+        model.addAttribute("group", group);
+        // Le responsable se choisit parmi les moniteurs deja rattaches au groupe.
+        model.addAttribute("candidates", monitorService.ofGroup(group));
+        // Pour completer l'equipe : d'abord ceux du club sans groupe, puis, si la
+        // personne n'y est pas, ceux qui encadrent dans un autre club.
+        model.addAttribute("unassigned", monitorService.unassignedIn(group.getClub()));
+        model.addAttribute("fromOtherClubs", monitorService.outsideOf(group.getClub()));
+        model.addAttribute("students", studentRepository
+                .findByGroupIdAndActiveTrueOrderByLastNameAscFirstNameAsc(group.getId()));
+        return "admin/groupe-formulaire";
+    }
+
+    @PostMapping("/groupes")
+    public String saveGroup(@Valid @ModelAttribute("groupForm") GroupForm form,
+                            BindingResult binding,
+                            Model model,
+                            RedirectAttributes redirect) {
+        if (binding.hasErrors()) {
+            support.prepare(model, form.getClubId());
+            model.addAttribute("candidates", form.getId() == null
+                    ? java.util.List.of()
+                    : monitorService.ofGroup(clubService.requireGroup(form.getId())));
+            return "admin/groupe-formulaire";
+        }
+        TrainingGroup saved = form.getId() == null
+                ? clubService.createGroup(form)
+                : clubService.updateGroup(form.getId(), form);
+        redirect.addFlashAttribute("info", "Groupe « " + saved.getName() + " » enregistre.");
+        return "redirect:/admin/groupes" + support.clubParam(saved.getClub());
+    }
+
+    /**
+     * Rattache un moniteur au groupe, qu'il vienne de ce club ou d'un autre. Un
+     * seul point d'entree pour les deux listes : le service accueille la personne
+     * dans le club si elle n'y etait pas.
+     */
+    @PostMapping("/groupes/{id}/moniteurs")
+    public String addGroupMonitor(@PathVariable Long id,
+                                  @RequestParam("monitorId") Long monitorId,
+                                  RedirectAttributes redirect) {
+        monitorService.assignToGroup(id, monitorId);
+        redirect.addFlashAttribute("info", "Moniteur rattache au groupe.");
+        return "redirect:/admin/groupes/" + id;
+    }
+
+    @PostMapping("/groupes/{id}/moniteurs/{monitorId}/retirer")
+    public String removeGroupMonitor(@PathVariable Long id,
+                                     @PathVariable Long monitorId,
+                                     RedirectAttributes redirect) {
+        monitorService.removeFromGroup(id, monitorId);
+        redirect.addFlashAttribute("info", "Moniteur retire du groupe.");
+        return "redirect:/admin/groupes/" + id;
+    }
+
+    @PostMapping("/groupes/{id}/supprimer")
+    public String deleteGroup(@PathVariable Long id, RedirectAttributes redirect) {
+        TrainingGroup group = clubService.requireGroup(id);
+        String suffix = support.clubParam(group.getClub());
+        clubService.deleteGroup(id);
+        redirect.addFlashAttribute("info", "Groupe supprime.");
+        return "redirect:/admin/groupes" + suffix;
+    }
+}

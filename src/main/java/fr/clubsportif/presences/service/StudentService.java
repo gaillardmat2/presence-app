@@ -1,0 +1,131 @@
+package fr.clubsportif.presences.service;
+
+import fr.clubsportif.presences.domain.Monitor;
+import fr.clubsportif.presences.domain.Student;
+import fr.clubsportif.presences.domain.TrainingGroup;
+import fr.clubsportif.presences.repository.StudentRepository;
+import fr.clubsportif.presences.repository.TrainingGroupRepository;
+import fr.clubsportif.presences.security.AccessGuard;
+import fr.clubsportif.presences.web.form.StudentForm;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+
+/**
+ * Gestion des eleves. Un moniteur ne peut agir que dans son groupe ; un
+ * administrateur agit partout dans son club, mais uniquement via l'interface
+ * d'administration (le controleur applique cette seconde regle).
+ */
+@Service
+public class StudentService {
+
+    private final StudentRepository studentRepository;
+    private final TrainingGroupRepository groupRepository;
+    private final AccessGuard guard;
+
+    public StudentService(StudentRepository studentRepository,
+                          TrainingGroupRepository groupRepository,
+                          AccessGuard guard) {
+        this.studentRepository = studentRepository;
+        this.groupRepository = groupRepository;
+        this.guard = guard;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Student> ofGroup(TrainingGroup group) {
+        return studentRepository.findByGroupAndActiveTrueOrderByLastNameAscFirstNameAsc(group);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Student> allOfGroup(TrainingGroup group) {
+        return studentRepository.findByGroupOrderByLastNameAscFirstNameAsc(group);
+    }
+
+    @Transactional(readOnly = true)
+    public Student require(Long id) {
+        return studentRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Eleve introuvable"));
+    }
+
+    @Transactional
+    public Student create(StudentForm form, Monitor author) {
+        guard.requireGroupAccess(form.getGroupId());
+        TrainingGroup group = groupRepository.findById(form.getGroupId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Groupe introuvable"));
+
+        Student student = new Student();
+        student.setGroup(group);
+        student.setCreatedBy(author);
+        apply(form, student);
+        return studentRepository.save(student);
+    }
+
+    @Transactional
+    public Student update(Long id, StudentForm form) {
+        Student student = require(id);
+        guard.requireGroupAccess(student.getGroup().getId());
+
+        // Changement de groupe : ouvert a l'administration, et au moniteur
+        // responsable vers un autre groupe de son club.
+        if (form.getGroupId() != null && !form.getGroupId().equals(student.getGroup().getId())) {
+            guard.requireGroupAssignment(form.getGroupId());
+            TrainingGroup target = groupRepository.findById(form.getGroupId())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Groupe introuvable"));
+            student.setGroup(target);
+        }
+        apply(form, student);
+        return studentRepository.save(student);
+    }
+
+    /** Desactivation : on garde l'historique de presence. */
+    @Transactional
+    public void deactivate(Long id) {
+        Student student = require(id);
+        guard.requireGroupAccess(student.getGroup().getId());
+        student.setActive(false);
+        studentRepository.save(student);
+    }
+
+    @Transactional
+    public void reactivate(Long id) {
+        Student student = require(id);
+        guard.requireGroupAccess(student.getGroup().getId());
+        student.setActive(true);
+        studentRepository.save(student);
+    }
+
+    /**
+     * Suppression definitive, reservee a l'administration. Refusee si l'eleve a
+     * un historique de presence : on desactive dans ce cas.
+     */
+    @Transactional
+    public void delete(Long id) {
+        Student student = require(id);
+        guard.requireGroupAccess(student.getGroup().getId());
+        studentRepository.delete(student);
+    }
+
+    private void apply(StudentForm form, Student student) {
+        student.setFirstName(trim(form.getFirstName()));
+        student.setLastName(trim(form.getLastName()));
+        student.setBirthDate(form.getBirthDate());
+        student.setStudentPhone(trim(form.getStudentPhone()));
+        student.setStudentEmail(trim(form.getStudentEmail()));
+        student.setGuardianName(trim(form.getGuardianName()));
+        student.setGuardianPhone(trim(form.getGuardianPhone()));
+        student.setGuardianEmail(trim(form.getGuardianEmail()));
+        student.setNotes(trim(form.getNotes()));
+        student.setActive(form.isActive());
+    }
+
+    private String trim(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+}

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Notifications')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+
+    <div class="page-head">
+        <div>
+            <h1>Notifications</h1>
+            <div class="subtitle">Ce qui a changé sur votre compte, et les alertes de votre groupe.</div>
+        </div>
+    </div>
+
+    <!--
+      Deux natures d'information, deux sections : le journal du compte se lit,
+      les alertes se traitent. Les mélanger dans un flux unique donnerait des
+      cartes aux boutons incohérents.
+    -->
+    <div class="card" style="margin-bottom: 22px">
+        <div class="card-head">Mon compte</div>
+        <div class="card-body">
+
+            <p class="empty" th:if="${accountEvents == null or accountEvents.isEmpty()}" style="margin: 0">
+                Aucun changement sur votre compte pour l'instant.
+            </p>
+
+            <ol class="journal" th:if="${accountEvents != null and !accountEvents.isEmpty()}">
+                <li th:each="event : ${accountEvents}" class="journal-row"
+                    th:classappend="${event.origin.name() == 'ADMIN'} ? ' journal-admin' : ''">
+                    <span class="journal-origin" th:text="${event.origin.label}">Vous</span>
+                    <span class="journal-message">
+                        <span th:text="${event.message}">Message</span>
+                        <span class="pill pill-accent"
+                              th:if="${seenBefore == null or event.createdAt.isAfter(seenBefore)}">Nouveau</span>
+                    </span>
+                    <span class="journal-date"
+                          th:text="${#temporals.format(event.createdAt, 'dd/MM/yyyy HH:mm')}">date</span>
+                </li>
+            </ol>
+
+            <p class="hint" style="margin: 14px 0 0">
+                Ce journal reste consultable à tout moment sur
+                <a th:href="@{/mon-profil}">votre profil</a>, même après lecture.
+            </p>
+        </div>
+    </div>
+
+    <div class="overline" style="margin-bottom: 10px">Alertes de mon groupe</div>
+
+    <div class="stack">
+        <div class="card" th:each="alert : ${alerts}"
+             th:classappend="${!alert.read} ? 'card-accent' : ''">
+            <div class="card-body">
+
+                <div class="row-inline" style="margin-bottom: 8px">
+                    <span class="pill pill-warn"
+                          th:if="${alert.type.name() == 'STUDENT_REPEATED_ABSENCE'}">Absences répétées</span>
+                    <span class="pill pill-danger"
+                          th:if="${alert.type.name() == 'STUDENT_CONTACT_INCOMPLETE'}">Coordonnées manquantes</span>
+                    <span class="pill pill-warn"
+                          th:if="${alert.type.name() == 'MONITOR_ABSENCE'}">Absence d'un moniteur</span>
+                    <span class="pill pill-accent" th:if="${alert.resolved}">Traitée</span>
+                    <span class="grow"></span>
+                    <span class="stat-note"
+                          th:text="${#temporals.format(alert.createdAt, 'dd/MM/yyyy HH:mm')}">date</span>
+                </div>
+
+                <p style="margin: 0 0 12px 0; font-size: 15px; line-height: 1.5" th:text="${alert.message}">
+                    Message
+                </p>
+
+                <div class="contact-box" th:if="${alert.student != null and alert.student.contactComplete}">
+                    <div class="contact-row" th:if="${alert.student.guardianName != null}">
+                        <span class="contact-label">Responsable</span>
+                        <span th:text="${alert.student.guardianName}">Nom</span>
+                    </div>
+                    <div class="contact-row" th:if="${alert.student.guardianPhone != null}">
+                        <span class="contact-label">Téléphone</span>
+                        <a th:href="'tel:' + ${alert.student.guardianPhone}"
+                           th:text="${alert.student.guardianPhone}">06…</a>
+                    </div>
+                    <div class="contact-row" th:if="${alert.student.guardianEmail != null}">
+                        <span class="contact-label">E-mail</span>
+                        <a th:href="'mailto:' + ${alert.student.guardianEmail}"
+                           th:text="${alert.student.guardianEmail}">…</a>
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <a class="btn btn-outline btn-sm" th:if="${alert.student != null}"
+                       th:href="@{'/eleves/' + ${alert.student.id}}">Voir la fiche</a>
+
+                    <form method="post" th:action="@{'/alertes/' + ${alert.id} + '/lue'}"
+                          th:if="${!alert.read}" class="inline">
+                        <button class="btn btn-ghost btn-sm" type="submit">Marquer comme lue</button>
+                    </form>
+
+                    <form method="post" th:action="@{'/alertes/' + ${alert.id} + '/traitee'}"
+                          th:unless="${alert.resolved}" class="inline">
+                        <button class="btn btn-accent btn-sm" type="submit">Marquer comme traitée</button>
+                    </form>
+                </div>
+
+            </div>
+        </div>
+
+        <div class="empty" th:if="${alerts.isEmpty()}">
+            Aucune alerte. Vous serez prévenu ici dès qu'un élève de votre groupe cumulera des absences.
+        </div>
+    </div>
+
+</main>
+
+<nav th:replace="~{fragments/layout :: bottomnav('appel')}"></nav>
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script src="/js/app.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,50 @@
+spring:
+  application:
+    name: presences
+  profiles:
+    active: dev
+  thymeleaf:
+    cache: false
+  jpa:
+    # Volontairement laisse a true : les gabarits Thymeleaf parcourent des
+    # associations paresseuses (le club d'un groupe, l'eleve d'une alerte).
+    # Le passer a false imposerait des requetes de chargement explicites partout.
+    open-in-view: true
+    properties:
+      hibernate:
+        format_sql: false
+  mvc:
+    hiddenmethod:
+      filter:
+        enabled: true
+  servlet:
+    multipart:
+      # Photos de profil. La limite applicative (4 Mo) est verifiee dans
+      # ProfilePhotoService, avec un message lisible ; celle-ci est la barriere
+      # du serveur, volontairement un peu plus haute.
+      max-file-size: 5MB
+      max-request-size: 6MB
+  web:
+    locale: fr
+    locale-resolver: fixed
+    resources:
+      cache:
+        cachecontrol:
+          max-age: 3600
+
+server:
+  port: 8080
+  error:
+    whitelabel:
+      enabled: false
+
+app:
+  base-url: http://localhost:8080
+  mail:
+    enabled: false
+    from: presences@exemple.fr
+    from-name: Presences
+
+logging:
+  level:
+    fr.clubsportif.presences: INFO

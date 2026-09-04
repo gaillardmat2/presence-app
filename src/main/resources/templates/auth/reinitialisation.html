@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Nouveau mot de passe')}"></head>
+<body>
+
+<div class="auth-shell">
+    <div class="auth-card">
+
+        <div class="auth-brand">
+            <span class="brand-mark">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#0d1117" stroke-width="3"
+                     stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>
+            </span>
+            <span class="brand-name">PRÉSENCES</span>
+        </div>
+
+        <!-- Lien expiré ou déjà utilisé -->
+        <div th:if="${expired}">
+            <div class="flash flash-error">Ce lien n'est plus valable.</div>
+            <p class="auth-lead">
+                Un lien de réinitialisation expire au bout de quelques heures et ne sert qu'une seule fois.
+                Demandez-en un nouveau.
+            </p>
+            <a class="btn btn-accent btn-lg btn-block" href="/mot-de-passe-oublie">DEMANDER UN NOUVEAU LIEN</a>
+        </div>
+
+        <!-- Formulaire -->
+        <div th:unless="${expired}">
+            <p class="auth-lead">Choisissez votre nouveau mot de passe.</p>
+
+            <form method="post" th:action="@{'/reinitialisation/' + ${token}}" th:object="${passwordForm}">
+                <div class="field">
+                    <label for="password">Nouveau mot de passe</label>
+                    <input type="password" id="password" th:field="*{password}"
+                           autocomplete="new-password" required autofocus>
+                    <span class="hint">10 caractères minimum.</span>
+                    <span class="field-error" th:if="${#fields.hasErrors('password')}"
+                          th:errors="*{password}"></span>
+                </div>
+
+                <div class="field">
+                    <label for="confirmation">Confirmation</label>
+                    <input type="password" id="confirmation" th:field="*{confirmation}"
+                           autocomplete="new-password" required>
+                    <span class="field-error" th:if="${#fields.hasErrors('confirmation')}"
+                          th:errors="*{confirmation}"></span>
+                </div>
+
+                <button class="btn btn-accent btn-lg btn-block" type="submit">ENREGISTRER LE MOT DE PASSE</button>
+            </form>
+
+            <p style="text-align: center; margin-top: 18px">
+                <a href="/login">Retour à la connexion</a>
+            </p>
+        </div>
+
+    </div>
+</div>
+
+</body>
+</html>

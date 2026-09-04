@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<!--
+  Fragments communs a toutes les pages.
+  Utilisation dans une page :
+    <head th:replace="~{fragments/layout :: head('Titre')}"></head>
+    <div th:replace="~{fragments/layout :: topbar}"></div>
+    ...
+    <div th:replace="~{fragments/layout :: bottomnav('appel')}"></div>
+    <div th:replace="~{fragments/layout :: popup}"></div>
+-->
+<head th:fragment="head(title)">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#0d1117">
+    <title th:text="|${title} · Présences|">Présences</title>
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/icons/icon-192.png">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+    <link rel="stylesheet" href="/css/app.css">
+</head>
+
+<body>
+
+<!-- Barre haute -->
+<th:block th:fragment="topbar">
+<header class="topbar">
+    <a class="brand" href="/">
+        <span class="brand-mark">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#0d1117" stroke-width="3"
+                 stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>
+        </span>
+        <span class="brand-name">PRÉSENCES</span>
+    </a>
+
+    <div class="topbar-context" th:if="${me != null}">
+        <span class="topbar-club" th:text="${me.clubName}">Club</span>
+        <span class="topbar-sep" th:if="${me.groupName != null}">·</span>
+        <span class="topbar-group" th:if="${me.groupName != null}" th:text="${me.groupName}">Groupe</span>
+    </div>
+
+    <nav class="topbar-actions" th:if="${me != null}">
+        <a class="icon-button" href="/alertes" title="Notifications">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9"
+                 stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 8a6 6 0 1 0-12 0c0 6-3 7-3 7h18s-3-1-3-7"></path>
+                <path d="M10.5 21a2 2 0 0 0 3 0"></path>
+            </svg>
+            <span class="badge" th:if="${unreadAlerts != null and unreadAlerts > 0}" th:text="${unreadAlerts}">0</span>
+        </a>
+        <a class="avatar" href="/mon-profil" th:title="${me.fullName} + ' — mon profil'">
+            <img th:if="${me.hasPhoto}"
+                 th:src="@{/photos/moniteur/{id}(id=${me.id}, v=${me.photoVersion})}"
+                 th:alt="${me.fullName}">
+            <span th:unless="${me.hasPhoto}" th:text="${me.initials}">KB</span>
+        </a>
+        <form method="post" th:action="@{/deconnexion}" class="inline">
+            <button class="icon-button" type="submit" title="Se déconnecter">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9"
+                     stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M15 12H4M8 8l-4 4 4 4"></path>
+                    <path d="M10 4h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-8"></path>
+                </svg>
+            </button>
+        </form>
+    </nav>
+</header>
+
+<!--
+  Barre de contexte : de quel côté je suis, et dans quel club. La bascule ne
+  concerne que les administrateurs, le sélecteur que ceux qui encadrent dans
+  plusieurs clubs — l'un ou l'autre suffit à afficher la barre.
+-->
+<div class="context-bar" th:if="${me != null and (me.admin or me.multiClub)}">
+
+    <!--
+      Bascule entre les deux cotes de l'application. Presente des deux cotes et
+      toujours au meme endroit : c'est un repere autant qu'un raccourci —
+      l'onglet actif dit ou l'on se trouve.
+    -->
+    <nav class="side-switch" th:if="${me.admin}" aria-label="Changer de vue">
+        <a th:if="${me.groupId != null}" th:href="@{/}"
+           th:classappend="${adminSide} ? '' : 'active'">Vue moniteur</a>
+        <span th:unless="${me.groupId != null}" class="side-switch-off"
+              title="Aucun groupe ne vous est rattaché : rien à afficher de ce côté.">Vue moniteur</span>
+        <a th:href="@{/admin}" th:classappend="${adminSide} ? 'active' : ''">Administration</a>
+    </nav>
+
+    <!--
+      Club actif. Tout l'écran en dépend : appel, élèves, statistiques, et le
+      rôle lui-même, qui peut différer d'un club à l'autre.
+    -->
+    <form class="club-switch" th:if="${me.multiClub}" method="post" th:action="@{/club-actif}">
+        <input type="hidden" name="retour" th:value="${adminSide} ? '/admin' : '/'">
+        <label for="club-actif">Club</label>
+        <select id="club-actif" name="club" onchange="this.form.submit()">
+            <option th:each="c : ${me.clubs}" th:value="${c.id}" th:text="${c.name}"
+                    th:selected="${c.id == me.clubId}">Club</option>
+        </select>
+        <noscript><button class="btn btn-ghost btn-sm" type="submit">Changer</button></noscript>
+    </form>
+</div>
+
+<!--
+  Changement de droits decide par un administrateur pendant la session.
+  Place dans le fragment topbar, present sur toutes les pages connectees :
+  le message ne peut donc pas etre perdu, quelle que soit la page ouverte.
+-->
+<div class="account-notice" role="status" th:if="${accountNotice != null}">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle>
+        <path d="M12 8h.01M11 12h1v4h1"></path>
+    </svg>
+    <p>
+        <span th:text="${accountNotice}">Vos droits ont changé.</span>
+        <!-- Le bandeau disparaît à la page suivante ; le journal, lui, reste. -->
+        <a th:href="@{/mon-profil}">Voir le journal de mon compte</a>
+    </p>
+</div>
+</th:block>
+
+<!-- Messages flash -->
+<div th:fragment="flash" class="flash-zone">
+    <div class="flash flash-ok" th:if="${info}" th:text="${info}"></div>
+    <div class="flash flash-error" th:if="${error}" th:text="${error}"></div>
+    <!--
+      Accusé d'envoi produit par MailService : toute action ayant déclenché un
+      e-mail est confirmée ici, sans que le contrôleur ait à y penser.
+    -->
+    <div th:if="${mailReceipt != null}"
+         th:class="${mailReceipt.failure} ? 'flash flash-error' : 'flash flash-mail'"
+         th:text="${mailReceipt.message}"></div>
+</div>
+
+<!-- Navigation basse, visible sur mobile -->
+<nav th:fragment="bottomnav(active)" class="bottomnav">
+    <a href="/appel" th:classappend="${active == 'appel'} ? 'active' : ''">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9"
+             stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 6 9 17l-5-5"></path>
+        </svg>
+        <span>Appel</span>
+    </a>
+    <a href="/eleves" th:classappend="${active == 'eleves'} ? 'active' : ''">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9"
+             stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="9" cy="8" r="3.2"></circle>
+            <path d="M3 20a6 6 0 0 1 12 0"></path>
+            <path d="M17 8.5a2.6 2.6 0 0 1 0 5M18 20a5.5 5.5 0 0 0-1.6-3.9"></path>
+        </svg>
+        <span>Élèves</span>
+    </a>
+    <a href="/ma-presence" th:classappend="${active == 'ma-presence'} ? 'active' : ''">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9"
+             stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="5" width="18" height="16" rx="2"></rect>
+            <path d="M8 3v4M16 3v4M3 11h18"></path>
+        </svg>
+        <span>Ma présence</span>
+    </a>
+    <a href="/registre" th:classappend="${active == 'registre'} ? 'active' : ''">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9"
+             stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 5h16v14H4z"></path>
+            <path d="M8 9h8M8 13h5"></path>
+        </svg>
+        <span>Registre</span>
+    </a>
+    <a href="/statistiques" th:classappend="${active == 'statistiques'} ? 'active' : ''">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9"
+             stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path>
+        </svg>
+        <span>Stats</span>
+    </a>
+</nav>
+
+<!--
+  Pop-up d'alerte affichee des l'ouverture de l'application au moniteur
+  responsable : coordonnees de l'eleve, ou demande de completion.
+-->
+<div th:fragment="popup" th:if="${popupAlerts != null and !popupAlerts.isEmpty()}" class="modal-backdrop">
+    <div class="modal" th:with="alert=${popupAlerts[0]}">
+        <div class="modal-head">
+            <span class="pill pill-danger" th:if="${alert.type.name() == 'STUDENT_CONTACT_INCOMPLETE'}">Coordonnées manquantes</span>
+            <span class="pill pill-warn" th:if="${alert.type.name() == 'STUDENT_REPEATED_ABSENCE'}">Absences répétées</span>
+            <span class="pill pill-warn" th:if="${alert.type.name() == 'MONITOR_ABSENCE'}">Absence d'un moniteur</span>
+            <span class="modal-count" th:if="${popupAlerts.size() > 1}"
+                  th:text="|1 sur ${popupAlerts.size()}|">1 sur 2</span>
+        </div>
+
+        <h2 class="modal-title" th:text="${alert.student != null} ? ${alert.student.fullName} : ${alert.message}">Élève</h2>
+        <p class="modal-message" th:text="${alert.message}">Message</p>
+
+        <!-- Coordonnees connues -->
+        <div class="contact-box" th:if="${alert.student != null and alert.student.contactComplete}">
+            <div class="contact-row">
+                <span class="contact-label">Responsable</span>
+                <span th:text="${alert.student.guardianName}">Nom</span>
+            </div>
+            <div class="contact-row" th:if="${alert.student.guardianPhone != null}">
+                <span class="contact-label">Téléphone</span>
+                <a th:href="|tel:${alert.student.guardianPhone}|" th:text="${alert.student.guardianPhone}">06...</a>
+            </div>
+            <div class="contact-row" th:if="${alert.student.guardianEmail != null}">
+                <span class="contact-label">E-mail</span>
+                <a th:href="|mailto:${alert.student.guardianEmail}|" th:text="${alert.student.guardianEmail}">...</a>
+            </div>
+            <div class="contact-row" th:if="${alert.student.studentPhone != null}">
+                <span class="contact-label">Élève</span>
+                <a th:href="|tel:${alert.student.studentPhone}|" th:text="${alert.student.studentPhone}">06...</a>
+            </div>
+        </div>
+
+        <!-- Coordonnees manquantes -->
+        <div class="contact-box contact-box-missing"
+             th:if="${alert.student != null and !alert.student.contactComplete}">
+            <p>Aucun moyen de joindre la famille n'est enregistré. Complétez la fiche pour éviter toute erreur.</p>
+        </div>
+
+        <div class="modal-actions">
+            <form method="post" th:action="|/alertes/${alert.id}/vue|" class="inline">
+                <input type="hidden" name="retour" th:value="${popupReturnUrl != null} ? ${popupReturnUrl} : '/'">
+                <button class="btn btn-ghost" type="submit">Plus tard</button>
+            </form>
+            <a class="btn btn-outline" th:if="${alert.student != null}"
+               th:href="|/eleves/${alert.student.id}/modifier|">Compléter la fiche</a>
+            <form method="post" th:action="|/alertes/${alert.id}/traitee|" class="inline">
+                <button class="btn btn-accent" type="submit">Famille contactée</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

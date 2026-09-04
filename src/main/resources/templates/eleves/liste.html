@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Élèves')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${group.club.name}">Club</div>
+            <h1 th:text="${group.name}">Groupe</h1>
+            <div class="subtitle">
+                <span th:text="|${students.size()} élève(s) actif(s)|">0 élève</span>
+                <span th:text="| · ${group.scheduleLabel}|"></span>
+            </div>
+        </div>
+        <a class="btn btn-accent" href="/eleves/nouveau">Ajouter un élève</a>
+    </div>
+
+    <div class="roster">
+        <div class="roster-row" th:each="student : ${students}"
+             th:classappend="${!student.contactComplete} ? 'is-flagged' : ''">
+
+            <a class="roster-avatar" th:href="@{'/eleves/' + ${student.id}}" th:text="${student.initials}">LB</a>
+
+            <div class="roster-main">
+                <a class="roster-name" th:href="@{'/eleves/' + ${student.id}}"
+                   th:text="${student.fullName}">Nom</a>
+                <span class="roster-note danger" th:if="${!student.contactComplete}">
+                    Coordonnées à compléter
+                </span>
+                <span class="roster-note" th:if="${student.contactComplete}"
+                      th:text="${student.guardianName}">Responsable</span>
+            </div>
+
+            <a class="btn btn-outline btn-sm" th:if="${me.groupResponsible}"
+               th:href="@{'/eleves/' + ${student.id} + '/modifier'}">Modifier</a>
+        </div>
+
+        <div class="empty" th:if="${students.isEmpty()}">
+            Aucun élève dans ce groupe pour l'instant.<br>
+            <a href="/eleves/nouveau">Ajouter le premier élève</a>
+        </div>
+    </div>
+
+    <p class="hint" style="margin-top: 16px">
+        Vous inscrivez et retirez les élèves de votre groupe. La modification d'une fiche existante et le changement de groupe sont réservés au moniteur responsable.
+    </p>
+
+</main>
+
+<nav th:replace="~{fragments/layout :: bottomnav('eleves')}"></nav>
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script src="/js/app.js"></script>
+
+</body>
+</html>

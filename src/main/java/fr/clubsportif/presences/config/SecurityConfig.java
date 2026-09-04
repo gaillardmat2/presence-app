@@ -1,0 +1,95 @@
+package fr.clubsportif.presences.config;
+
+import fr.clubsportif.presences.security.AccountChangeFilter;
+import fr.clubsportif.presences.security.MonitorUserDetailsService;
+import fr.clubsportif.presences.service.AccountJournal;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
+
+@Configuration
+@EnableWebSecurity
+public class SecurityConfig {
+
+    private final MonitorUserDetailsService userDetailsService;
+
+    public SecurityConfig(MonitorUserDetailsService userDetailsService) {
+        this.userDetailsService = userDetailsService;
+    }
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+
+    @Bean
+    public DaoAuthenticationProvider authenticationProvider(PasswordEncoder passwordEncoder) {
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
+        provider.setUserDetailsService(userDetailsService);
+        provider.setPasswordEncoder(passwordEncoder);
+        provider.setHideUserNotFoundExceptions(true);
+        return provider;
+    }
+
+    @Bean
+    public SecurityFilterChain filterChain(HttpSecurity http,
+                                           DaoAuthenticationProvider authenticationProvider,
+                                           AccountJournal journal)
+            throws Exception {
+
+        http
+                .authenticationProvider(authenticationProvider)
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(
+                                "/login",
+                                "/mot-de-passe-oublie",
+                                "/reinitialisation/**",
+                                "/inscription/**",
+                                "/css/**",
+                                "/js/**",
+                                "/img/**",
+                                "/icons/**",
+                                "/manifest.webmanifest",
+                                "/sw.js",
+                                "/hors-ligne",
+                                "/favicon.ico",
+                                "/error"
+                        ).permitAll()
+                        .requestMatchers("/admin/systeme/**").hasRole("SYSADMIN")
+                        .requestMatchers("/admin/**").hasAnyRole("CLUB_ADMIN", "SYSADMIN")
+                        .anyRequest().authenticated()
+                )
+                .formLogin(form -> form
+                        .loginPage("/login")
+                        .loginProcessingUrl("/login")
+                        .usernameParameter("email")
+                        .passwordParameter("password")
+                        .defaultSuccessUrl("/", true)
+                        .failureUrl("/login?erreur")
+                        .permitAll()
+                )
+                .rememberMe(remember -> remember
+                        .key("presences-club-sportif")
+                        .tokenValiditySeconds(60 * 60 * 24 * 30)
+                        .userDetailsService(userDetailsService)
+                )
+                .logout(logout -> logout
+                        .logoutUrl("/deconnexion")
+                        .logoutSuccessUrl("/login?deconnecte")
+                        .permitAll()
+                )
+                .exceptionHandling(ex -> ex.accessDeniedPage("/acces-refuse"))
+
+                // Avant l'autorisation : les regles d'URL doivent voir le role reel,
+                // pas celui fige a la connexion.
+                .addFilterBefore(new AccountChangeFilter(userDetailsService, journal), AuthorizationFilter.class);
+
+        return http.build();
+    }
+}

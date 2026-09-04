@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Aucun groupe')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <div class="page-head">
+        <div>
+            <h1>Aucun groupe</h1>
+            <div class="subtitle">Votre compte n'est rattaché à aucun groupe pour l'instant.</div>
+        </div>
+    </div>
+
+    <div class="empty" th:text="${message}">
+        Un administrateur du club doit vous rattacher à un groupe.
+    </div>
+
+    <div class="card" style="margin-top: 18px">
+        <div class="card-head">Demander mon rattachement</div>
+        <div class="card-body">
+            <p style="margin: 0 0 16px; font-size: 14px; color: var(--text-second); line-height: 1.6">
+                Un moniteur appartient à un seul groupe. Tant que ce rattachement n'est pas fait, l'appel,
+                la liste des élèves et les statistiques restent inaccessibles. Envoyez une demande aux
+                administrateurs : ils recevront votre nom et vos coordonnées, et pourront vous attribuer
+                un club et un groupe.
+            </p>
+
+            <form method="post" th:action="@{/rattachement}">
+                <div class="field">
+                    <label for="message">Précision (facultatif)</label>
+                    <textarea id="message" name="message" rows="3"
+                              placeholder="Par exemple : j'encadre le cours du dimanche matin avec Karim."></textarea>
+                    <span class="hint">
+                        Indiquer le groupe que vous encadrez fait gagner du temps à l'administrateur.
+                    </span>
+                </div>
+                <button class="btn btn-accent" type="submit">Envoyer ma demande</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card" style="margin-top: 12px">
+        <div class="card-body">
+            <p style="margin: 0; font-size: 14px; color: var(--text-second); line-height: 1.6">
+                Si vous êtes vous-même administrateur, vous pouvez vous rattacher directement depuis
+                <a href="/admin/moniteurs">Administration → Moniteurs</a>.
+            </p>
+        </div>
+    </div>
+</main>
+
+<nav th:replace="~{fragments/layout :: bottomnav('appel')}"></nav>
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script src="/js/app.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,260 @@
+package fr.clubsportif.presences.domain;
+
+import jakarta.persistence.*;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import lombok.Getter;
+import lombok.Setter;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.stream.Collectors;
+
+/**
+ * Un moniteur. C'est le seul type de compte pouvant se connecter.
+ *
+ * Cette entite ne porte plus que la <strong>personne</strong> : identite,
+ * identifiants, photo. Son rattachement au monde du club — club, role, groupe —
+ * vit dans {@link ClubMembership}, une ligne par club, car une meme personne
+ * peut encadrer dans plusieurs clubs avec un role different dans chacun. Au sein
+ * d'un club, elle n'a qu'un seul groupe : c'est l'unicite (moniteur, club) qui
+ * l'impose.
+ *
+ * Une seule appartenance est <em>active</em> a la fois : celle du club
+ * selectionne, retenue dans {@link #activeClubId}. Les accesseurs derives
+ * ci-dessous ({@code getClub()}, {@code getGroup()}, {@code getRole()}) parlent
+ * toujours de cette appartenance-la — ce que le moniteur voit a l'ecran a un
+ * instant donne.
+ */
+@Entity
+@Table(name = "monitor", uniqueConstraints = @UniqueConstraint(name = "uk_monitor_email", columnNames = "email"))
+@Getter
+@Setter
+public class Monitor {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    /**
+     * Appartenances aux clubs. Chargee paresseusement : l'entite est rechargee a
+     * chaque requete par le filtre de securite, et la collection ne compte que
+     * quelques lignes.
+     */
+    @OneToMany(mappedBy = "monitor", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    private List<ClubMembership> memberships = new ArrayList<>();
+
+    /**
+     * Club selectionne. Retenu en base plutot qu'en session pour que le filtre de
+     * securite, qui recharge le compte par identifiant sans acces a la session,
+     * reconstruise le meme contexte. Null, ou pointant vers un club quitte
+     * depuis : la premiere appartenance sert alors de repli.
+     */
+    @Column(name = "active_club_id")
+    private Long activeClubId;
+
+    /**
+     * Administrateur systeme. Porte sur tout le systeme et non sur un club :
+     * c'est pourquoi ce role est ici et non dans {@link ClubMembership}. Leur
+     * nombre est plafonne (voir {@code MonitorService.SYSADMIN_LIMIT}).
+     */
+    @Column(nullable = false)
+    private boolean sysadmin = false;
+
+    @NotBlank(message = "Le prenom est obligatoire")
+    @Column(name = "first_name", nullable = false, length = 80)
+    private String firstName;
+
+    @NotBlank(message = "Le nom est obligatoire")
+    @Column(name = "last_name", nullable = false, length = 80)
+    private String lastName;
+
+    @Email(message = "Adresse e-mail invalide")
+    @NotBlank(message = "L'adresse e-mail est obligatoire")
+    @Column(nullable = false, length = 180)
+    private String email;
+
+    @Column(length = 40)
+    private String phone;
+
+    /** Null tant que le moniteur n'a pas suivi son lien d'inscription. */
+    @Column(name = "password_hash", length = 100)
+    private String passwordHash;
+
+    @Column(nullable = false)
+    private boolean enabled = true;
+
+    @Column(name = "created_at", nullable = false)
+    private Instant createdAt = Instant.now();
+
+    @Column(name = "last_login_at")
+    private Instant lastLoginAt;
+
+    /**
+     * Date de la derniere photo de profil deposee, ou null si le moniteur n'en a
+     * pas. Permet de savoir qu'une photo existe, et d'en versionner l'URL, sans
+     * jamais charger les octets stockes dans {@code monitor_photo}.
+     */
+    @Column(name = "photo_updated_at")
+    private Instant photoUpdatedAt;
+
+    /**
+     * Derniere ouverture de l'ecran des notifications. Tout evenement de compte
+     * posterieur est considere comme non lu, et compte dans la pastille de la
+     * cloche. Null tant que le moniteur n'a jamais ouvert l'ecran : tout est
+     * alors nouveau.
+     */
+    @Column(name = "notifications_seen_at")
+    private Instant notificationsSeenAt;
+
+    // ------------------------------------------------------- appartenances
+
+    /**
+     * L'appartenance en cours : celle du club selectionne, ou la premiere a
+     * defaut. Null pour un compte qui n'est encore rattache a aucun club — l'etat
+     * normal d'un moniteur qui vient d'etre cree.
+     */
+    public ClubMembership activeMembership() {
+        if (memberships == null || memberships.isEmpty()) {
+            return null;
+        }
+        if (activeClubId != null) {
+            for (ClubMembership membership : memberships) {
+                if (activeClubId.equals(membership.getClubId())) {
+                    return membership;
+                }
+            }
+        }
+        return memberships.get(0);
+    }
+
+    /** L'appartenance a un club precis, ou null si le moniteur n'y est pas. */
+    public ClubMembership membershipIn(Long clubId) {
+        if (clubId == null || memberships == null) {
+            return null;
+        }
+        for (ClubMembership membership : memberships) {
+            if (clubId.equals(membership.getClubId())) {
+                return membership;
+            }
+        }
+        return null;
+    }
+
+    public ClubMembership membershipIn(Club club) {
+        return club == null ? null : membershipIn(club.getId());
+    }
+
+    public boolean belongsTo(Long clubId) {
+        return membershipIn(clubId) != null;
+    }
+
+    /** Rattache le moniteur a un club, ou renvoie l'appartenance existante. */
+    public ClubMembership join(Club club) {
+        ClubMembership existing = membershipIn(club);
+        if (existing != null) {
+            return existing;
+        }
+        ClubMembership membership = new ClubMembership();
+        membership.setMonitor(this);
+        membership.setClub(club);
+        memberships.add(membership);
+        if (activeClubId == null) {
+            activeClubId = club.getId();
+        }
+        return membership;
+    }
+
+    // --------------------------------------- vue du club en cours (derivee)
+
+    /** Club en cours. Aucun accesseur ne le fixe : il suit {@link #activeClubId}. */
+    public Club getClub() {
+        ClubMembership membership = activeMembership();
+        return membership == null ? null : membership.getClub();
+    }
+
+    /** Groupe encadre dans le club en cours. */
+    public TrainingGroup getGroup() {
+        ClubMembership membership = activeMembership();
+        return membership == null ? null : membership.getGroup();
+    }
+
+    /**
+     * Role en vigueur. L'administrateur systeme l'emporte partout : son role ne
+     * depend d'aucun club.
+     */
+    public Role getRole() {
+        if (sysadmin) {
+            return Role.SYSADMIN;
+        }
+        ClubMembership membership = activeMembership();
+        return membership == null ? Role.MONITOR : membership.getRole();
+    }
+
+    /** Statistiques de tous les groupes, dans le club en cours. */
+    public boolean isStatsAllGroups() {
+        ClubMembership membership = activeMembership();
+        return membership != null && membership.isStatsAllGroups();
+    }
+
+    public boolean isAdmin() {
+        Role role = getRole();
+        return role != null && role.isAdmin();
+    }
+
+    /** Responsable du groupe qu'il encadre dans le club en cours. */
+    public boolean isGroupResponsible() {
+        ClubMembership membership = activeMembership();
+        return membership != null && membership.isGroupResponsible();
+    }
+
+    // ------------------------------------------------------------- identite
+
+    public String getFullName() {
+        return firstName + " " + lastName;
+    }
+
+    /**
+     * Clubs de la personne, en une ligne : « Ciney, Namur ». Vide si elle n'est
+     * rattachee nulle part.
+     */
+    public String getClubNames() {
+        if (memberships == null || memberships.isEmpty()) {
+            return "";
+        }
+        return memberships.stream()
+                .map(ClubMembership::getClub)
+                .filter(Objects::nonNull)
+                .map(Club::getName)
+                .collect(Collectors.joining(", "));
+    }
+
+    /**
+     * Libelle des listes de choix : prenom, nom, et clubs deja frequentes. C'est
+     * ce dernier point qui compte au moment d'ajouter quelqu'un — il dit si l'on
+     * accueille une personne de la maison ou quelqu'un d'un autre club, et evite
+     * de confondre deux homonymes.
+     */
+    public String getNameWithClubs() {
+        String clubs = getClubNames();
+        return firstName + " " + lastName + (clubs.isEmpty() ? " — aucun club" : " — " + clubs);
+    }
+
+    public String getInitials() {
+        String a = firstName == null || firstName.isBlank() ? "" : firstName.substring(0, 1);
+        String b = lastName == null || lastName.isBlank() ? "" : lastName.substring(0, 1);
+        return (a + b).toUpperCase();
+    }
+
+    /** Une photo de profil a ete deposee. */
+    public boolean hasPhoto() {
+        return photoUpdatedAt != null;
+    }
+
+    /** Le compte a ete active (lien d'inscription utilise). */
+    public boolean isRegistered() {
+        return passwordHash != null && !passwordHash.isBlank();
+    }
+}

@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Appel')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${sheet.group.club.name}">Club</div>
+            <h1 th:text="${sheet.group.name}">Groupe</h1>
+            <div class="subtitle">
+                <span th:text="${#temporals.format(date, 'EEEE d MMMM yyyy')}">dimanche</span>
+                <span th:if="${sheet.group.startTime != null}"
+                      th:text="| · ${#temporals.format(sheet.group.startTime, 'HH:mm')}|"></span>
+                <span th:if="${sheet.group.location != null}" th:text="| · ${sheet.group.location}|"></span>
+            </div>
+        </div>
+        <div class="row-inline">
+            <a class="btn btn-outline btn-sm"
+               th:href="@{'/appel/' + ${previousDate}(groupe=${param.groupe})}">Dimanche précédent</a>
+            <a class="btn btn-outline btn-sm"
+               th:href="@{'/appel/' + ${nextDate}(groupe=${param.groupe})}">Suivant</a>
+        </div>
+    </div>
+
+    <!-- Etat de la seance -->
+    <div class="card card-accent" th:if="${sheet.validated}" style="margin-bottom: 14px">
+        <div class="card-body row-inline">
+            <span class="pill pill-accent">Appel validé</span>
+            <span class="grow" style="font-size: 14px; color: var(--text-second)">
+                Validé par
+                <span th:text="${sheet.session.validatedBy != null} ? ${sheet.session.validatedBy.fullName} : 'un moniteur'">…</span>.
+                Un administrateur peut le rouvrir depuis l'interface d'administration.
+            </span>
+        </div>
+    </div>
+
+    <!-- Compteurs -->
+    <div class="stat-grid" style="margin-bottom: 16px">
+        <div class="stat stat-accent">
+            <span class="stat-value" th:text="${sheet.presentCount()}">0</span>
+            <span class="stat-label">Présents</span>
+        </div>
+        <div class="stat stat-danger">
+            <span class="stat-value" th:text="${sheet.absentCount()}">0</span>
+            <span class="stat-label">Absents</span>
+        </div>
+        <div class="stat stat-warn">
+            <span class="stat-value" th:text="${sheet.lateCount()}">0</span>
+            <span class="stat-label">Retards</span>
+        </div>
+    </div>
+
+    <!-- Moniteurs du groupe -->
+    <div class="section">
+        <div class="row-inline" style="justify-content: space-between; margin-bottom: 8px">
+            <span class="overline">Moniteurs du groupe</span>
+            <a class="btn btn-ghost btn-sm" href="/ma-presence">Déclarer mes prochaines absences</a>
+        </div>
+
+        <div class="roster">
+            <div class="roster-row" th:each="row : ${sheet.monitors}">
+                <span class="roster-avatar" th:text="${row.monitor.initials}">KB</span>
+                <div class="roster-main">
+                    <span class="roster-name" th:text="${row.monitor.fullName}">Nom</span>
+                    <span class="roster-note" th:if="${row.responsible}">Responsable du groupe</span>
+                    <span class="roster-note warn" th:if="${row.declaredInAdvance and row.absent}">
+                        Absence déclarée à l'avance
+                    </span>
+                    <span class="roster-note danger" th:if="${row.reason != null}" th:text="${row.reason}">motif</span>
+                </div>
+
+                <form method="post" th:action="@{'/appel/' + ${date} + '/moniteur/' + ${row.monitor.id}}"
+                      class="status-group" th:if="${sheet.editable}">
+                    <input type="hidden" name="groupe" th:if="${param.groupe}" th:value="${param.groupe}">
+                    <button type="submit" name="statut" value="PRESENT"
+                            class="status-btn wide" th:classappend="${row.present} ? 'on-present' : ''">Présent</button>
+                    <button type="submit" name="statut" value="ABSENT"
+                            class="status-btn wide" th:classappend="${row.absent} ? 'on-absent' : ''">Absent</button>
+                </form>
+
+                <div class="status-group" th:unless="${sheet.editable}">
+                    <span class="pill pill-accent" th:if="${row.present}">Présent</span>
+                    <span class="pill pill-danger" th:if="${row.absent}">Absent</span>
+                    <span class="pill pill-muted" th:if="${row.unknown}">Non renseigné</span>
+                </div>
+            </div>
+
+            <div class="empty" th:if="${sheet.monitors.isEmpty()}">
+                Aucun moniteur n'est rattaché à ce groupe.
+            </div>
+        </div>
+    </div>
+
+    <!-- Eleves -->
+    <div class="section">
+        <div class="row-inline" style="justify-content: space-between; margin-bottom: 8px">
+            <span class="overline" th:text="|Élèves (${sheet.studentCount()})|">Élèves</span>
+            <a class="btn btn-ghost btn-sm" href="/eleves/nouveau">Ajouter un élève</a>
+        </div>
+
+        <div class="legend" style="margin-bottom: 8px">
+            <span><i class="swatch" style="background: var(--accent)"></i>P présent</span>
+            <span><i class="swatch" style="background: var(--danger)"></i>A absent</span>
+            <span><i class="swatch" style="background: var(--warn)"></i>R retard</span>
+            <span><i class="swatch" style="background: #3a3f4a"></i>E excusé</span>
+        </div>
+
+        <div class="roster">
+            <div class="roster-row" th:each="row : ${sheet.students}"
+                 th:classappend="${!row.student.contactComplete} ? 'is-flagged' : ''">
+
+                <a class="roster-avatar"
+                   th:classappend="${row.absent} ? 'danger' : (${row.late} ? 'warn' : '')"
+                   th:href="@{'/eleves/' + ${row.student.id}}"
+                   th:text="${row.student.initials}">LB</a>
+
+                <div class="roster-main">
+                    <a class="roster-name" th:href="@{'/eleves/' + ${row.student.id}}"
+                       th:text="${row.student.fullName}">Nom</a>
+                    <span class="roster-note danger" th:if="${!row.student.contactComplete}">
+                        Coordonnées à compléter
+                    </span>
+                    <span class="roster-note" th:if="${row.comment != null}" th:text="${row.comment}">note</span>
+                </div>
+
+                <form method="post" th:action="@{'/appel/' + ${date} + '/eleve/' + ${row.student.id}}"
+                      class="status-group" th:if="${sheet.editable}">
+                    <input type="hidden" name="groupe" th:if="${param.groupe}" th:value="${param.groupe}">
+                    <button type="submit" name="statut" value="PRESENT"
+                            class="status-btn" th:classappend="${row.present} ? 'on-present' : ''">P</button>
+                    <button type="submit" name="statut" value="ABSENT"
+                            class="status-btn" th:classappend="${row.absent} ? 'on-absent' : ''">A</button>
+                    <button type="submit" name="statut" value="LATE"
+                            class="status-btn" th:classappend="${row.late} ? 'on-late' : ''">R</button>
+                    <button type="submit" name="statut" value="EXCUSED"
+                            class="status-btn" th:classappend="${row.excused} ? 'on-excused' : ''">E</button>
+                </form>
+
+                <div class="status-group" th:unless="${sheet.editable}">
+                    <span class="pill pill-accent" th:if="${row.present}">Présent</span>
+                    <span class="pill pill-danger" th:if="${row.absent}">Absent</span>
+                    <span class="pill pill-warn" th:if="${row.late}">Retard</span>
+                    <span class="pill pill-muted" th:if="${row.excused}">Excusé</span>
+                </div>
+            </div>
+
+            <div class="empty" th:if="${sheet.students.isEmpty()}">
+                Aucun élève dans ce groupe pour l'instant.
+                <br><a href="/eleves/nouveau">Ajouter le premier élève</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Validation -->
+    <div class="section" th:if="${sheet.editable and !sheet.students.isEmpty()}">
+        <form method="post" th:action="@{'/appel/' + ${date} + '/valider'}">
+            <input type="hidden" name="groupe" th:if="${param.groupe}" th:value="${param.groupe}">
+            <button class="btn btn-accent btn-lg btn-block" type="submit">VALIDER L'APPEL</button>
+        </form>
+        <p style="text-align: center; font-size: 12px; color: var(--faint); margin-top: 8px">
+            Une fois validé, l'appel ne peut plus être modifié sans l'intervention d'un administrateur.
+            La validation déclenche le contrôle des absences répétées.
+        </p>
+    </div>
+
+</main>
+
+<nav th:replace="~{fragments/layout :: bottomnav('appel')}"></nav>
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script src="/js/app.js"></script>
+
+</body>
+</html>

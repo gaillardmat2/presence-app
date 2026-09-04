@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Fiche groupe')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{fragments/adminnav :: nav('groupes')}"></nav>
+
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${club.name}">Club</div>
+            <h1 th:text="${groupForm.id == null} ? 'Nouveau groupe' : ${groupForm.name}">Nouveau groupe</h1>
+        </div>
+        <a class="btn btn-outline" th:if="${groupForm.id != null}"
+           th:href="@{/appel(groupe=${groupForm.id})}">Ouvrir l'appel</a>
+    </div>
+
+    <form method="post" th:action="@{/admin/groupes}" th:object="${groupForm}">
+        <input type="hidden" th:field="*{id}">
+        <input type="hidden" th:field="*{clubId}">
+
+        <div class="card" style="margin-bottom: 16px">
+            <div class="card-head">Identité et créneau</div>
+            <div class="card-body">
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="name">Nom du groupe</label>
+                        <input type="text" id="name" th:field="*{name}" required>
+                        <span class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></span>
+                    </div>
+                    <div class="field">
+                        <label for="location">Lieu</label>
+                        <input type="text" id="location" th:field="*{location}" placeholder="Bassin 1, gymnase…">
+                    </div>
+                    <div class="field">
+                        <label for="startTime">Heure de début</label>
+                        <input type="time" id="startTime" th:field="*{startTime}">
+                        <span class="hint">Les séances ont lieu le dimanche.</span>
+                    </div>
+                    <div class="field">
+                        <label for="endTime">Heure de fin</label>
+                        <input type="time" id="endTime" th:field="*{endTime}">
+                    </div>
+                </div>
+
+                <div class="checkbox">
+                    <input type="checkbox" id="active" th:field="*{active}">
+                    <label for="active">Groupe actif</label>
+                </div>
+            </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 16px">
+            <div class="card-head">Moniteur responsable</div>
+            <div class="card-body">
+
+                <div th:if="${candidates != null and !candidates.isEmpty()}">
+                    <div class="field">
+                        <label for="responsibleMonitorId">Responsable du groupe</label>
+                        <select id="responsibleMonitorId" th:field="*{responsibleMonitorId}">
+                            <option th:value="${null}">Aucun</option>
+                            <option th:each="m : ${candidates}" th:value="${m.id}"
+                                    th:text="${m.nameWithClubs}">Prénom Nom — Club</option>
+                        </select>
+                        <span class="hint">
+                            C'est lui qui reçoit la pop-up et les alertes d'absences répétées des élèves de ce
+                            groupe. Il se choisit parmi les moniteurs déjà rattachés au groupe, ci-dessous.
+                        </span>
+                    </div>
+                </div>
+
+                <div class="empty" th:if="${candidates == null or candidates.isEmpty()}">
+                    Aucun moniteur n'est encore rattaché à ce groupe.<br>
+                    Enregistrez d'abord le groupe, puis composez son équipe ci-dessous.
+                </div>
+
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button class="btn btn-accent" type="submit">Enregistrer</button>
+            <a class="btn btn-outline" href="/admin/groupes">Annuler</a>
+        </div>
+    </form>
+
+    <!--
+      Équipe du groupe. Deux listes déroulantes de noms : d'abord les moniteurs
+      du club encore sans groupe, puis — si la personne n'y figure pas — ceux qui
+      encadrent dans un autre club. Le second cas la rattache au club au passage.
+    -->
+    <div class="card section" th:if="${groupForm.id != null and unassigned != null}">
+        <div class="card-head">Moniteurs du groupe</div>
+        <div class="card-body">
+
+            <div class="roster" th:if="${!candidates.isEmpty()}">
+                <div class="roster-row" th:each="m : ${candidates}">
+                    <span class="roster-avatar" th:text="${m.initials}">KB</span>
+                    <div class="roster-main">
+                        <span class="roster-name" th:text="${m.fullName}">Nom</span>
+                        <span class="roster-note" th:if="${group.responsibleMonitor != null
+                              and group.responsibleMonitor.id == m.id}">Responsable du groupe</span>
+                    </div>
+                    <form method="post" class="inline"
+                          th:action="@{/admin/groupes/{id}/moniteurs/{monitorId}/retirer(id=${groupForm.id}, monitorId=${m.id})}"
+                          onsubmit="return confirm('Retirer ce moniteur du groupe ?');">
+                        <button class="btn btn-danger-outline btn-sm" type="submit">Retirer</button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="empty" th:if="${candidates.isEmpty()}">
+                Aucun moniteur dans ce groupe pour l'instant.
+            </div>
+
+            <form method="post" style="margin-top: 18px"
+                  th:action="@{/admin/groupes/{id}/moniteurs(id=${groupForm.id})}"
+                  th:if="${!unassigned.isEmpty()}">
+                <div class="field" style="max-width: 420px">
+                    <label for="monitorId">Ajouter un moniteur du club</label>
+                    <select id="monitorId" name="monitorId" required>
+                        <option th:each="m : ${unassigned}" th:value="${m.id}"
+                                th:text="${m.nameWithClubs}">Prénom Nom — Club</option>
+                    </select>
+                    <span class="hint">
+                        Les moniteurs de ce club qui n'encadrent encore aucun groupe.
+                    </span>
+                </div>
+                <button class="btn btn-accent" type="submit">Ajouter au groupe</button>
+            </form>
+
+            <div class="empty" th:if="${unassigned.isEmpty()}" style="margin-top: 18px">
+                Tous les moniteurs de ce club encadrent déjà un groupe.
+            </div>
+
+            <!--
+              Repli : la personne existe, mais dans un autre club. On la rattache
+              à ce club et à ce groupe d'un seul geste, plutôt que de recréer un
+              compte qui buterait sur l'unicité de l'adresse e-mail.
+            -->
+            <details style="margin-top: 20px" th:if="${!fromOtherClubs.isEmpty()}">
+                <summary class="summary-link">Vous ne trouvez pas la personne ? Ajouter un moniteur d'un autre club</summary>
+                <form method="post" style="margin-top: 14px"
+                      th:action="@{/admin/groupes/{id}/moniteurs(id=${groupForm.id})}">
+                    <div class="field" style="max-width: 420px">
+                        <label for="otherMonitorId">Moniteur d'un autre club</label>
+                        <select id="otherMonitorId" name="monitorId" required>
+                            <option th:each="m : ${fromOtherClubs}" th:value="${m.id}"
+                                    th:text="${m.nameWithClubs}">Prénom Nom — Club</option>
+                        </select>
+                        <span class="hint">
+                            Le club indiqué après le nom est celui où la personne encadre déjà. Elle sera
+                            rattachée à ce club-ci comme monitrice et placée dans ce groupe ; son rôle
+                            ailleurs n'est pas modifié.
+                        </span>
+                    </div>
+                    <button class="btn btn-outline" type="submit">Rattacher au club et au groupe</button>
+                </form>
+            </details>
+
+        </div>
+    </div>
+
+    <div class="card section" th:if="${students != null}">
+        <div class="card-head">
+            <span th:text="|Élèves du groupe (${students.size()})|">Élèves</span>
+            <a class="btn btn-ghost btn-sm"
+               th:href="@{/admin/eleves/nouveau(groupe=${groupForm.id}, club=${club.id})}">Ajouter un élève</a>
+        </div>
+        <div class="card-body">
+            <div class="row-inline">
+                <a class="pill" th:each="student : ${students}"
+                   th:href="@{'/admin/eleves/' + ${student.id}}"
+                   th:text="${student.fullName}">Nom</a>
+            </div>
+            <div class="empty" th:if="${students.isEmpty()}">Aucun élève dans ce groupe.</div>
+        </div>
+    </div>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script src="/js/app.js"></script>
+
+</body>
+</html>

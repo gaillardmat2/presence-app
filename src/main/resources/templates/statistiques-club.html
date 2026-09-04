@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Statistiques du club')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${club.name}">Club</div>
+            <h1>Comparaison des groupes</h1>
+            <p class="subtitle" th:text="|Sur les ${weeks} dernières semaines, séances validées uniquement|">
+                Sur les 12 dernières semaines
+            </p>
+        </div>
+        <a class="btn btn-outline btn-sm" href="/statistiques">Revenir à mon groupe</a>
+    </div>
+
+    <form method="get" action="/statistiques/tous" class="stats-filters">
+        <div class="field">
+            <label for="semaines">Période</label>
+            <select id="semaines" name="semaines" onchange="this.form.submit()">
+                <option value="4" th:selected="${weeks == 4}">4 semaines</option>
+                <option value="12" th:selected="${weeks == 12}">12 semaines</option>
+                <option value="26" th:selected="${weeks == 26}">6 mois</option>
+                <option value="52" th:selected="${weeks == 52}">1 an</option>
+            </select>
+        </div>
+    </form>
+
+    <div class="empty" th:if="${stats.empty}">
+        <p style="margin: 0 0 6px"><strong>Aucun groupe actif dans ce club.</strong></p>
+        <p style="margin: 0">Créez un groupe dans l'administration pour commencer.</p>
+    </div>
+
+    <div class="empty" th:if="${stats.withoutStudents}">
+        <p style="margin: 0 0 6px"><strong>Aucun élève inscrit dans le club.</strong></p>
+        <p style="margin: 0">
+            Les groupes existent, mais ils sont vides : il n'y a rien à mesurer pour l'instant.
+            Les statistiques deviendront disponibles dès les premières inscriptions.
+        </p>
+    </div>
+
+    <div th:unless="${stats.empty or stats.withoutStudents}">
+
+        <div class="stat-grid" style="margin-bottom: 18px">
+            <div class="stat stat-accent">
+                <span class="stat-value" th:text="|${stats.averageRate} %|">0 %</span>
+                <span class="stat-label">Taux moyen du club</span>
+            </div>
+            <div class="stat">
+                <span class="stat-value" th:text="${stats.sessionCount}">0</span>
+                <span class="stat-label">Séances validées</span>
+            </div>
+            <div class="stat">
+                <span class="stat-value" th:text="${stats.headcount}">0</span>
+                <span class="stat-label">Élèves inscrits</span>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-head">Taux de présence par groupe</div>
+            <div class="card-body">
+                <div class="bar-list">
+                    <div class="bar-row" th:each="g : ${stats.groups}">
+                        <a class="bar-name" th:href="@{/statistiques(groupe=${g.groupId}, semaines=${weeks})}"
+                           th:text="${g.groupName}">Groupe</a>
+                        <span class="bar-track">
+                            <span class="bar-fill"
+                                  th:classappend="${g.rate} &lt; 50 ? 'bar-danger' : (${g.rate} &lt; 75 ? 'bar-warn' : '')"
+                                  th:style="|width: ${g.rate}%|"></span>
+                        </span>
+                        <span class="bar-value" th:text="|${g.rate} %|">0 %</span>
+                        <span class="bar-detail" th:text="|${g.headcount} él. · ${g.sessions} séances|">0</span>
+                    </div>
+                </div>
+                <p class="hint" style="margin-top: 14px">
+                    Touchez le nom d'un groupe pour ouvrir son détail. Un groupe sans séance validée
+                    apparaît à 0 % : vérifiez que les appels ont bien été validés avant d'en tirer une conclusion.
+                </p>
+            </div>
+        </div>
+
+    </div>
+
+</main>
+
+<nav th:replace="~{fragments/layout :: bottomnav('statistiques')}"></nav>
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>

@@ -1,0 +1,257 @@
+package fr.clubsportif.presences.web.admin;
+
+import fr.clubsportif.presences.domain.Club;
+import fr.clubsportif.presences.domain.Role;
+import fr.clubsportif.presences.domain.Student;
+import fr.clubsportif.presences.repository.StudentRepository;
+import fr.clubsportif.presences.security.AccessGuard;
+import fr.clubsportif.presences.security.CurrentUser;
+import fr.clubsportif.presences.service.ClubService;
+import fr.clubsportif.presences.service.MonitorService;
+import fr.clubsportif.presences.service.StudentService;
+import fr.clubsportif.presences.web.form.MonitorForm;
+import fr.clubsportif.presences.web.form.StudentForm;
+import jakarta.validation.Valid;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Administration des personnes : moniteurs et eleves, sur tout le club. */
+@Controller
+@RequestMapping("/admin")
+public class AdminPeopleController {
+
+    private final MonitorService monitorService;
+    private final StudentService studentService;
+    private final ClubService clubService;
+    private final StudentRepository studentRepository;
+    private final AdminSupport support;
+    private final CurrentUser currentUser;
+    private final AccessGuard guard;
+
+    public AdminPeopleController(MonitorService monitorService,
+                                 StudentService studentService,
+                                 ClubService clubService,
+                                 StudentRepository studentRepository,
+                                 AdminSupport support,
+                                 CurrentUser currentUser,
+                                 AccessGuard guard) {
+        this.monitorService = monitorService;
+        this.studentService = studentService;
+        this.clubService = clubService;
+        this.studentRepository = studentRepository;
+        this.support = support;
+        this.currentUser = currentUser;
+        this.guard = guard;
+    }
+
+    // ------------------------------------------------------------ moniteurs
+
+    @GetMapping("/moniteurs")
+    public String monitors(@RequestParam(value = "club", required = false) Long clubId, Model model) {
+        Club club = support.prepare(model, clubId);
+        // Les appartenances, et non les moniteurs : role et groupe n'ont de sens
+        // que rapportes au club administre.
+        model.addAttribute("memberships", monitorService.membershipsOfClub(club));
+        return "admin/moniteurs";
+    }
+
+    @GetMapping("/moniteurs/nouveau")
+    public String newMonitor(@RequestParam(value = "club", required = false) Long clubId, Model model) {
+        Club club = support.prepare(model, clubId);
+        MonitorForm form = new MonitorForm();
+        form.setClubId(club.getId());
+        model.addAttribute("monitorForm", form);
+        model.addAttribute("groups", clubService.groupsOf(club));
+        model.addAttribute("roles", availableRoles());
+        return "admin/moniteur-formulaire";
+    }
+
+    /**
+     * Fiche d'un moniteur, vue depuis un club. Le formulaire porte sur son
+     * appartenance a ce club-la ; ses autres clubs sont listes a cote, car un
+     * meme moniteur peut encadrer ailleurs avec un autre role.
+     */
+    @GetMapping("/moniteurs/{id}")
+    public String editMonitor(@PathVariable Long id,
+                              @RequestParam(value = "club", required = false) Long clubId,
+                              Model model) {
+        var monitor = monitorService.require(id);
+        Long cible = clubId != null ? clubId
+                : (monitor.getMemberships().isEmpty() ? null : monitor.getMemberships().get(0).getClubId());
+        Club club = support.prepare(model, cible);
+        model.addAttribute("monitorForm", MonitorForm.of(monitor, club));
+        model.addAttribute("monitor", monitor);
+        model.addAttribute("groups", clubService.groupsOf(club));
+        model.addAttribute("roles", availableRoles());
+        model.addAttribute("memberships", monitor.getMemberships());
+        model.addAttribute("joinableClubs", joinableClubs(monitor));
+        return "admin/moniteur-formulaire";
+    }
+
+    /** Rattachement du moniteur a un club supplementaire. */
+    @PostMapping("/moniteurs/{id}/clubs")
+    public String addMembership(@PathVariable Long id,
+                                @RequestParam("clubId") Long clubId,
+                                @RequestParam(value = "role", required = false) Role role,
+                                @RequestParam(value = "groupId", required = false) Long groupId,
+                                RedirectAttributes redirect) {
+        monitorService.addMembership(id, clubId, role, groupId);
+        redirect.addFlashAttribute("info", "Moniteur rattache au club.");
+        return "redirect:/admin/moniteurs/" + id + "?club=" + clubId;
+    }
+
+    @PostMapping("/moniteurs/{id}/clubs/{clubId}/retirer")
+    public String removeMembership(@PathVariable Long id,
+                                   @PathVariable Long clubId,
+                                   RedirectAttributes redirect) {
+        monitorService.removeMembership(id, clubId);
+        redirect.addFlashAttribute("info", "Moniteur retire du club.");
+        return "redirect:/admin/moniteurs";
+    }
+
+    /** Clubs ou le moniteur n'est pas encore, et que l'on a le droit d'ouvrir. */
+    private List<Club> joinableClubs(fr.clubsportif.presences.domain.Monitor monitor) {
+        List<Club> ouverts = new ArrayList<>();
+        for (Club club : clubService.allClubs()) {
+            if (!monitor.belongsTo(club.getId()) && guard.canAccessClub(club.getId())) {
+                ouverts.add(club);
+            }
+        }
+        return ouverts;
+    }
+
+    @PostMapping("/moniteurs")
+    public String saveMonitor(@Valid @ModelAttribute("monitorForm") MonitorForm form,
+                              BindingResult binding,
+                              Model model,
+                              RedirectAttributes redirect) {
+        if (binding.hasErrors()) {
+            Club club = support.prepare(model, form.getClubId());
+            model.addAttribute("groups", clubService.groupsOf(club));
+            model.addAttribute("roles", availableRoles());
+            return "admin/moniteur-formulaire";
+        }
+        if (form.getId() == null) {
+            var created = monitorService.create(form, currentUser.requireMonitor());
+            redirect.addFlashAttribute("info", form.isSendInvitation()
+                    ? "Moniteur cree. Un lien d'inscription a ete envoye a " + created.getEmail() + "."
+                    : "Moniteur cree. Pensez a lui envoyer son lien d'inscription.");
+        } else {
+            monitorService.update(form.getId(), form);
+            redirect.addFlashAttribute("info", "Moniteur mis a jour.");
+        }
+        return "redirect:/admin/moniteurs" + support.clubParam(clubService.requireClub(form.getClubId()));
+    }
+
+    @PostMapping("/moniteurs/{id}/invitation")
+    public String resendInvitation(@PathVariable Long id, RedirectAttributes redirect) {
+        monitorService.resendInvitation(id, currentUser.requireMonitor());
+        redirect.addFlashAttribute("info", "Lien d'inscription renvoye.");
+        return "redirect:/admin/moniteurs";
+    }
+
+    @PostMapping("/moniteurs/{id}/actif")
+    public String toggleMonitor(@PathVariable Long id,
+                                @RequestParam("actif") boolean enabled,
+                                RedirectAttributes redirect) {
+        monitorService.setEnabled(id, enabled);
+        redirect.addFlashAttribute("info", enabled ? "Compte reactive." : "Compte desactive.");
+        return "redirect:/admin/moniteurs";
+    }
+
+    @PostMapping("/moniteurs/{id}/supprimer")
+    public String deleteMonitor(@PathVariable Long id, RedirectAttributes redirect) {
+        monitorService.delete(id);
+        redirect.addFlashAttribute("info", "Moniteur supprime.");
+        return "redirect:/admin/moniteurs";
+    }
+
+    // --------------------------------------------------------------- eleves
+
+    @GetMapping("/eleves")
+    public String students(@RequestParam(value = "club", required = false) Long clubId,
+                           @RequestParam(value = "groupe", required = false) Long groupId,
+                           Model model) {
+        Club club = support.prepare(model, clubId);
+        model.addAttribute("groups", clubService.groupsOf(club));
+        model.addAttribute("selectedGroupId", groupId);
+        model.addAttribute("students", groupId == null
+                ? studentRepository.findByClubId(club.getId())
+                : studentRepository.findByGroupIdAndActiveTrueOrderByLastNameAscFirstNameAsc(groupId));
+        return "admin/eleves";
+    }
+
+    @GetMapping("/eleves/nouveau")
+    public String newStudent(@RequestParam(value = "club", required = false) Long clubId,
+                             @RequestParam(value = "groupe", required = false) Long groupId,
+                             Model model) {
+        Club club = support.prepare(model, clubId);
+        StudentForm form = new StudentForm();
+        form.setGroupId(groupId);
+        model.addAttribute("studentForm", form);
+        model.addAttribute("groups", clubService.groupsOf(club));
+        return "admin/eleve-formulaire";
+    }
+
+    @GetMapping("/eleves/{id}")
+    public String editStudent(@PathVariable Long id, Model model) {
+        Student student = studentService.require(id);
+        Club club = support.prepare(model, student.getGroup().getClub().getId());
+        model.addAttribute("studentForm", StudentForm.of(student));
+        model.addAttribute("student", student);
+        model.addAttribute("groups", clubService.groupsOf(club));
+        return "admin/eleve-formulaire";
+    }
+
+    @PostMapping("/eleves")
+    public String saveStudent(@Valid @ModelAttribute("studentForm") StudentForm form,
+                              BindingResult binding,
+                              Model model,
+                              RedirectAttributes redirect) {
+        if (form.getGroupId() == null) {
+            binding.rejectValue("groupId", "required", "Le groupe est obligatoire");
+        }
+        if (binding.hasErrors()) {
+            Club club = support.prepare(model, null);
+            model.addAttribute("groups", clubService.groupsOf(club));
+            return "admin/eleve-formulaire";
+        }
+        if (form.getId() == null) {
+            studentService.create(form, currentUser.requireMonitor());
+            redirect.addFlashAttribute("info", "Eleve ajoute.");
+        } else {
+            studentService.update(form.getId(), form);
+            redirect.addFlashAttribute("info", "Eleve mis a jour.");
+        }
+        return "redirect:/admin/eleves";
+    }
+
+    @PostMapping("/eleves/{id}/supprimer")
+    public String deleteStudent(@PathVariable Long id, RedirectAttributes redirect) {
+        studentService.delete(id);
+        redirect.addFlashAttribute("info", "Eleve supprime.");
+        return "redirect:/admin/eleves";
+    }
+
+    @PostMapping("/eleves/{id}/desactiver")
+    public String deactivateStudent(@PathVariable Long id, RedirectAttributes redirect) {
+        studentService.deactivate(id);
+        redirect.addFlashAttribute("info", "Eleve desactive : son historique est conserve.");
+        return "redirect:/admin/eleves";
+    }
+
+    /** Un administrateur de club ne peut pas creer de sysadmin. */
+    /**
+     * Roles proposes pour une appartenance. SYSADMIN n'en fait pas partie : il ne
+     * porte pas sur un club, et s'accorde depuis l'ecran des administrateurs.
+     */
+    private List<Role> availableRoles() {
+        return List.of(Role.MONITOR, Role.CLUB_ADMIN);
+    }
+}

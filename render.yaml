@@ -1,0 +1,82 @@
+# Plan de deploiement Render.
+# Render lit ce fichier a la racine du depot : il cree le service web et la
+# base PostgreSQL sans qu'il y ait a remplir de formulaire.
+#
+# Les variables marquees sync: false ne sont PAS gerees par ce fichier : elles
+# se renseignent une fois pour toutes dans le tableau de bord Render. Tant
+# qu'elles sont vides, l'application demarre quand meme et ecrit les e-mails
+# dans ses logs (voir application-prod.yml).
+
+services:
+  - type: web
+    name: presences
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /login
+    autoDeploy: true
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+
+      # Base PostgreSQL geree par Render (bloc databases ci-dessous).
+      - key: DB_HOST
+        fromDatabase:
+          name: presences-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: presences-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: presences-db
+          property: database
+      - key: DB_USER
+        fromDatabase:
+          name: presences-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: presences-db
+          property: password
+
+      # URL publique reelle du service : elle construit les liens d'inscription
+      # et de reinitialisation envoyes par e-mail. Une valeur fausse rend ces
+      # liens inutilisables.
+      - key: APP_BASE_URL
+        value: https://presences-78m8.onrender.com
+
+      # Compte administrateur systeme cree au tout premier demarrage.
+      # Le mot de passe est genere par Render : il se lit dans l'onglet
+      # Environment du service.
+      - key: PRESENCES_BOOTSTRAP_EMAIL
+        sync: false
+      - key: PRESENCES_BOOTSTRAP_PASSWORD
+        generateValue: true
+
+      # Envoi d'e-mails. Render bloque les ports SMTP sortants (25, 465, 587) sur
+      # les services gratuits : la voie qui fonctionne est l'API HTTPS de Brevo,
+      # via BREVO_API_KEY. Les variables MAIL_HOST/MAIL_PORT/MAIL_USER/
+      # MAIL_PASSWORD ne servent que si l'on repasse un jour en SMTP.
+      - key: MAIL_ENABLED
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_HOST
+        value: smtp-relay.brevo.com
+      - key: MAIL_PORT
+        value: "587"
+      - key: MAIL_USER
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+
+databases:
+  - name: presences-db
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "16"
