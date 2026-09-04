@@ -1,5 +1,6 @@
 package fr.clubsportif.presences.config;
 
+import fr.clubsportif.presences.security.AccountChangeFilter;
 import fr.clubsportif.presences.security.MonitorUserDetailsService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -9,6 +10,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 
 @Configuration
 @EnableWebSecurity
@@ -79,7 +81,11 @@ public class SecurityConfig {
                         .logoutSuccessUrl("/login?deconnecte")
                         .permitAll()
                 )
-                .exceptionHandling(ex -> ex.accessDeniedPage("/acces-refuse"));
+                .exceptionHandling(ex -> ex.accessDeniedPage("/acces-refuse"))
+
+                // Avant l'autorisation : les regles d'URL doivent voir le role reel,
+                // pas celui fige a la connexion.
+                .addFilterBefore(new AccountChangeFilter(userDetailsService), AuthorizationFilter.class);
 
         return http.build();
     }

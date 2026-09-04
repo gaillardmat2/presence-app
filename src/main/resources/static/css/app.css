@@ -182,6 +182,32 @@ h3 { font-size: 19px; line-height: 1.15; }
 .flash-ok { background: var(--accent-dark); color: var(--accent); border: 1px solid #33501a; }
 .flash-error { background: var(--danger-bg); color: var(--danger-soft); border: 1px solid #4a1d16; }
 
+/*
+  Changement de droits survenu pendant la session. Volontairement plus visible
+  qu'un message flash ordinaire : il annonce que ce que l'utilisateur peut faire
+  vient de changer sous ses pieds.
+*/
+.account-notice {
+    max-width: 1120px;
+    margin: 12px auto 0 auto;
+    padding: 13px 16px;
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    background: #0e1b2a;
+    border: 1px solid #1d3a56;
+    border-left: 3px solid var(--info);
+    border-radius: var(--radius);
+    color: #cfe4fb;
+}
+
+.account-notice svg { color: var(--info); flex: none; margin-top: 1px; }
+.account-notice p { margin: 0; font-size: 14px; line-height: 1.5; }
+
+@media (max-width: 1152px) {
+    .account-notice { margin-left: 16px; margin-right: 16px; }
+}
+
 .empty {
     padding: 28px 18px; text-align: center; color: var(--muted);
     border: 1px dashed var(--border-strong); border-radius: var(--radius-lg);

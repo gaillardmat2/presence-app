@@ -24,7 +24,8 @@
 <body>
 
 <!-- Barre haute -->
-<header th:fragment="topbar" class="topbar">
+<th:block th:fragment="topbar">
+<header class="topbar">
     <a class="brand" href="/">
         <span class="brand-mark">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#0d1117" stroke-width="3"
@@ -69,6 +70,21 @@
         </form>
     </nav>
 </header>
+
+<!--
+  Changement de droits decide par un administrateur pendant la session.
+  Place dans le fragment topbar, present sur toutes les pages connectees :
+  le message ne peut donc pas etre perdu, quelle que soit la page ouverte.
+-->
+<div class="account-notice" role="status" th:if="${accountNotice != null}">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle>
+        <path d="M12 8h.01M11 12h1v4h1"></path>
+    </svg>
+    <p th:text="${accountNotice}">Vos droits ont changé.</p>
+</div>
+</th:block>
 
 <!-- Messages flash -->
 <div th:fragment="flash" class="flash-zone">

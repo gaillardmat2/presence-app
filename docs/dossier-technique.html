@@ -459,6 +459,35 @@
           <p><code>AccessGuard.requireOwnGroup</code> restreint <strong>même un administrateur</strong> à son propre groupe en dehors de l'interface d'administration. Un admin qui veut agir sur un autre groupe doit passer par <code>/admin</code>. Sans cette règle, un admin verrait par accident les données d'un autre groupe depuis les écrans moniteur.</p>
         </div>
 
+        <h3>Changements de droits en cours de session</h3>
+        <p>
+          <code>MonitorPrincipal</code> est un <strong>instantané pris à la connexion</strong> : rôle, club,
+          groupe, qualité de responsable et état actif y sont figés. Comme <code>AccessGuard</code> et les
+          règles d'URL lisent cet instantané, une décision d'administrateur resterait sans effet
+          jusqu'à la reconnexion — y compris une rétrogradation ou une désactivation de compte.
+        </p>
+        <p>
+          <code>AccountChangeFilter</code> corrige cela. Inséré <strong>avant
+          <code>AuthorizationFilter</code></strong> — donc avant toute décision d'autorisation — il
+          recharge le moniteur à chaque requête et compare rôle, club, groupe et responsabilité :
+        </p>
+        <ul class="plain">
+          <li>compte supprimé, désactivé ou non activé&nbsp;: <strong>session invalidée</strong> et redirection vers <code>/login?desactive</code> ;</li>
+          <li>droits modifiés&nbsp;: le principal est remplacé dans le contexte <em>et</em> dans la session, puis un message est déposé pour la page suivante.</li>
+        </ul>
+        <p>
+          Le message est consommé par <code>GlobalModelAdvice</code> <strong>uniquement sur les
+          requêtes GET</strong> : les POST se terminent par une redirection sans rien afficher, et le
+          consommer là le ferait disparaître sans lecteur. Il s'affiche dans le fragment
+          <code>topbar</code>, présent sur toutes les pages authentifiées, ce qui garantit qu'aucune
+          page ne peut le perdre.
+        </p>
+        <p>
+          Coût&nbsp;: un chargement du moniteur par requête. Il est en pratique déjà payé, puisque
+          <code>GlobalModelAdvice</code> et <code>CurrentUser.monitor()</code> rechargent déjà l'entité
+          sur la plupart des requêtes.
+        </p>
+
         <p>
           Le formulaire de connexion est en <code>/login</code>, la déconnexion en
           <code>/deconnexion</code>, l'accès refusé en <code>/acces-refuse</code>. Le « se souvenir de
@@ -638,6 +667,10 @@ mvn spring-boot:run
           <div>
             <h4><code>open-in-view</code> laissé à <code>true</code></h4>
             <p>Contraire à l'usage recommandé, mais les gabarits Thymeleaf parcourent des associations paresseuses directement dans la vue. Le désactiver demanderait de charger explicitement ces associations dans chaque contrôleur.</p>
+          </div>
+          <div>
+            <h4>Droits rafraîchis à chaque requête plutôt qu'à la reconnexion</h4>
+            <p>L'alternative — expirer la session à chaque changement — était plus simple mais interrompait un moniteur en plein appel. Le rafraîchissement en place coûte un chargement par requête, déjà payé ailleurs, et permet d'expliquer le changement à l'intéressé.</p>
           </div>
           <div>
             <h4>Schéma figé en production, généré en développement</h4>
