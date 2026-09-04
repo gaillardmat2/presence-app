@@ -3,6 +3,7 @@ package fr.clubsportif.presences.web.admin;
 import fr.clubsportif.presences.domain.Club;
 import fr.clubsportif.presences.domain.TrainingGroup;
 import fr.clubsportif.presences.repository.StudentRepository;
+import fr.clubsportif.presences.security.AccessGuard;
 import fr.clubsportif.presences.security.CurrentUser;
 import fr.clubsportif.presences.service.ClubService;
 import fr.clubsportif.presences.service.MonitorService;
@@ -15,6 +16,9 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /** Administration : tableau de bord, clubs et groupes. */
 @Controller
 @RequestMapping("/admin")
@@ -25,17 +29,20 @@ public class AdminController {
     private final StudentRepository studentRepository;
     private final AdminSupport support;
     private final CurrentUser currentUser;
+    private final AccessGuard guard;
 
     public AdminController(ClubService clubService,
                            MonitorService monitorService,
                            StudentRepository studentRepository,
                            AdminSupport support,
-                           CurrentUser currentUser) {
+                           CurrentUser currentUser,
+                           AccessGuard guard) {
         this.clubService = clubService;
         this.monitorService = monitorService;
         this.studentRepository = studentRepository;
         this.support = support;
         this.currentUser = currentUser;
+        this.guard = guard;
     }
 
     @GetMapping
@@ -52,21 +59,38 @@ public class AdminController {
 
     // ----------------------------------------------------------------- clubs
 
+    /**
+     * Un administrateur de club ne voit ici que le sien. La liste complete est
+     * reservee a l'administrateur systeme : le nom, la ville et l'adresse de
+     * contact des autres clubs ne le regardent pas.
+     */
     @GetMapping("/clubs")
     public String clubs(Model model) {
-        model.addAttribute("clubs", clubService.allClubs());
+        List<Club> visibles = new ArrayList<>();
+        for (Club club : clubService.allClubs()) {
+            if (guard.canAccessClub(club.getId())) {
+                visibles.add(club);
+            }
+        }
+        model.addAttribute("clubs", visibles);
         model.addAttribute("isSysadmin", currentUser.requirePrincipal().isSysadmin());
         return "admin/clubs";
     }
 
     @GetMapping("/clubs/nouveau")
     public String newClub(Model model) {
+        // Seul le sysadmin cree un club : autant refuser l'ecran, plutot que de
+        // laisser remplir un formulaire dont l'enregistrement sera rejete.
+        guard.requireSysadmin();
         model.addAttribute("clubForm", new ClubForm());
         return "admin/club-formulaire";
     }
 
     @GetMapping("/clubs/{id}")
     public String editClub(@PathVariable Long id, Model model) {
+        // L'enregistrement etait deja garde ; l'ouverture ne l'etait pas, et
+        // laissait lire la fiche d'un autre club.
+        guard.requireClubAccess(id);
         model.addAttribute("clubForm", ClubForm.of(clubService.requireClub(id)));
         return "admin/club-formulaire";
     }

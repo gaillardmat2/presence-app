@@ -582,6 +582,11 @@
           sur ses pas.
         </p>
 
+        <div class="callout attention">
+          <span class="label">Corrigé : la liste des clubs</span>
+          <p>L'écran <code>/admin/clubs</code> affichait <strong>tous</strong> les clubs à un administrateur de club — nom, ville, adresse de contact — et l'ouverture d'une fiche n'était pas gardée : l'enregistrement était refusé, la lecture non. La liste est désormais filtrée par <code>canAccessClub</code>, l'ouverture d'une fiche gardée, et l'écran de création réservé au sysadmin plutôt que refusé à l'enregistrement.</p>
+        </div>
+
         <div class="callout">
           <span class="label">La règle la moins évidente</span>
           <p><code>AccessGuard.requireOwnGroup</code> restreint <strong>même un administrateur</strong> à son propre groupe en dehors de l'interface d'administration. Un admin qui veut agir sur un autre groupe doit passer par <code>/admin</code>. Sans cette règle, un admin verrait par accident les données d'un autre groupe depuis les écrans moniteur.</p>
