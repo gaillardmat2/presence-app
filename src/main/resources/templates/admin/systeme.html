@@ -83,6 +83,18 @@
         </table>
     </div>
 
+    <!-- Export et sauvegardes : reserves au role systeme, comme cet ecran. -->
+    <div class="card section">
+        <div class="card-head">Export et sauvegardes</div>
+        <div class="card-body">
+            <p class="hint" style="margin: 0 0 14px">
+                Sortir les présences de l'année dans un tableur, et consulter les sauvegardes
+                hebdomadaires des données.
+            </p>
+            <a class="btn btn-accent" th:href="@{/admin/systeme/sauvegardes}">Ouvrir</a>
+        </div>
+    </div>
+
 </main>
 
 <div th:replace="~{fragments/layout :: popup}"></div>

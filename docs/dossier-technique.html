@@ -304,6 +304,7 @@
         <li><a href="#mail">Envoi des e-mails</a></li>
         <li><a href="#sans-groupe">Comptes sans groupe</a></li>
         <li><a href="#journal">Journal de compte</a></li>
+        <li><a href="#sauvegardes">Export et sauvegardes</a></li>
         <li><a href="#deploiement">Déploiement</a></li>
         <li><a href="#local">Développement local</a></li>
         <li><a href="#decisions">Journal des décisions</a></li>
@@ -389,7 +390,7 @@
 
         <div class="callout attention">
           <span class="label">Migrations</span>
-          <p>En production, le schéma vient de <code>db/migration/V1__schema.sql</code> et Hibernate se contente de le <strong>valider</strong> (<code>ddl-auto: validate</code>). Toute modification d'entité doit donc s'accompagner d'une nouvelle migration, sinon le démarrage échoue. <code>V2__photo_de_profil.sql</code> ajoute <code>monitor.photo_updated_at</code> et la table <code>monitor_photo</code> ; <code>V3__statistiques_tous_groupes.sql</code> ajoute <code>monitor.stats_all_groups</code> ; <code>V4__journal_de_compte.sql</code> crée la table <code>account_event</code> ; <code>V5__notifications_vues.sql</code> ajoute <code>monitor.notifications_seen_at</code> ; <code>V6__clubs_multiples.sql</code> sort le rattachement de <code>monitor</code> pour le porter dans <code>club_membership</code>.</p>
+          <p>En production, le schéma vient de <code>db/migration/V1__schema.sql</code> et Hibernate se contente de le <strong>valider</strong> (<code>ddl-auto: validate</code>). Toute modification d'entité doit donc s'accompagner d'une nouvelle migration, sinon le démarrage échoue. <code>V2__photo_de_profil.sql</code> ajoute <code>monitor.photo_updated_at</code> et la table <code>monitor_photo</code> ; <code>V3__statistiques_tous_groupes.sql</code> ajoute <code>monitor.stats_all_groups</code> ; <code>V4__journal_de_compte.sql</code> crée la table <code>account_event</code> ; <code>V5__notifications_vues.sql</code> ajoute <code>monitor.notifications_seen_at</code> ; <code>V6__clubs_multiples.sql</code> sort le rattachement de <code>monitor</code> pour le porter dans <code>club_membership</code> ; <code>V7__sauvegardes.sql</code> cree la table <code>backup</code>.</p>
         </div>
 
         <h3>Stockage des photos de profil</h3>
@@ -910,6 +911,64 @@
         <div class="callout">
           <span class="label">Ajouter un événement</span>
           <p>Une seule ligne&nbsp;: <code>journal.recordOwn(moniteur, "…")</code> ou <code>journal.recordAdmin(moniteur, "…")</code>. Les messages sont écrits à la deuxième personne (« Vous avez… »), puisqu'ils ne sont lus que par la personne concernée, et tronqués à 300 caractères.</p>
+        </div>
+      </section>
+
+      <section id="sauvegardes">
+        <h2 class="section">Export et sauvegardes</h2>
+        <p class="section-note">Réservé à l'administrateur système, sous <code>/admin/systeme/sauvegardes</code>.</p>
+
+        <h3>Pourquoi en base, et pas dans un fichier</h3>
+        <p>
+          Le disque de Render est <strong>éphémère</strong> : tout fichier écrit par l'application
+          disparaît au redéploiement suivant, et l'instance gratuite redémarre souvent. Une
+          sauvegarde hebdomadaire posée sur le disque serait perdue avant d'avoir servi. Elle vit
+          donc dans la base, une ligne par sauvegarde, en JSON compressé.
+        </p>
+        <p>
+          Cela protège de l'effacement accidentel — le cas visé — mais pas d'une perte de la base :
+          c'est le même panier. La copie par e-mail, prévue à l'étape suivante, sortira de ce panier.
+        </p>
+
+        <div class="callout attention">
+          <span class="label">bytea, jamais @Lob</span>
+          <p>Le contenu est stocké en <code>bytea</code>, comme les photos de profil. <code>@Lob</code> ferait attendre un <code>oid</code> à Hibernate, et la validation du schéma échouerait au démarrage — l'incident du 4 septembre.</p>
+        </div>
+
+        <h3>Du SQL, pas des entités</h3>
+        <p>
+          La sauvegarde lit les tables avec <code>JdbcTemplate</code> et non par les entités JPA. La
+          raison tient à la restauration : Hibernate, voyant un identifiant déjà rempli, produit une
+          <em>mise à jour</em> et non une insertion. Impossible, par cette voie, de remettre une ligne
+          supprimée sous son ancien numéro — or les identifiants sont ce qui relie les présences aux
+          élèves et aux séances.
+        </p>
+        <p>
+          Le format retient donc, pour chaque table, le nom <strong>et le type</strong> de chaque
+          colonne, puis les lignes comme tableaux de valeurs. Ce sont ces types qui permettront à la
+          restauration de rendre à chaque valeur sa nature : une date lue comme du texte ne se
+          réinsère pas dans une colonne horodatée. Les tables sont listées <strong>parents avant
+          enfants</strong> — cet ordre est celui de la restauration, l'inverser ferait échouer les
+          clés étrangères.
+        </p>
+        <p>
+          Ne sont pas repris : les photos de profil (volumineuses, sans valeur historique), les jetons
+          d'invitation et de réinitialisation (des secrets à durée de vie courte), et l'historique
+          Flyway, qui appartient au schéma et non aux données.
+        </p>
+
+        <h3>Le CSV</h3>
+        <p>
+          Deux fichiers, élèves et moniteurs, sur l'année civile. Séparateur point-virgule et marque
+          d'ordre des octets en tête : sans elle, Excel lit l'UTF-8 comme du latin-1 et tous les
+          accents ressortent en charabia — de quoi conclure que l'export ne marche pas. Une colonne
+          « compte comme » rappelle qu'un retard vaut présence et qu'une absence excusée vaut absence,
+          plutôt que de laisser le lecteur le redécouvrir.
+        </p>
+
+        <div class="callout">
+          <span class="label">Ce qui reste à faire</span>
+          <p>La restauration, l'effacement par période et la copie par e-mail arrivent dans cet ordre. L'effacement <strong>après</strong> la restauration, jamais avant : livrer de quoi supprimer une année sans avoir éprouvé le moyen de la rendre serait imprudent.</p>
         </div>
       </section>
 
