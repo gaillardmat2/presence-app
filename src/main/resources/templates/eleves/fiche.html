@@ -26,7 +26,8 @@
                 </div>
             </div>
         </div>
-        <a class="btn btn-accent" th:href="@{'/eleves/' + ${student.id} + '/modifier'}">Modifier la fiche</a>
+        <a class="btn btn-accent" th:if="${me.groupResponsible}"
+           th:href="@{'/eleves/' + ${student.id} + '/modifier'}">Modifier la fiche</a>
     </div>
 
     <!-- Chiffres -->
@@ -99,8 +100,12 @@
                 </p>
             </div>
 
-            <a class="btn btn-outline" th:unless="${student.contactComplete}"
+            <a class="btn btn-outline" th:if="${me.groupResponsible and !student.contactComplete}"
                th:href="@{'/eleves/' + ${student.id} + '/modifier'}">Compléter les coordonnées</a>
+            <p class="hint" th:if="${!me.groupResponsible and !student.contactComplete}">
+                Coordonnées incomplètes : signalez-le au moniteur responsable du groupe,
+                seul habilité à modifier la fiche.
+            </p>
         </div>
     </div>
 

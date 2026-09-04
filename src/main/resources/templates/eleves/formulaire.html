@@ -19,7 +19,13 @@
           th:action="${studentForm.id == null} ? @{/eleves/nouveau} : @{'/eleves/' + ${studentForm.id} + '/modifier'}">
 
         <input type="hidden" th:field="*{id}">
-        <input type="hidden" th:field="*{groupId}">
+
+        <!--
+          A l'inscription, le groupe est impose : celui du moniteur.
+          En modification, le responsable peut transférer l'élève vers un autre
+          groupe actif du club.
+        -->
+        <input type="hidden" th:if="${studentForm.id == null}" th:field="*{groupId}">
 
         <div class="card" style="margin-bottom: 16px">
             <div class="card-head">Identité</div>
@@ -89,6 +95,25 @@
                         <textarea id="notes" th:field="*{notes}"
                                   placeholder="Consigne du club, allergie signalée par la famille, autorisation de sortie…"></textarea>
                     </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card" th:if="${studentForm.id != null}" style="margin-bottom: 16px">
+            <div class="card-head">Groupe</div>
+            <div class="card-body">
+                <div class="field">
+                    <label for="groupId">Groupe de l'élève</label>
+                    <select id="groupId" th:field="*{groupId}">
+                        <option th:each="g : ${transferGroups}"
+                                th:value="${g.id}"
+                                th:text="${g.name}"
+                                th:selected="${g.id == studentForm.groupId}">Groupe</option>
+                    </select>
+                    <span class="hint">
+                        Changer de groupe transfère l'élève avec tout son historique. La fiche
+                        ne vous sera plus accessible si le nouveau groupe n'est pas le vôtre.
+                    </span>
                 </div>
             </div>
         </div>

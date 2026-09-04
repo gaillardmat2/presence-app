@@ -482,6 +482,28 @@
           <p><code>AccessGuard.requireOwnGroup</code> restreint <strong>même un administrateur</strong> à son propre groupe en dehors de l'interface d'administration. Un admin qui veut agir sur un autre groupe doit passer par <code>/admin</code>. Sans cette règle, un admin verrait par accident les données d'un autre groupe depuis les écrans moniteur.</p>
         </div>
 
+        <h3>Le responsable de groupe, second axe de droits</h3>
+        <p>
+          Le rôle n'est pas la seule dimension d'autorisation. Sur les fiches élèves, l'application
+          distingue les moniteurs d'un groupe de son <strong>moniteur responsable</strong>
+          (<code>TrainingGroup.responsibleMonitor</code>) :
+        </p>
+        <ul class="plain">
+          <li>tout moniteur du groupe inscrit un élève et le retire — <code>requireOwnGroup</code> ;</li>
+          <li>seul le responsable modifie une fiche existante ou transfère un élève vers un autre groupe — <code>requireGroupResponsible</code> et <code>requireGroupAssignment</code>.</li>
+        </ul>
+        <p>
+          Cette asymétrie est délibérée : les entrées et sorties se décident sur le tapis, l'entretien
+          des coordonnées relève d'une seule personne identifiée. Les administrateurs ne sont pas
+          exemptés dans les écrans moniteur — ils disposent de <code>/admin/eleves</code> pour agir
+          sur l'ensemble du club.
+        </p>
+        <p>
+          <code>requireGroupAssignment</code> élargit le groupe d'accueil possible : un administrateur
+          reste borné à son club par les règles existantes, et le responsable peut transférer vers
+          tout groupe actif de son propre club. Après le transfert, l'élève sort de son périmètre.
+        </p>
+
         <h3>Changements de droits en cours de session</h3>
         <p>
           <code>MonitorPrincipal</code> est un <strong>instantané pris à la connexion</strong> : rôle, club,

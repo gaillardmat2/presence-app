@@ -674,12 +674,71 @@
 
       <section id="eleves">
         <h2 class="section">Gérer ses élèves</h2>
-        <p class="section-note">Écran <code>Élèves</code>. Vous ajoutez et modifiez les élèves <strong>de votre groupe</strong>.</p>
+        <p class="section-note">Écran <code>Élèves</code>. Tout ce qui suit ne concerne que <strong>votre groupe</strong>.</p>
 
         <p>
-          Depuis la liste, vous pouvez ajouter un élève, ouvrir sa fiche pour consulter son historique
-          de présences, corriger ses coordonnées, ou le désactiver s'il quitte le club — la désactivation
-          conserve l'historique, contrairement à une suppression.
+          Deux niveaux de droits cohabitent sur cet écran, selon que vous êtes ou non le moniteur
+          responsable du groupe.
+        </p>
+
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Action</th>
+                <th scope="col">Tout moniteur du groupe</th>
+                <th scope="col">Responsable seul</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Consulter la liste et les fiches</td>
+                <td><span class="status"><span class="dot dot-ok"></span>oui</span></td>
+                <td class="counts">—</td>
+              </tr>
+              <tr>
+                <td>Inscrire un élève, avec toutes ses coordonnées</td>
+                <td><span class="status"><span class="dot dot-ok"></span>oui</span></td>
+                <td class="counts">—</td>
+              </tr>
+              <tr>
+                <td>Retirer un élève du groupe</td>
+                <td><span class="status"><span class="dot dot-ok"></span>oui</span></td>
+                <td class="counts">—</td>
+              </tr>
+              <tr>
+                <td>Modifier une fiche existante</td>
+                <td class="counts">non</td>
+                <td><span class="status"><span class="dot dot-ok"></span>oui</span></td>
+              </tr>
+              <tr>
+                <td>Transférer un élève vers un autre groupe</td>
+                <td class="counts">non</td>
+                <td><span class="status"><span class="dot dot-ok"></span>oui</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          Autrement dit : n'importe quel moniteur du groupe tient le registre des entrées et des
+          sorties, mais l'entretien des fiches revient au responsable. Si vous n'êtes pas responsable,
+          le bouton <strong>Modifier</strong> ne s'affiche simplement pas.
+        </p>
+
+        <h3>Retirer un élève</h3>
+        <p>
+          Retirer un élève le fait disparaître des appels à venir, mais <strong>conserve tout son
+          historique</strong> dans le registre des séances passées. Rien n'est effacé : c'est une sortie
+          du groupe, pas une suppression de données.
+        </p>
+
+        <h3>Transférer vers un autre groupe</h3>
+        <p>
+          Le responsable choisit le nouveau groupe depuis la fiche de l'élève. Le transfert emporte
+          l'historique de présences avec lui. Attention : une fois l'élève parti dans un autre groupe,
+          <strong>sa fiche ne vous est plus accessible</strong> — c'est au responsable du groupe
+          d'accueil de prendre le relais.
         </p>
 
         <h3>Ce qu'est une fiche complète</h3>

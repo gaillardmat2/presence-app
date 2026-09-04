@@ -95,6 +95,50 @@ public class AccessGuard {
     }
 
     /**
+     * Le moniteur connecte est le responsable de ce groupe.
+     *
+     * Dans les ecrans moniteur, la modification d'une fiche eleve lui est
+     * reservee : les autres moniteurs du groupe inscrivent et retirent des
+     * eleves, mais la tenue des coordonnees releve du responsable.
+     */
+    public boolean isResponsibleFor(Long groupId) {
+        MonitorPrincipal principal = currentUser.principal().orElse(null);
+        return principal != null
+                && groupId != null
+                && groupId.equals(principal.getGroupId())
+                && principal.isGroupResponsible();
+    }
+
+    public void requireGroupResponsible(Long groupId) {
+        if (!isResponsibleFor(groupId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Seul le moniteur responsable du groupe peut modifier une fiche eleve");
+        }
+    }
+
+    /**
+     * Affectation d'un eleve a un groupe. Deux cas legitimes :
+     *   - un administrateur, dans les limites de son club (regle existante) ;
+     *   - le moniteur responsable, qui peut transferer un eleve vers un autre
+     *     groupe de son propre club.
+     */
+    public void requireGroupAssignment(Long targetGroupId) {
+        if (canAccessGroup(targetGroupId)) {
+            return;
+        }
+        MonitorPrincipal principal = currentUser.principal().orElse(null);
+        if (principal != null && principal.isGroupResponsible() && targetGroupId != null) {
+            TrainingGroup target = groupRepository.findById(targetGroupId).orElse(null);
+            Club club = target == null ? null : target.getClub();
+            if (club != null && club.getId().equals(principal.getClubId())) {
+                return;
+            }
+        }
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "Ce groupe d'accueil ne vous est pas accessible");
+    }
+
+    /**
      * Hors interface d'administration, meme un administrateur est limite a son
      * propre groupe : c'est la regle 7 du cahier des charges.
      */

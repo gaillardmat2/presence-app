@@ -68,9 +68,10 @@ public class StudentService {
         Student student = require(id);
         guard.requireGroupAccess(student.getGroup().getId());
 
-        // Un changement de groupe n'est possible que depuis l'administration.
+        // Changement de groupe : ouvert a l'administration, et au moniteur
+        // responsable vers un autre groupe de son club.
         if (form.getGroupId() != null && !form.getGroupId().equals(student.getGroup().getId())) {
-            guard.requireGroupAccess(form.getGroupId());
+            guard.requireGroupAssignment(form.getGroupId());
             TrainingGroup target = groupRepository.findById(form.getGroupId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Groupe introuvable"));
             student.setGroup(target);

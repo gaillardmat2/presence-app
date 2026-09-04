@@ -2,6 +2,8 @@ package fr.clubsportif.presences.web;
 
 import fr.clubsportif.presences.domain.Monitor;
 import fr.clubsportif.presences.domain.Student;
+import fr.clubsportif.presences.domain.TrainingGroup;
+import fr.clubsportif.presences.repository.TrainingGroupRepository;
 import fr.clubsportif.presences.security.AccessGuard;
 import fr.clubsportif.presences.security.CurrentUser;
 import fr.clubsportif.presences.service.AttendanceService;
@@ -16,6 +18,8 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.List;
+
 /**
  * Eleves vus par un moniteur : uniquement ceux de son propre groupe.
  * Hors administration, meme un administrateur reste limite a son groupe.
@@ -28,15 +32,18 @@ public class StudentController {
     private final AttendanceService attendanceService;
     private final CurrentUser currentUser;
     private final AccessGuard guard;
+    private final TrainingGroupRepository groupRepository;
 
     public StudentController(StudentService studentService,
                              AttendanceService attendanceService,
                              CurrentUser currentUser,
-                             AccessGuard guard) {
+                             AccessGuard guard,
+                             TrainingGroupRepository groupRepository) {
         this.studentService = studentService;
         this.attendanceService = attendanceService;
         this.currentUser = currentUser;
         this.guard = guard;
+        this.groupRepository = groupRepository;
     }
 
     @GetMapping
@@ -87,10 +94,13 @@ public class StudentController {
     public String editForm(@PathVariable Long id, Model model) {
         guard.requireStudentAccess(id);
         Student student = studentService.require(id);
-        guard.requireOwnGroup(student.getGroup().getId());
+        // Reserve au moniteur responsable : les autres inscrivent et retirent,
+        // mais ne retouchent pas une fiche existante.
+        guard.requireGroupResponsible(student.getGroup().getId());
         model.addAttribute("studentForm", StudentForm.of(student));
         model.addAttribute("student", student);
         model.addAttribute("group", student.getGroup());
+        model.addAttribute("transferGroups", transferTargets(student));
         return "eleves/formulaire";
     }
 
@@ -102,16 +112,42 @@ public class StudentController {
                        RedirectAttributes redirect) {
         guard.requireStudentAccess(id);
         Student student = studentService.require(id);
-        guard.requireOwnGroup(student.getGroup().getId());
-        form.setGroupId(student.getGroup().getId());
+        guard.requireGroupResponsible(student.getGroup().getId());
+
+        // Le groupe d'accueil vient du formulaire ; sa legitimite est verifiee
+        // par AccessGuard.requireGroupAssignment lors de l'enregistrement.
+        if (form.getGroupId() == null) {
+            form.setGroupId(student.getGroup().getId());
+        }
+
         if (binding.hasErrors()) {
             model.addAttribute("student", student);
             model.addAttribute("group", student.getGroup());
+            model.addAttribute("transferGroups", transferTargets(student));
             return "eleves/formulaire";
         }
+
+        boolean moved = !form.getGroupId().equals(student.getGroup().getId());
         studentService.update(id, form);
+
+        if (moved) {
+            // Apres un transfert, l'eleve ne fait plus partie du groupe du
+            // responsable : sa fiche ne lui est plus accessible.
+            redirect.addFlashAttribute("info",
+                    student.getFullName() + " a ete transfere dans un autre groupe.");
+            return "redirect:/eleves";
+        }
         redirect.addFlashAttribute("info", "Fiche mise a jour.");
         return "redirect:/eleves/" + id;
+    }
+
+    /** Groupes du club vers lesquels le responsable peut transferer un eleve. */
+    private List<TrainingGroup> transferTargets(Student student) {
+        TrainingGroup current = student.getGroup();
+        if (current == null || current.getClub() == null) {
+            return List.of();
+        }
+        return groupRepository.findByClubAndActiveTrueOrderByNameAsc(current.getClub());
     }
 
     @PostMapping("/{id}/desactiver")

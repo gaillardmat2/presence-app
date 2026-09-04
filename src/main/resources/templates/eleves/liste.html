@@ -36,7 +36,8 @@
                       th:text="${student.guardianName}">Responsable</span>
             </div>
 
-            <a class="btn btn-outline btn-sm" th:href="@{'/eleves/' + ${student.id} + '/modifier'}">Modifier</a>
+            <a class="btn btn-outline btn-sm" th:if="${me.groupResponsible}"
+               th:href="@{'/eleves/' + ${student.id} + '/modifier'}">Modifier</a>
         </div>
 
         <div class="empty" th:if="${students.isEmpty()}">
@@ -46,7 +47,7 @@
     </div>
 
     <p class="hint" style="margin-top: 16px">
-        Vous ne pouvez ajouter et modifier que les élèves de votre propre groupe.
+        Vous inscrivez et retirez les élèves de votre groupe. La modification d'une fiche existante et le changement de groupe sont réservés au moniteur responsable.
     </p>
 
 </main>
