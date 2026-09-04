@@ -38,7 +38,7 @@ public class AttendanceExportService {
                 "Statut", "Compte comme", "Commentaire");
 
         jdbc.query("""
-                select c.name as club, g.name as groupe, s.date as date, s.status as seance,
+                select c.name as club, g.name as groupe, s.session_date as seance_date, s.status as seance,
                        e.last_name as nom, e.first_name as prenom,
                        a.status as statut, a.comment as commentaire
                   from student_attendance a
@@ -46,15 +46,15 @@ public class AttendanceExportService {
                   join training_group g on g.id = s.group_id
                   join club c on c.id = g.club_id
                   join student e on e.id = a.student_id
-                 where s.date >= ? and s.date <= ?
-                 order by c.name, g.name, s.date, e.last_name, e.first_name
+                 where s.session_date >= ? and s.session_date <= ?
+                 order by c.name, g.name, s.session_date, e.last_name, e.first_name
                 """,
                 (ResultSetExtractor<Void>) rs -> {
                     while (rs.next()) {
                         ligne(csv,
                                 rs.getString("club"),
                                 rs.getString("groupe"),
-                                rs.getString("date"),
+                                rs.getString("seance_date"),
                                 rs.getString("seance"),
                                 rs.getString("nom"),
                                 rs.getString("prenom"),
@@ -77,7 +77,7 @@ public class AttendanceExportService {
                 "Statut", "Motif", "Declare a l'avance");
 
         jdbc.query("""
-                select c.name as club, g.name as groupe, s.date as date, s.status as seance,
+                select c.name as club, g.name as groupe, s.session_date as seance_date, s.status as seance,
                        m.last_name as nom, m.first_name as prenom,
                        a.status as statut, a.reason as motif, a.declared_in_advance as avance
                   from monitor_attendance a
@@ -85,15 +85,15 @@ public class AttendanceExportService {
                   join training_group g on g.id = s.group_id
                   join club c on c.id = g.club_id
                   join monitor m on m.id = a.monitor_id
-                 where s.date >= ? and s.date <= ?
-                 order by c.name, g.name, s.date, m.last_name, m.first_name
+                 where s.session_date >= ? and s.session_date <= ?
+                 order by c.name, g.name, s.session_date, m.last_name, m.first_name
                 """,
                 (ResultSetExtractor<Void>) rs -> {
                     while (rs.next()) {
                         ligne(csv,
                                 rs.getString("club"),
                                 rs.getString("groupe"),
-                                rs.getString("date"),
+                                rs.getString("seance_date"),
                                 rs.getString("seance"),
                                 rs.getString("nom"),
                                 rs.getString("prenom"),
