@@ -14,3 +14,6 @@ data/
 Thumbs.db
 *.log
 .env
+
+# Message de commit prepare a chaque livraison, lu par pousser.bat.
+/.gitmessage

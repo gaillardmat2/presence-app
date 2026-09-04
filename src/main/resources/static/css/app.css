@@ -604,9 +604,36 @@ td.actions { text-align: right; white-space: nowrap; }
 .auth-lead { font-size: 15px; color: var(--muted); line-height: 1.5; margin: 0 0 28px 0; }
 .auth-foot { margin-top: 24px; text-align: center; font-size: 12px; color: var(--faint); line-height: 1.6; }
 
-/* Bascule entre le cote moniteur et l'administration. Deux onglets de meme
-   largeur : on lit d'un coup d'oeil ou l'on se trouve, et l'autre cote est a un
-   clic, au meme endroit sur toutes les pages. */
+/* Bascule vers l'autre cote de l'application, dans la barre du haut. Un seul
+   bouton, qui annonce sa destination : la page dit deja ou l'on est. */
+
+.side-toggle {
+    display: inline-flex; align-items: center; gap: 8px;
+    height: 40px; padding: 0 14px;
+    border-radius: 9px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    color: var(--text-soft);
+    font-family: var(--sans); font-size: 14px; font-weight: 600;
+    white-space: nowrap;
+}
+
+.side-toggle:hover {
+    background: var(--accent-dark);
+    border-color: var(--accent-dark);
+    color: var(--accent);
+}
+
+.side-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.side-toggle svg { flex: none; }
+
+/* Sur mobile, le libelle disparait (.hide-mobile) : le bouton redevient carre,
+   de la meme taille que la cloche a cote. */
+@media (max-width: 759px) {
+    .side-toggle { padding: 0; width: 40px; justify-content: center; }
+}
+
+/* Barre de contexte : le club actif, pour qui encadre dans plusieurs clubs. */
 
 .context-bar {
     max-width: 1120px;
@@ -618,13 +645,6 @@ td.actions { text-align: right; white-space: nowrap; }
     gap: 8px 14px;
 }
 
-.side-switch {
-    display: flex;
-    gap: 6px;
-    flex: 1 1 260px;
-}
-
-/* Selecteur de club actif : tout l'ecran en depend, y compris le role. */
 .club-switch { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; }
 
 .club-switch label {
@@ -640,48 +660,9 @@ td.actions { text-align: right; white-space: nowrap; }
     font-family: var(--sans); font-size: 14px; font-weight: 600;
 }
 
-.side-switch a,
-.side-switch .side-switch-off {
-    flex: 1 1 0;
-    text-align: center;
-    padding: 9px 14px;
-    border-radius: 8px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    color: var(--muted);
-    font-size: 14px;
-    font-weight: 600;
-    white-space: nowrap;
-}
-
-.side-switch a:hover { color: var(--text-soft); border-color: var(--border-strong); }
-
-.side-switch a.active {
-    background: var(--accent-dark);
-    border-color: var(--accent-dark);
-    color: var(--accent);
-}
-
-/* Administrateur sans groupe : le cote moniteur n'a rien a montrer. */
-.side-switch .side-switch-off { color: var(--dim); border-style: dashed; cursor: default; }
-
 @media (min-width: 760px) {
-    .context-bar { padding: 0 24px; flex-wrap: nowrap; }
-    .side-switch { flex: 0 0 auto; }
-    .side-switch a,
-    .side-switch .side-switch-off { flex: 0 0 auto; min-width: 170px; }
-    .club-switch { margin-left: auto; }
+    .context-bar { padding: 0 24px; }
 }
-
-/* Repli discret : « je ne trouve pas la personne ». Fermé par defaut, pour que
-   le cas courant — un moniteur du club — reste le chemin evident. */
-.summary-link {
-    cursor: pointer;
-    color: var(--accent);
-    font-size: 14px;
-    font-weight: 600;
-}
-.summary-link:hover { color: #d9ff70; }
 
 /* ------------------------------------------------------------ administration */
 

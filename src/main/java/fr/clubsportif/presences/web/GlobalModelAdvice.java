@@ -25,6 +25,16 @@ import java.util.Optional;
 @ControllerAdvice
 public class GlobalModelAdvice {
 
+    /**
+     * Version des ressources statiques, fixee au demarrage.
+     *
+     * Le navigateur garde la feuille de style une heure : sans ce parametre
+     * d'URL, une correction visuelle resterait invisible jusqu'a l'expiration du
+     * cache, y compris apres un deploiement. Chaque demarrage change la valeur —
+     * le cache tombe a la mise en ligne, et sert normalement entre deux.
+     */
+    private static final String ASSET_VERSION = Long.toString(System.currentTimeMillis() / 1000L);
+
     private final CurrentUser currentUser;
     private final AlertService alertService;
     private final AccountJournal journal;
@@ -38,6 +48,12 @@ public class GlobalModelAdvice {
         this.alertService = alertService;
         this.journal = journal;
         this.mailReceipts = mailReceipts;
+    }
+
+    /** Disponible sur toutes les pages, y compris avant la connexion. */
+    @ModelAttribute("assetVersion")
+    public String assetVersion() {
+        return ASSET_VERSION;
     }
 
     @ModelAttribute

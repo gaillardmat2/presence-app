@@ -18,7 +18,12 @@
     <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/icons/icon-192.png">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-    <link rel="stylesheet" href="/css/app.css">
+    <!--
+      Parametre de version : le navigateur garde la feuille de style une heure.
+      Sans lui, une correction visuelle reste invisible jusqu'a expiration du
+      cache — un deploiement change la valeur, et le cache tombe.
+    -->
+    <link rel="stylesheet" th:href="@{/css/app.css(v=${assetVersion})}" href="/css/app.css">
 </head>
 
 <body>
@@ -41,6 +46,34 @@
     </div>
 
     <nav class="topbar-actions" th:if="${me != null}">
+
+        <!--
+          Bascule vers l'autre côté de l'application, pour les seuls
+          administrateurs. Le bouton annonce sa destination : on lit où il mène,
+          pas où l'on est — la page, elle, le dit déjà.
+
+          Masqué quand la destination n'a rien à montrer : un administrateur sans
+          groupe n'a pas de vue moniteur.
+        -->
+        <a class="side-toggle" th:if="${me.admin and (!adminSide or me.groupId != null)}"
+           th:href="${adminSide} ? @{/} : @{/admin}"
+           th:title="${adminSide} ? 'Revenir à la vue moniteur' : 'Ouvrir l\'administration'">
+            <svg th:if="${adminSide}" viewBox="0 0 24 24" width="19" height="19" fill="none"
+                 stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"
+                 aria-hidden="true">
+                <path d="M20 6 9 17l-5-5"></path>
+            </svg>
+            <svg th:unless="${adminSide}" viewBox="0 0 24 24" width="19" height="19" fill="none"
+                 stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"
+                 aria-hidden="true">
+                <rect x="3" y="3" width="7" height="9" rx="1.5"></rect>
+                <rect x="14" y="3" width="7" height="5" rx="1.5"></rect>
+                <rect x="14" y="12" width="7" height="9" rx="1.5"></rect>
+                <rect x="3" y="16" width="7" height="5" rx="1.5"></rect>
+            </svg>
+            <span class="hide-mobile" th:text="${adminSide} ? 'Vue moniteur' : 'Administration'">Administration</span>
+        </a>
+
         <a class="icon-button" href="/alertes" title="Notifications">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9"
                  stroke-linecap="round" stroke-linejoin="round">
@@ -68,30 +101,16 @@
 </header>
 
 <!--
-  Barre de contexte : de quel côté je suis, et dans quel club. La bascule ne
-  concerne que les administrateurs, le sélecteur que ceux qui encadrent dans
-  plusieurs clubs — l'un ou l'autre suffit à afficher la barre.
+  Club actif, pour qui encadre dans plusieurs clubs. La bascule
+  moniteur / administration, elle, vit dans la barre du haut.
 -->
-<div class="context-bar" th:if="${me != null and (me.admin or me.multiClub)}">
-
-    <!--
-      Bascule entre les deux cotes de l'application. Presente des deux cotes et
-      toujours au meme endroit : c'est un repere autant qu'un raccourci —
-      l'onglet actif dit ou l'on se trouve.
-    -->
-    <nav class="side-switch" th:if="${me.admin}" aria-label="Changer de vue">
-        <a th:if="${me.groupId != null}" th:href="@{/}"
-           th:classappend="${adminSide} ? '' : 'active'">Vue moniteur</a>
-        <span th:unless="${me.groupId != null}" class="side-switch-off"
-              title="Aucun groupe ne vous est rattaché : rien à afficher de ce côté.">Vue moniteur</span>
-        <a th:href="@{/admin}" th:classappend="${adminSide} ? 'active' : ''">Administration</a>
-    </nav>
+<div class="context-bar" th:if="${me != null and me.multiClub}">
 
     <!--
       Club actif. Tout l'écran en dépend : appel, élèves, statistiques, et le
       rôle lui-même, qui peut différer d'un club à l'autre.
     -->
-    <form class="club-switch" th:if="${me.multiClub}" method="post" th:action="@{/club-actif}">
+    <form class="club-switch" method="post" th:action="@{/club-actif}">
         <input type="hidden" name="retour" th:value="${adminSide} ? '/admin' : '/'">
         <label for="club-actif">Club</label>
         <select id="club-actif" name="club" onchange="this.form.submit()">

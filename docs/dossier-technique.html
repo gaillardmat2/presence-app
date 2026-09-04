@@ -572,15 +572,19 @@
 
         <p>
           Cette règle a une conséquence visible : un administrateur navigue en permanence entre deux
-          contextes, son groupe et son club. D'où la bascule <strong>Vue moniteur /
-          Administration</strong>, rendue dans le fragment <code>topbar</code> — donc présente des
-          deux côtés, au même endroit. <code>GlobalModelAdvice</code> expose <code>adminSide</code>,
-          vrai quand le chemin commence par <code>/admin</code> : l'onglet actif dit où l'on est, et
-          non seulement où l'on peut aller. L'onglet moniteur pointe sur <code>/</code>, qui redirige
-          déjà vers l'appel du groupe — ou vers <code>/admin</code> pour un administrateur sans
-          groupe, raison pour laquelle il est alors affiché grisé plutôt qu'en lien qui reviendrait
-          sur ses pas.
+          contextes, son groupe et son club. D'où le bouton de bascule, placé dans les actions de la
+          barre du haut, à côté de la cloche. <code>GlobalModelAdvice</code> expose
+          <code>adminSide</code>, vrai quand le chemin commence par <code>/admin</code> ; le bouton
+          annonce alors sa <em>destination</em> plutôt que la position courante — la page dit déjà où
+          l'on est, et un bouton qui nomme là où il mène se lit sans réfléchir. Il pointe sur
+          <code>/</code>, qui redirige vers l'appel du groupe, et disparaît côté administration pour
+          un administrateur sans groupe : le lien serait revenu sur ses pas.
         </p>
+
+        <div class="callout attention">
+          <span class="label">Cache de la feuille de style</span>
+          <p>Les ressources statiques sont servies avec <code>max-age: 3600</code>. Une retouche visuelle restait donc invisible jusqu'à une heure pour qui avait déjà ouvert l'application — y compris juste après un déploiement, ce qui fait perdre du temps à chercher un bug inexistant. L'URL de <code>app.css</code> porte désormais <code>?v=</code> et une valeur fixée au démarrage (<code>GlobalModelAdvice.ASSET_VERSION</code>) : le cache tombe à chaque mise en ligne, et sert normalement entre deux.</p>
+        </div>
 
         <div class="callout attention">
           <span class="label">Corrigé : la liste des clubs</span>
