@@ -41,11 +41,32 @@
         </div>
     </form>
 
-    <div class="empty" th:if="${stats.empty}">
-        Aucune séance validée sur cette période. Les statistiques apparaîtront après le premier appel validé.
+    <!--
+      Deux situations vides, deux messages : l'action à mener n'est pas la même.
+      Sans élève, il n'y a rien à mesurer ; avec des élèves mais sans appel
+      validé, il suffit de valider une séance.
+    -->
+    <div class="empty" th:if="${stats.withoutStudents}">
+        <p style="margin: 0 0 6px"><strong>Aucun élève inscrit dans ce groupe.</strong></p>
+        <p style="margin: 0">
+            Les statistiques ne sont pas disponibles tant qu'il n'y a personne à suivre.
+        </p>
+        <p style="margin: 14px 0 0"
+           th:if="${me.groupId != null and me.groupId == group.id}">
+            <a href="/eleves/nouveau">Inscrire un premier élève</a>
+        </p>
     </div>
 
-    <div th:unless="${stats.empty}">
+    <div class="empty" th:if="${stats.withoutSessions}">
+        <p style="margin: 0 0 6px"><strong>Aucune séance validée sur cette période.</strong></p>
+        <p style="margin: 0">
+            Le groupe compte <span th:text="${stats.studentCount}">0</span>
+            élève(s), mais aucun appel n'a encore été validé. Les statistiques apparaîtront
+            dès la première validation — ou élargissez la période ci-dessus.
+        </p>
+    </div>
+
+    <div th:unless="${stats.withoutStudents or stats.withoutSessions}">
 
         <div class="stat-grid" style="margin-bottom: 18px">
             <div class="stat stat-accent">

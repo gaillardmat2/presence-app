@@ -11,6 +11,7 @@ import fr.clubsportif.presences.domain.TrainingGroup;
 import fr.clubsportif.presences.domain.TrainingSession;
 import fr.clubsportif.presences.repository.MonitorAttendanceRepository;
 import fr.clubsportif.presences.repository.StudentAttendanceRepository;
+import fr.clubsportif.presences.repository.StudentRepository;
 import fr.clubsportif.presences.repository.TrainingGroupRepository;
 import fr.clubsportif.presences.repository.TrainingSessionRepository;
 import org.springframework.stereotype.Service;
@@ -58,17 +59,20 @@ public class StatisticsService {
     private final StudentAttendanceRepository attendanceRepository;
     private final MonitorAttendanceRepository monitorAttendanceRepository;
     private final TrainingGroupRepository groupRepository;
+    private final StudentRepository studentRepository;
     private final SundayCalendar calendar;
 
     public StatisticsService(TrainingSessionRepository sessionRepository,
                              StudentAttendanceRepository attendanceRepository,
                              MonitorAttendanceRepository monitorAttendanceRepository,
                              TrainingGroupRepository groupRepository,
+                             StudentRepository studentRepository,
                              SundayCalendar calendar) {
         this.sessionRepository = sessionRepository;
         this.attendanceRepository = attendanceRepository;
         this.monitorAttendanceRepository = monitorAttendanceRepository;
         this.groupRepository = groupRepository;
+        this.studentRepository = studentRepository;
         this.calendar = calendar;
     }
 
@@ -106,6 +110,7 @@ public class StatisticsService {
                                   int weeks,
                                   int sessionCount,
                                   int headcount,
+                                  long studentCount,
                                   int averageRate,
                                   int monitorAverage,
                                   List<SessionPoint> timeline,
@@ -114,6 +119,16 @@ public class StatisticsService {
                                   List<StatusSlice> distribution,
                                   List<StudentRate> students,
                                   List<Integer> axisLabels) {
+
+        /** Aucun eleve inscrit : il n'y a rien a mesurer, et rien ne le corrigera sauf une inscription. */
+        public boolean isWithoutStudents() {
+            return studentCount == 0;
+        }
+
+        /** Des eleves, mais aucun appel valide sur la periode. */
+        public boolean isWithoutSessions() {
+            return studentCount > 0 && sessionCount == 0;
+        }
 
         public boolean isEmpty() {
             return sessionCount == 0;
@@ -135,8 +150,14 @@ public class StatisticsService {
                                  int headcount,
                                  List<GroupSummary> groups) {
 
+        /** Aucun groupe actif dans le club. */
         public boolean isEmpty() {
             return groups.isEmpty();
+        }
+
+        /** Des groupes, mais pas un seul eleve inscrit. */
+        public boolean isWithoutStudents() {
+            return !groups.isEmpty() && headcount == 0;
         }
     }
 
@@ -195,12 +216,16 @@ public class StatisticsService {
 
         List<SessionPoint> placed = place(timeline);
         int averageRate = percent(totalPresent, totalRecords);
+        // L'effectif vient de la base, pas des seances : un groupe peut compter
+        // des eleves sans qu'aucun appel n'ait encore ete valide.
+        long studentCount = studentRepository.countByGroupAndActiveTrue(group);
 
         return new GroupStatistics(
                 group,
                 bounded,
                 sessions.size(),
-                headcountOf(timeline),
+                (int) studentCount,
+                studentCount,
                 averageRate,
                 sessions.isEmpty() ? 0 : Math.round((float) monitorPresences / sessions.size()),
                 placed,
@@ -307,11 +332,6 @@ public class StatisticsService {
         // Les plus fragiles en premier : c'est la lecture utile pour un moniteur.
         rates.sort(Comparator.comparingInt(StudentRate::rate).thenComparing(StudentRate::name));
         return rates;
-    }
-
-    /** Effectif observe : le plus grand nombre d'eleves appeles sur une seance. */
-    private int headcountOf(List<SessionPoint> timeline) {
-        return timeline.stream().mapToInt(SessionPoint::total).max().orElse(0);
     }
 
     private int percent(int part, int total) {

@@ -32,10 +32,19 @@
     </form>
 
     <div class="empty" th:if="${stats.empty}">
-        Aucun groupe actif dans ce club.
+        <p style="margin: 0 0 6px"><strong>Aucun groupe actif dans ce club.</strong></p>
+        <p style="margin: 0">Créez un groupe dans l'administration pour commencer.</p>
     </div>
 
-    <div th:unless="${stats.empty}">
+    <div class="empty" th:if="${stats.withoutStudents}">
+        <p style="margin: 0 0 6px"><strong>Aucun élève inscrit dans le club.</strong></p>
+        <p style="margin: 0">
+            Les groupes existent, mais ils sont vides : il n'y a rien à mesurer pour l'instant.
+            Les statistiques deviendront disponibles dès les premières inscriptions.
+        </p>
+    </div>
+
+    <div th:unless="${stats.empty or stats.withoutStudents}">
 
         <div class="stat-grid" style="margin-bottom: 18px">
             <div class="stat stat-accent">
