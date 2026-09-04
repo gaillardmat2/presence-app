@@ -55,8 +55,10 @@ public class TrainingGroup {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 
-    @OneToMany(mappedBy = "group")
-    private List<Monitor> monitors = new ArrayList<>();
+    // Pas de collection de moniteurs ici : depuis les clubs multiples, un
+    // moniteur est rattache a un groupe par son ClubMembership, et non plus
+    // directement. Cette collection n'etait utilisee nulle part ; ceux du groupe
+    // se lisent par MonitorRepository.findByGroup..., qui fait la jointure.
 
     @OneToMany(mappedBy = "group")
     private List<Student> students = new ArrayList<>();
