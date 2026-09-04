@@ -56,6 +56,39 @@
     </div>
 
     <!-- Moniteurs du groupe -->
+    <!--
+      Appel validé : dire dans quel état on est, et offrir la sortie à ceux qui
+      y ont droit. Sans ce bandeau, un moniteur devant une feuille figée n'a
+      aucun moyen de savoir quoi faire.
+    -->
+    <div class="card card-warn section" th:if="${sheet.validated}">
+        <div class="card-body">
+            <div class="row-inline" style="justify-content: space-between; gap: 12px; flex-wrap: wrap">
+                <div>
+                    <strong>Appel validé</strong>
+                    <span th:if="${sheet.session.validatedAt != null}"
+                          th:text="| le ${#temporals.format(sheet.session.validatedAt, 'dd/MM/yyyy à HH:mm')}|"></span>
+                    <span th:if="${sheet.session.validatedBy != null}"
+                          th:text="| par ${sheet.session.validatedBy.fullName}|"></span>
+                    <p class="hint" style="margin: 6px 0 0" th:if="${sheet.correctable}">
+                        Vous pouvez corriger une ligne isolée sans rouvrir : la séance reste validée
+                        et personne n'a à reprendre la saisie.
+                    </p>
+                    <p class="hint" style="margin: 6px 0 0" th:unless="${sheet.correctable or sheet.reopenable}">
+                        La saisie est fermée. Un administrateur ou le moniteur responsable du groupe
+                        peut la rouvrir.
+                    </p>
+                </div>
+                <form method="post" th:if="${sheet.reopenable}"
+                      th:action="@{/appel/{d}/rouvrir(d=${date})}"
+                      onsubmit="return confirm('Rouvrir cet appel ? Les moniteurs du groupe pourront reprendre les présences, et devront revalider.');">
+                    <input type="hidden" name="groupe" th:if="${param.groupe}" th:value="${param.groupe}">
+                    <button class="btn btn-outline" type="submit">Rouvrir l'appel</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <div class="section">
         <div class="row-inline" style="justify-content: space-between; margin-bottom: 8px">
             <span class="overline">Moniteurs du groupe</span>
@@ -128,8 +161,11 @@
                     <span class="roster-note" th:if="${row.comment != null}" th:text="${row.comment}">note</span>
                 </div>
 
-                <form method="post" th:action="@{'/appel/' + ${date} + '/eleve/' + ${row.student.id}}"
-                      class="status-group" th:if="${sheet.editable}">
+                <form method="post" class="status-group" th:if="${sheet.actionable}"
+                      th:classappend="${sheet.correctable} ? 'status-group-correction' : ''"
+                      th:action="${sheet.correctable}
+                                 ? @{/appel/{d}/eleve/{s}/corriger(d=${date}, s=${row.student.id})}
+                                 : @{/appel/{d}/eleve/{s}(d=${date}, s=${row.student.id})}">
                     <input type="hidden" name="groupe" th:if="${param.groupe}" th:value="${param.groupe}">
                     <button type="submit" name="statut" value="PRESENT"
                             class="status-btn" th:classappend="${row.present} ? 'on-present' : ''">P</button>
@@ -141,7 +177,7 @@
                             class="status-btn" th:classappend="${row.excused} ? 'on-excused' : ''">E</button>
                 </form>
 
-                <div class="status-group" th:unless="${sheet.editable}">
+                <div class="status-group" th:unless="${sheet.actionable}">
                     <span class="pill pill-accent" th:if="${row.present}">Présent</span>
                     <span class="pill pill-danger" th:if="${row.absent}">Absent</span>
                     <span class="pill pill-warn" th:if="${row.late}">Retard</span>

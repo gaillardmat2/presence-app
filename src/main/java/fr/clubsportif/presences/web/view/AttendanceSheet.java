@@ -12,8 +12,22 @@ public record AttendanceSheet(
         LocalDate date,
         List<StudentRow> students,
         List<MonitorRow> monitors,
-        boolean editable
+        /** La saisie est ouverte : appel ni valide ni annule. */
+        boolean editable,
+        /** Appel valide, mais un administrateur systeme peut corriger une ligne. */
+        boolean correctable,
+        /** L'utilisateur peut rendre la saisie aux moniteurs du groupe. */
+        boolean reopenable
 ) {
+
+    /** Les boutons de statut s'affichent dans les deux cas, l'action differe. */
+    public boolean isActionable() {
+        return editable || correctable;
+    }
+
+    public boolean isValidated() {
+        return session != null && session.getStatus() == fr.clubsportif.presences.domain.SessionStatus.VALIDATED;
+    }
 
     public record StudentRow(Student student, AttendanceStatus status, String comment) {
 

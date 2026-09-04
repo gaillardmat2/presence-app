@@ -664,6 +664,11 @@ td.actions { text-align: right; white-space: nowrap; }
     .context-bar { padding: 0 24px; }
 }
 
+/* Correction sur un appel valide : les memes boutons, mais teintes, pour qu'on
+   ne confonde pas une retouche d'archive avec une saisie ordinaire. */
+.status-group-correction .status-btn { border-color: var(--warn); }
+.status-group-correction .status-btn:hover { background: var(--warn-bg); }
+
 /* ------------------------------------------------------------ administration */
 
 .admin-nav {

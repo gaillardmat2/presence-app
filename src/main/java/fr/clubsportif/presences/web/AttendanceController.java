@@ -6,6 +6,7 @@ import fr.clubsportif.presences.security.CurrentUser;
 import fr.clubsportif.presences.service.AccountJournal;
 import fr.clubsportif.presences.service.AttendanceService;
 import fr.clubsportif.presences.service.ClubService;
+import fr.clubsportif.presences.service.MonitorService;
 import fr.clubsportif.presences.service.SundayCalendar;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
@@ -29,19 +30,22 @@ public class AttendanceController {
     private final AccessGuard guard;
     private final SundayCalendar calendar;
     private final AccountJournal journal;
+    private final MonitorService monitorService;
 
     public AttendanceController(AttendanceService attendanceService,
                                 ClubService clubService,
                                 CurrentUser currentUser,
                                 AccessGuard guard,
                                 SundayCalendar calendar,
-                                AccountJournal journal) {
+                                AccountJournal journal,
+                                MonitorService monitorService) {
         this.attendanceService = attendanceService;
         this.clubService = clubService;
         this.currentUser = currentUser;
         this.guard = guard;
         this.calendar = calendar;
         this.journal = journal;
+        this.monitorService = monitorService;
     }
 
     @GetMapping
@@ -94,6 +98,56 @@ public class AttendanceController {
         TrainingSession session = attendanceService.getOrCreateSession(group, date);
         attendanceService.setMonitorStatus(session, monitorId, status, reason,
                 currentUser.requireMonitor(), date.isAfter(LocalDate.now()));
+        return redirectToSheet(date, groupId);
+    }
+
+    /**
+     * Correction d'une ligne sur un appel deja valide, sans le rouvrir. La
+     * seance reste validee ; seul un administrateur systeme y a droit.
+     */
+    @PostMapping("/{date}/eleve/{studentId}/corriger")
+    public String correctStudent(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                                 @PathVariable Long studentId,
+                                 @RequestParam("statut") AttendanceStatus status,
+                                 @RequestParam(value = "commentaire", required = false) String comment,
+                                 @RequestParam(value = "groupe", required = false) Long groupId,
+                                 RedirectAttributes redirect) {
+
+        TrainingGroup group = resolveGroup(groupId);
+        TrainingSession session = attendanceService.getOrCreateSession(group, date);
+        Monitor auteur = currentUser.requireMonitor();
+        attendanceService.correctStudentStatus(session, studentId, status, comment, auteur);
+        journal.recordOwn(auteur, "Vous avez corrige une presence sur l'appel valide du " + date + ".");
+        redirect.addFlashAttribute("info", "Correction enregistree. L'appel reste valide.");
+        return redirectToSheet(date, groupId);
+    }
+
+    /**
+     * Reouverture : la saisie repart, et les moniteurs du groupe en sont avertis
+     * sur leur profil. Les prevenir est le point : un appel rouvert sans que
+     * personne ne le sache ne serait jamais repris.
+     */
+    @PostMapping("/{date}/rouvrir")
+    public String reopen(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                         @RequestParam(value = "groupe", required = false) Long groupId,
+                         RedirectAttributes redirect) {
+
+        TrainingGroup group = resolveGroup(groupId);
+        TrainingSession session = attendanceService.getOrCreateSession(group, date);
+        Monitor auteur = currentUser.requireMonitor();
+        attendanceService.reopen(session);
+
+        journal.recordOwn(auteur,
+                "Vous avez rouvert l'appel du " + date + " pour le groupe " + group.getName() + ".");
+        for (Monitor moniteur : monitorService.ofGroup(group)) {
+            if (!moniteur.getId().equals(auteur.getId())) {
+                journal.recordAdmin(moniteur, "L'appel du " + date + " a ete rouvert : "
+                        + "vous pouvez reprendre les presences du groupe " + group.getName() + ".");
+            }
+        }
+
+        redirect.addFlashAttribute("info",
+                "Appel rouvert. Les moniteurs du groupe en sont avertis.");
         return redirectToSheet(date, groupId);
     }
 

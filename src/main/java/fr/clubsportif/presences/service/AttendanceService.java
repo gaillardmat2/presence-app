@@ -2,6 +2,7 @@ package fr.clubsportif.presences.service;
 
 import fr.clubsportif.presences.domain.*;
 import fr.clubsportif.presences.repository.*;
+import fr.clubsportif.presences.security.AccessGuard;
 import fr.clubsportif.presences.web.view.AttendanceSheet;
 import fr.clubsportif.presences.web.view.StudentHistory;
 import org.springframework.http.HttpStatus;
@@ -28,6 +29,7 @@ public class AttendanceService {
     private final MonitorRepository monitorRepository;
     private final SundayCalendar calendar;
     private final AlertService alertService;
+    private final AccessGuard guard;
 
     public AttendanceService(TrainingSessionRepository sessionRepository,
                              StudentAttendanceRepository studentAttendanceRepository,
@@ -35,7 +37,8 @@ public class AttendanceService {
                              StudentRepository studentRepository,
                              MonitorRepository monitorRepository,
                              SundayCalendar calendar,
-                             AlertService alertService) {
+                             AlertService alertService,
+                             AccessGuard guard) {
         this.sessionRepository = sessionRepository;
         this.studentAttendanceRepository = studentAttendanceRepository;
         this.monitorAttendanceRepository = monitorAttendanceRepository;
@@ -43,6 +46,7 @@ public class AttendanceService {
         this.monitorRepository = monitorRepository;
         this.calendar = calendar;
         this.alertService = alertService;
+        this.guard = guard;
     }
 
     // ---------------------------------------------------------------- seances
@@ -119,7 +123,13 @@ public class AttendanceService {
         boolean editable = session.getStatus() != SessionStatus.VALIDATED
                 && session.getStatus() != SessionStatus.CANCELLED;
 
-        return new AttendanceSheet(session, group, date, studentRows, monitorRows, editable);
+        // Appel valide : la saisie est fermee, mais un administrateur systeme
+        // peut encore corriger une ligne isolee sans tout rouvrir.
+        boolean correctable = session.getStatus() == SessionStatus.VALIDATED
+                && guard.canCorrect(group.getId());
+
+        return new AttendanceSheet(session, group, date, studentRows, monitorRows,
+                editable, correctable, guard.canReopen(group.getId()));
     }
 
     // ---------------------------------------------------------------- saisie
@@ -128,6 +138,16 @@ public class AttendanceService {
     public void setStudentStatus(TrainingSession session, Long studentId, AttendanceStatus status,
                                  String comment, Monitor author) {
         requireEditable(session);
+        ecrirePresenceEleve(session, studentId, status, comment, author);
+
+        if (session.getStatus() == SessionStatus.PLANNED) {
+            session.setStatus(SessionStatus.IN_PROGRESS);
+        }
+    }
+
+    /** Ecriture de la ligne, partagee par la saisie et par la correction. */
+    private void ecrirePresenceEleve(TrainingSession session, Long studentId, AttendanceStatus status,
+                                     String comment, Monitor author) {
         Student student = studentRepository.findById(studentId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Eleve introuvable"));
         if (!student.getGroup().getId().equals(session.getGroup().getId())) {
@@ -146,10 +166,6 @@ public class AttendanceService {
         record.setRecordedBy(author);
         record.setRecordedAt(Instant.now());
         studentAttendanceRepository.save(record);
-
-        if (session.getStatus() == SessionStatus.PLANNED) {
-            session.setStatus(SessionStatus.IN_PROGRESS);
-        }
     }
 
     @Transactional
@@ -211,13 +227,40 @@ public class AttendanceService {
         alertService.evaluateGroup(session.getGroup(), session.getDate());
     }
 
-    /** Reouverture d'un appel deja valide : reserve a l'administration. */
+    /**
+     * Reouverture d'un appel deja valide : les moniteurs du groupe peuvent
+     * reprendre la saisie, et devront revalider.
+     *
+     * Les alertes levees par la validation precedente ne sont pas effacees : la
+     * revalidation les recalculera. Les effacer ici laisserait, entre les deux,
+     * un groupe sans alerte alors que les absences, elles, sont toujours la.
+     */
     @Transactional
     public void reopen(TrainingSession session) {
+        guard.requireReopen(session.getGroup().getId());
         session.setStatus(SessionStatus.IN_PROGRESS);
         session.setValidatedAt(null);
         session.setValidatedBy(null);
         sessionRepository.save(session);
+    }
+
+    /**
+     * Corrige la presence d'un seul eleve sur un appel valide, sans le rouvrir.
+     *
+     * La seance reste validee : aucun moniteur n'a a reprendre quoi que ce soit.
+     * Les alertes sont recalculees dans la foulee, car un statut qui change peut
+     * en lever une ou en retirer le motif.
+     */
+    @Transactional
+    public void correctStudentStatus(TrainingSession session, Long studentId, AttendanceStatus status,
+                                     String comment, Monitor author) {
+        guard.requireCorrect(session.getGroup().getId());
+        if (session.getStatus() != SessionStatus.VALIDATED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Cette correction ne vaut que pour un appel deja valide.");
+        }
+        ecrirePresenceEleve(session, studentId, status, comment, author);
+        alertService.evaluateGroup(session.getGroup(), session.getDate());
     }
 
     @Transactional

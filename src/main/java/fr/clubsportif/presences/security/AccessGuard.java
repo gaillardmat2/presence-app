@@ -180,6 +180,51 @@ public class AccessGuard {
         }
     }
 
+    /**
+     * Rouvrir un appel deja valide.
+     *
+     * Trois profils y ont droit, et un seul en est exclu : le sysadmin sur tous
+     * les clubs, l'administrateur sur les groupes du sien, le moniteur
+     * responsable sur son groupe. Un moniteur ordinaire du groupe, non — il a
+     * saisi l'appel, il n'a pas a decider seul de le defaire.
+     *
+     * La regle se compose de deux verifications deja existantes : l'acces au
+     * groupe donne la portee, le role ou la responsabilite donnent le droit.
+     */
+    public boolean canReopen(Long groupId) {
+        MonitorPrincipal principal = currentUser.principal().orElse(null);
+        if (principal == null || !canAccessGroup(groupId)) {
+            return false;
+        }
+        return principal.isAdmin() || isResponsibleFor(groupId);
+    }
+
+    public void requireReopen(Long groupId) {
+        if (!canReopen(groupId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Seuls un administrateur ou le moniteur responsable peuvent rouvrir un appel");
+        }
+    }
+
+    /**
+     * Corriger une seule ligne d'un appel deja valide, sans le rouvrir.
+     *
+     * Reserve a l'administrateur systeme : c'est une retouche d'archive, elle ne
+     * passe par aucune reprise de saisie et personne n'en est prevenu. La garder
+     * rare, c'est la garder lisible.
+     */
+    public boolean canCorrect(Long groupId) {
+        MonitorPrincipal principal = currentUser.principal().orElse(null);
+        return principal != null && principal.isSysadmin() && canAccessGroup(groupId);
+    }
+
+    public void requireCorrect(Long groupId) {
+        if (!canCorrect(groupId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Seul un administrateur systeme peut corriger un appel valide");
+        }
+    }
+
     public Monitor monitor() {
         return currentUser.requireMonitor();
     }
