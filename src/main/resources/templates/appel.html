@@ -18,24 +18,27 @@
                       th:text="| · ${#temporals.format(sheet.group.startTime, 'HH:mm')}|"></span>
                 <span th:if="${sheet.group.location != null}" th:text="| · ${sheet.group.location}|"></span>
             </div>
+            <!--
+              Situer la feuille dans le temps. Deux semaines d'ecart ne se
+              lisent pas sur une date seule, et c'est ainsi qu'on saisit un
+              appel au mauvais dimanche.
+            -->
+            <div class="row-inline" style="margin-top: 6px">
+                <span class="pill pill-accent" th:if="${isThisWeek}"
+                      th:text="${isFuture} ? 'Semaine en cours · à venir' : 'Semaine en cours'">Semaine en cours</span>
+                <span class="pill pill-muted" th:if="${weekGap &lt; 0}"
+                      th:text="${weekGap == -1} ? 'Semaine passée' : |Il y a ${weekGap * -1} semaines|">Semaine passée</span>
+                <span class="pill pill-warn" th:if="${weekGap &gt; 0}"
+                      th:text="${weekGap == 1} ? 'Semaine prochaine' : |Dans ${weekGap} semaines|">Semaine prochaine</span>
+            </div>
         </div>
         <div class="row-inline">
             <a class="btn btn-outline btn-sm"
                th:href="@{'/appel/' + ${previousDate}(groupe=${param.groupe})}">Dimanche précédent</a>
+            <a class="btn btn-accent btn-sm" th:unless="${isThisWeek}"
+               th:href="@{'/appel/' + ${thisWeekDate}(groupe=${param.groupe})}">Cette semaine</a>
             <a class="btn btn-outline btn-sm"
                th:href="@{'/appel/' + ${nextDate}(groupe=${param.groupe})}">Suivant</a>
-        </div>
-    </div>
-
-    <!-- Etat de la seance -->
-    <div class="card card-accent" th:if="${sheet.validated}" style="margin-bottom: 14px">
-        <div class="card-body row-inline">
-            <span class="pill pill-accent">Appel validé</span>
-            <span class="grow" style="font-size: 14px; color: var(--text-second)">
-                Validé par
-                <span th:text="${sheet.session.validatedBy != null} ? ${sheet.session.validatedBy.fullName} : 'un moniteur'">…</span>.
-                Un administrateur peut le rouvrir depuis l'interface d'administration.
-            </span>
         </div>
     </div>
 

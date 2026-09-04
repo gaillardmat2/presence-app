@@ -24,11 +24,23 @@ class SundayCalendarTest {
         assertFalse(calendar.isSessionDay(null));
     }
 
+    /**
+     * Le coeur du sujet : un mercredi, la semaine en cours regarde devant elle,
+     * et le dernier dimanche revolu regarde derriere. Les deux sont a une
+     * semaine d'ecart, et les confondre decalait la feuille d'appel d'un cours.
+     */
     @Test
-    void le_dimanche_courant_est_le_jour_meme_si_on_est_dimanche() {
+    void la_semaine_en_cours_va_jusqu_au_dimanche_a_venir() {
+        LocalDate mercredi = LocalDate.of(2026, 9, 9);
+        assertEquals(LocalDate.of(2026, 9, 13), calendar.sundayOfWeek(mercredi));
+        assertEquals(LocalDate.of(2026, 9, 6), calendar.mostRecentSunday(mercredi));
+    }
+
+    @Test
+    void un_dimanche_les_deux_reperes_tombent_sur_le_jour_meme() {
         LocalDate dimanche = LocalDate.of(2026, 9, 6);
-        assertEquals(dimanche, calendar.currentSunday(dimanche));
-        assertEquals(dimanche, calendar.currentSunday(LocalDate.of(2026, 9, 9)));
+        assertEquals(dimanche, calendar.sundayOfWeek(dimanche));
+        assertEquals(dimanche, calendar.mostRecentSunday(dimanche));
     }
 
     @Test

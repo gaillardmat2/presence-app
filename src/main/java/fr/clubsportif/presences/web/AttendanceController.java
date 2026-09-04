@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 
 /**
  * Feuille d'appel. Un moniteur ne voit que son groupe ; un administrateur peut
@@ -48,9 +49,14 @@ public class AttendanceController {
         this.monitorService = monitorService;
     }
 
+    /**
+     * Sans date, on ouvre sur le dimanche de la semaine en cours : c'est la
+     * seance vers laquelle le club se dirige. Les semaines passees restent a un
+     * clic, par les fleches de la feuille.
+     */
     @GetMapping
     public String current(@RequestParam(value = "groupe", required = false) Long groupId) {
-        LocalDate date = calendar.currentSunday(LocalDate.now());
+        LocalDate date = calendar.sundayOfWeek(LocalDate.now());
         String suffix = groupId == null ? "" : "?groupe=" + groupId;
         return "redirect:/appel/" + date + suffix;
     }
@@ -63,10 +69,18 @@ public class AttendanceController {
         TrainingGroup group = resolveGroup(groupId);
         var sheet = attendanceService.sheet(group, date);
 
+        // Reperes de navigation. Sans eux, une feuille consultee trois semaines
+        // en arriere ressemble trait pour trait a celle du jour, et c'est ainsi
+        // qu'on saisit un appel sur la mauvaise date.
+        LocalDate thisWeek = calendar.sundayOfWeek(LocalDate.now());
+
         model.addAttribute("sheet", sheet);
         model.addAttribute("date", date);
         model.addAttribute("previousDate", calendar.previousSunday(date));
         model.addAttribute("nextDate", calendar.nextSunday(date));
+        model.addAttribute("thisWeekDate", thisWeek);
+        model.addAttribute("isThisWeek", date.equals(thisWeek));
+        model.addAttribute("weekGap", ChronoUnit.WEEKS.between(thisWeek, date));
         model.addAttribute("isFuture", date.isAfter(LocalDate.now()));
         model.addAttribute("statuses", AttendanceStatus.values());
         return "appel";

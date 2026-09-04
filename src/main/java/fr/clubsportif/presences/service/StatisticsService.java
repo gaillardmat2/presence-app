@@ -171,7 +171,7 @@ public class StatisticsService {
     @Transactional(readOnly = true)
     public GroupStatistics forGroup(TrainingGroup group, int weeks) {
         int bounded = boundWeeks(weeks);
-        LocalDate to = calendar.currentSunday(LocalDate.now());
+        LocalDate to = calendar.mostRecentSunday(LocalDate.now());
         LocalDate from = to.minusWeeks(bounded - 1L);
 
         List<TrainingSession> sessions = sessionRepository
