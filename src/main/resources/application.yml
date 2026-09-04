@@ -17,6 +17,13 @@ spring:
     hiddenmethod:
       filter:
         enabled: true
+  servlet:
+    multipart:
+      # Photos de profil. La limite applicative (4 Mo) est verifiee dans
+      # ProfilePhotoService, avec un message lisible ; celle-ci est la barriere
+      # du serveur, volontairement un peu plus haute.
+      max-file-size: 5MB
+      max-request-size: 6MB
   web:
     locale: fr
     locale-resolver: fixed

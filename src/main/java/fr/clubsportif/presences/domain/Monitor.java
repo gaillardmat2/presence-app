@@ -64,6 +64,14 @@ public class Monitor {
     @Column(name = "last_login_at")
     private Instant lastLoginAt;
 
+    /**
+     * Date de la derniere photo de profil deposee, ou null si le moniteur n'en a
+     * pas. Permet de savoir qu'une photo existe, et d'en versionner l'URL, sans
+     * jamais charger les octets stockes dans {@code monitor_photo}.
+     */
+    @Column(name = "photo_updated_at")
+    private Instant photoUpdatedAt;
+
     public String getFullName() {
         return firstName + " " + lastName;
     }
@@ -72,6 +80,11 @@ public class Monitor {
         String a = firstName == null || firstName.isBlank() ? "" : firstName.substring(0, 1);
         String b = lastName == null || lastName.isBlank() ? "" : lastName.substring(0, 1);
         return (a + b).toUpperCase();
+    }
+
+    /** Une photo de profil a ete deposee. */
+    public boolean hasPhoto() {
+        return photoUpdatedAt != null;
     }
 
     /** Le compte a ete active (lien d'inscription utilise). */

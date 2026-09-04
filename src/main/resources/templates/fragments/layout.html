@@ -58,7 +58,12 @@
                 <rect x="3" y="16" width="7" height="5" rx="1.5"></rect>
             </svg>
         </a>
-        <span class="avatar" th:text="${me.initials}">KB</span>
+        <a class="avatar" href="/mon-profil" th:title="${me.fullName} + ' — mon profil'">
+            <img th:if="${me.hasPhoto}"
+                 th:src="@{/photos/moniteur/{id}(id=${me.id}, v=${me.photoVersion})}"
+                 th:alt="${me.fullName}">
+            <span th:unless="${me.hasPhoto}" th:text="${me.initials}">KB</span>
+        </a>
         <form method="post" th:action="@{/deconnexion}" class="inline">
             <button class="icon-button" type="submit" title="Se déconnecter">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9"

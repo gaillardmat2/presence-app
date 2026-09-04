@@ -124,6 +124,47 @@ h3 { font-size: 19px; line-height: 1.15; }
     width: 34px; height: 34px; border-radius: 50%;
     background: var(--border); color: var(--accent);
     font-family: var(--cond); font-size: 14px; font-weight: 700;
+    overflow: hidden; flex: none;
+    text-decoration: none;
+}
+
+/* L'avatar de la barre haute mene au profil : le seul point d'entree vers l'ecran. */
+a.avatar:hover { box-shadow: 0 0 0 2px var(--accent); }
+a.avatar:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* ------------------------------------------------------ photo de profil */
+
+.photo-editor { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+
+.photo-preview {
+    width: 96px; height: 96px; border-radius: 50%;
+    background: var(--surface-input); border: 1px solid var(--border-strong);
+    color: var(--accent);
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden; flex: none;
+    font-family: var(--cond); font-size: 32px; font-weight: 700;
+}
+
+.photo-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.photo-controls { flex: 1 1 240px; min-width: 0; }
+.photo-controls .field { margin-bottom: 0; }
+
+.photo-controls input[type=file] {
+    width: 100%; min-height: 48px;
+    padding: 11px 12px;
+    background: var(--surface-input); color: var(--text-soft);
+    border: 1px solid var(--border-strong); border-radius: var(--radius);
+    font-family: var(--sans); font-size: 14px;
+}
+
+.photo-controls input[type=file]::file-selector-button {
+    margin-right: 12px; padding: 7px 12px;
+    background: var(--border); color: var(--text-soft);
+    border: 0; border-radius: 6px;
+    font-family: var(--sans); font-size: 13px; font-weight: 600;
+    cursor: pointer;
 }
 
 /* --------------------------------------------------------------- structure */

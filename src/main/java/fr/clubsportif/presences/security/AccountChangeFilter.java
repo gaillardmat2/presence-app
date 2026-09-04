@@ -95,15 +95,37 @@ public class AccountChangeFilter extends OncePerRequestFilter {
         }
 
         MonitorPrincipal fresh = reloaded.get();
-        List<String> changes = describeChanges(current, fresh);
 
-        if (!changes.isEmpty()) {
+        if (outdated(current, fresh)) {
             replacePrincipal(request, response, fresh);
-            request.getSession().setAttribute(NOTICE_ATTRIBUTE, String.join(" ", changes));
-            log.info("Droits mis a jour en session pour {} : {}", fresh.getEmail(), String.join(" ", changes));
+
+            // Seuls les changements de droits meritent d'etre annonces. Quand le
+            // moniteur vient de modifier son propre nom ou sa photo, le principal
+            // est rafraichi en silence : il sait deja ce qu'il a fait.
+            List<String> changes = describeChanges(current, fresh);
+            if (!changes.isEmpty()) {
+                request.getSession().setAttribute(NOTICE_ATTRIBUTE, String.join(" ", changes));
+                log.info("Droits mis a jour en session pour {} : {}", fresh.getEmail(), String.join(" ", changes));
+            }
         }
 
         chain.doFilter(request, response);
+    }
+
+    /**
+     * L'instantane de session ne correspond plus a la base. Couvre les droits,
+     * mais aussi l'identite affichee : sans cela, un moniteur qui modifie son
+     * nom ou sa photo continuerait a voir les anciens dans la barre du haut
+     * jusqu'a sa prochaine connexion.
+     */
+    private boolean outdated(MonitorPrincipal before, MonitorPrincipal after) {
+        return before.getRole() != after.getRole()
+                || !Objects.equals(before.getClubId(), after.getClubId())
+                || !Objects.equals(before.getGroupId(), after.getGroupId())
+                || before.isGroupResponsible() != after.isGroupResponsible()
+                || !Objects.equals(before.getEmail(), after.getEmail())
+                || !Objects.equals(before.getFullName(), after.getFullName())
+                || !Objects.equals(before.getPhotoVersion(), after.getPhotoVersion());
     }
 
     private MonitorPrincipal currentPrincipal() {

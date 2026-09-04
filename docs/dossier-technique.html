@@ -377,6 +377,7 @@
               <tr><td><code>AlertRecipient</code></td><td>Destinataire e-mail</td><td>Défini par club</td></tr>
               <tr><td><code>InvitationToken</code></td><td>Lien d'activation</td><td>Rattaché à un moniteur</td></tr>
               <tr><td><code>PasswordResetToken</code></td><td>Lien de réinitialisation</td><td>Rattaché à un moniteur</td></tr>
+              <tr><td><code>MonitorPhoto</code></td><td>Photo de profil</td><td>Table dediee, cle primaire partagee avec <code>monitor</code>, sans relation JPA</td></tr>
               <tr><td><code>SystemSetting</code></td><td>Paramètre global</td><td>Clé / valeur, modifiable par le sysadmin</td></tr>
             </tbody>
           </table>
@@ -384,9 +385,31 @@
 
         <div class="callout attention">
           <span class="label">Migrations</span>
-          <p>En production, le schéma vient de <code>db/migration/V1__schema.sql</code> et Hibernate se contente de le <strong>valider</strong> (<code>ddl-auto: validate</code>). Toute modification d'entité doit donc s'accompagner d'une migration <code>V2__….sql</code>, sinon le démarrage échoue.</p>
+          <p>En production, le schéma vient de <code>db/migration/V1__schema.sql</code> et Hibernate se contente de le <strong>valider</strong> (<code>ddl-auto: validate</code>). Toute modification d'entité doit donc s'accompagner d'une nouvelle migration, sinon le démarrage échoue. <code>V2__photo_de_profil.sql</code> en est le premier exemple : elle ajoute <code>monitor.photo_updated_at</code> et la table <code>monitor_photo</code>.</p>
         </div>
       </section>
+
+        <h3>Stockage des photos de profil</h3>
+        <p>
+          Les octets vivent dans <code>monitor_photo</code>, une table à part, sans relation JPA
+          vers <code>Monitor</code>. La raison est directe : depuis
+          <code>AccountChangeFilter</code>, l'entité <code>Monitor</code> est rechargée à
+          <strong>chaque requête</strong>. Une colonne binaire sur cette entité ferait transiter la
+          photo sur tout le trafic de l'application.
+        </p>
+        <p>
+          <code>Monitor.photoUpdatedAt</code> porte à lui seul l'information utile : il dit qu'une
+          photo existe, et sert de numéro de version dans l'URL
+          (<code>/photos/moniteur/{id}?v=…</code>), ce qui autorise une mise en cache de 30 jours
+          côté navigateur tout en invalidant immédiatement après un remplacement.
+        </p>
+        <p>
+          <code>ProfilePhotoService</code> recadre au carré depuis le centre et réduit à 320 pixels
+          avant stockage, avec <code>ImageIO</code> du JDK — aucune dépendance ajoutée. Une photo de
+          téléphone de plusieurs mégaoctets tombe ainsi à quelques dizaines de kilooctets, ce qui
+          compte sur une base hébergée en offre gratuite. Le fond est rempli en blanc avant encodage
+          JPEG, sinon les zones transparentes d'un PNG ressortiraient en noir.
+        </p>
 
       <section id="regles">
         <h2 class="section">Règles métier</h2>
