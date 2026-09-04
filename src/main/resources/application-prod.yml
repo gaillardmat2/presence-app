@@ -12,7 +12,8 @@
 #   DB_USER           ...
 #   DB_PASSWORD       ...
 #   APP_BASE_URL      https://presences.votre-club.fr   (sert aux liens envoyes par e-mail)
-#   MAIL_ENABLED      true, une fois le SMTP renseigne
+#   MAIL_ENABLED      true, une fois l'envoi d'e-mails configure
+#   BREVO_API_KEY     cle d'API Brevo v3 : voie recommandee (HTTPS, jamais bloquee)
 #   MAIL_HOST         smtp-relay.brevo.com
 #   MAIL_PORT         587
 #   MAIL_USER         ...
@@ -57,6 +58,10 @@ app:
     enabled: ${MAIL_ENABLED:false}
     from: ${MAIL_FROM:presences@exemple.fr}
     from-name: Presences
+    # Cle d'API Brevo. Quand elle est renseignee, l'envoi passe par l'API HTTPS
+    # de Brevo et les reglages SMTP ci-dessus ne servent plus : Render bloque
+    # les ports SMTP 25, 465 et 587 sur ses services gratuits.
+    api-key: ${BREVO_API_KEY:}
 
 presences:
   demo-data: false

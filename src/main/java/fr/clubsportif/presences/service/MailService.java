@@ -1,5 +1,8 @@
 package fr.clubsportif.presences.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import fr.clubsportif.presences.config.AppProperties;
 import fr.clubsportif.presences.domain.Monitor;
 import fr.clubsportif.presences.domain.Student;
@@ -11,20 +14,44 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.List;
 
 /**
- * Envoi des e-mails transactionnels. Quand aucun fournisseur SMTP n'est
- * configure (app.mail.enabled=false), les messages sont ecrits dans les logs :
- * l'application reste utilisable en developpement.
+ * Envoi des e-mails transactionnels.
+ *
+ * Deux voies possibles, dans cet ordre :
+ *  1. l'API HTTP de Brevo (si app.mail.api-key est renseigne) — c'est la voie
+ *     recommandee en production : elle passe par HTTPS (443), le seul port
+ *     qu'aucun hebergeur ne bloque. Render, par exemple, bloque les ports SMTP
+ *     25, 465 et 587 sur ses services gratuits ;
+ *  2. le SMTP classique (JavaMailSender), conserve pour un serveur local ou un
+ *     hebergeur qui laisse sortir le SMTP.
+ *
+ * Quand app.mail.enabled=false, rien n'est envoye : les messages sont ecrits
+ * dans les logs, ce qui garde l'application utilisable en developpement.
  */
 @Service
 public class MailService {
 
     private static final Logger log = LoggerFactory.getLogger(MailService.class);
 
+    private static final String BREVO_ENDPOINT = "https://api.brevo.com/v3/smtp/email";
+
+    /** Delais courts et explicites : un fournisseur injoignable ne doit pas bloquer une requete web. */
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(15);
+
     private final ObjectProvider<JavaMailSender> mailSenderProvider;
     private final AppProperties properties;
+    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .connectTimeout(CONNECT_TIMEOUT)
+            .build();
 
     public MailService(ObjectProvider<JavaMailSender> mailSenderProvider, AppProperties properties) {
         this.mailSenderProvider = mailSenderProvider;
@@ -123,9 +150,65 @@ public class MailService {
             log.info("[MAIL SIMULE] a={} sujet={}\n{}", to, subject, body);
             return;
         }
+        if (hasApiKey()) {
+            sendViaBrevoApi(to, subject, body);
+        } else {
+            sendViaSmtp(to, subject, body);
+        }
+    }
+
+    private boolean hasApiKey() {
+        String key = properties.getMail().getApiKey();
+        return key != null && !key.isBlank();
+    }
+
+    /** Envoi par l'API HTTP de Brevo (POST /v3/smtp/email). */
+    private void sendViaBrevoApi(String to, String subject, String body) {
+        try {
+            ObjectNode payload = objectMapper.createObjectNode();
+
+            ObjectNode sender = payload.putObject("sender");
+            sender.put("name", properties.getMail().getFromName());
+            sender.put("email", properties.getMail().getFrom());
+
+            ArrayNode recipients = payload.putArray("to");
+            recipients.addObject().put("email", to);
+
+            payload.put("subject", subject);
+            payload.put("textContent", body);
+
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(BREVO_ENDPOINT))
+                    .timeout(REQUEST_TIMEOUT)
+                    .header("api-key", properties.getMail().getApiKey())
+                    .header("content-type", "application/json")
+                    .header("accept", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(payload)))
+                    .build();
+
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+
+            if (response.statusCode() / 100 == 2) {
+                log.info("[MAIL] envoye a {} via l'API Brevo : {}", to, subject);
+            } else {
+                // La reponse de Brevo contient le motif exact (cle invalide, expediteur non verifie...).
+                log.error("[MAIL] l'API Brevo a refuse l'envoi a {} (HTTP {}) : {}",
+                        to, response.statusCode(), response.body());
+            }
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            log.error("[MAIL] envoi interrompu pour {}", to);
+        } catch (Exception ex) {
+            // Un echec d'envoi ne doit jamais faire echouer l'action metier.
+            log.error("[MAIL] echec d'envoi a {} via l'API Brevo : {}", to, ex.getMessage());
+        }
+    }
+
+    /** Envoi SMTP classique, utilise quand aucune cle d'API n'est configuree. */
+    private void sendViaSmtp(String to, String subject, String body) {
         JavaMailSender sender = mailSenderProvider.getIfAvailable();
         if (sender == null) {
-            log.warn("[MAIL] app.mail.enabled=true mais aucun JavaMailSender n'est configure. Message non envoye a {}", to);
+            log.warn("[MAIL] app.mail.enabled=true mais ni cle d'API ni JavaMailSender configures. Message non envoye a {}", to);
             return;
         }
         try {
@@ -135,10 +218,9 @@ public class MailService {
             message.setSubject(subject);
             message.setText(body);
             sender.send(message);
-            log.info("[MAIL] envoye a {} : {}", to, subject);
+            log.info("[MAIL] envoye a {} par SMTP : {}", to, subject);
         } catch (Exception ex) {
-            // Un echec d'envoi ne doit jamais faire echouer l'action metier.
-            log.error("[MAIL] echec d'envoi a {} : {}", to, ex.getMessage());
+            log.error("[MAIL] echec d'envoi SMTP a {} : {}", to, ex.getMessage());
         }
     }
 

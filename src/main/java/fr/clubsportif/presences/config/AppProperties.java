@@ -34,6 +34,13 @@ public class AppProperties {
 
         private String fromName = "Presences";
 
+        /**
+         * Cle d'API Brevo (v3). Quand elle est renseignee, les e-mails partent par
+         * l'API HTTPS de Brevo plutot que par SMTP : c'est la seule voie qui
+         * fonctionne chez un hebergeur qui bloque les ports SMTP sortants.
+         */
+        private String apiKey = "";
+
         public boolean isEnabled() {
             return enabled;
         }
@@ -56,6 +63,14 @@ public class AppProperties {
 
         public void setFromName(String fromName) {
             this.fromName = fromName;
+        }
+
+        public String getApiKey() {
+            return apiKey;
+        }
+
+        public void setApiKey(String apiKey) {
+            this.apiKey = apiKey;
         }
     }
 }
