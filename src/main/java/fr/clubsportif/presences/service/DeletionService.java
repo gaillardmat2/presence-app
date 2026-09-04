@@ -1,0 +1,218 @@
+package fr.clubsportif.presences.service;
+
+import fr.clubsportif.presences.domain.Backup;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.TemporalAdjusters;
+import java.util.Locale;
+
+/**
+ * Effacement des presences sur une periode.
+ *
+ * <h2>Ce qui part, et ce qui reste</h2>
+ * Partent les <strong>seances</strong> de la periode, les lignes de presence des
+ * eleves et des moniteurs qui s'y rattachent, et les <strong>alertes non
+ * traitees</strong> qui s'y rapportent — ces dernieres perdraient leur objet
+ * puisque les absences qui les ont declenchees n'existeraient plus.
+ *
+ * Restent les eleves, les moniteurs, les groupes, les clubs, et les
+ * <strong>alertes deja traitees</strong> : celles-la ne decrivent plus une
+ * absence mais une famille contactee, c'est-a-dire du travail fait. L'effacement
+ * d'une annee de presences n'a aucune raison de l'emporter.
+ *
+ * <h2>Le filet, avant le geste</h2>
+ * Une sauvegarde d'origine {@link Backup.Origin#BEFORE_DELETION} est prise dans
+ * la <strong>meme transaction</strong>, avant la premiere suppression. Si
+ * l'effacement echoue, elle disparait avec lui ; s'il reussit, elle est la, et
+ * la restauration sait remettre chaque ligne sous son ancien numero. C'est ce
+ * qui rend l'operation acceptable : elle est defaite.
+ */
+@Service
+public class DeletionService {
+
+    private static final Logger log = LoggerFactory.getLogger(DeletionService.class);
+
+    /** Granularite demandee. La date de reference designe la periode. */
+    public enum Period {
+
+        YEAR("l'annee"),
+        MONTH("le mois"),
+        WEEK("la semaine");
+
+        private final String label;
+
+        Period(String label) {
+            this.label = label;
+        }
+
+        public String getLabel() {
+            return label;
+        }
+    }
+
+    /** La periode reellement visee, bornes comprises. */
+    public record Scope(Period period, LocalDate from, LocalDate to, String label) {
+    }
+
+    /** Ce que l'effacement emporterait. Calcule sans rien ecrire. */
+    public record DeletionPreview(Scope scope,
+                                  int seances,
+                                  int presencesEleves,
+                                  int presencesMoniteurs,
+                                  int alertes) {
+
+        public int total() {
+            return seances + presencesEleves + presencesMoniteurs + alertes;
+        }
+
+        public boolean isVide() {
+            return total() == 0;
+        }
+    }
+
+    /** Ce qui a ete efface, et la sauvegarde prise juste avant. */
+    public record DeletionResult(Scope scope,
+                                 int seances,
+                                 int presencesEleves,
+                                 int presencesMoniteurs,
+                                 int alertes,
+                                 Long backupId) {
+
+        public int total() {
+            return seances + presencesEleves + presencesMoniteurs + alertes;
+        }
+    }
+
+    private static final DateTimeFormatter JOUR =
+            DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.FRENCH);
+    private static final DateTimeFormatter JOUR_COURT =
+            DateTimeFormatter.ofPattern("d MMMM", Locale.FRENCH);
+    private static final DateTimeFormatter MOIS =
+            DateTimeFormatter.ofPattern("MMMM yyyy", Locale.FRENCH);
+
+    private final JdbcTemplate jdbc;
+    private final BackupService backupService;
+
+    public DeletionService(JdbcTemplate jdbc, BackupService backupService) {
+        this.jdbc = jdbc;
+        this.backupService = backupService;
+    }
+
+    // --------------------------------------------------------------- periode
+
+    /**
+     * Traduit une granularite et une date quelconque en bornes explicites. La
+     * semaine va du lundi au dimanche : c'est celle du calendrier belge, et elle
+     * contient donc exactement une seance.
+     */
+    public Scope scope(Period period, LocalDate reference) {
+        LocalDate jour = reference == null ? LocalDate.now() : reference;
+        return switch (period) {
+            case YEAR -> new Scope(period,
+                    jour.withDayOfYear(1),
+                    jour.withDayOfYear(jour.lengthOfYear()),
+                    "l'annee " + jour.getYear());
+            case MONTH -> new Scope(period,
+                    jour.withDayOfMonth(1),
+                    jour.withDayOfMonth(jour.lengthOfMonth()),
+                    MOIS.format(jour));
+            case WEEK -> {
+                LocalDate lundi = jour.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+                LocalDate dimanche = lundi.plusDays(6);
+                yield new Scope(period, lundi, dimanche,
+                        "la semaine du " + JOUR_COURT.format(lundi) + " au " + JOUR.format(dimanche));
+            }
+        };
+    }
+
+    // ---------------------------------------------------------------- apercu
+
+    @Transactional(readOnly = true)
+    public DeletionPreview preview(Scope scope) {
+        return new DeletionPreview(scope,
+                compte("select count(*) from training_session where session_date between ? and ?", scope),
+                compte("""
+                        select count(*) from student_attendance a
+                          join training_session s on s.id = a.session_id
+                         where s.session_date between ? and ?
+                        """, scope),
+                compte("""
+                        select count(*) from monitor_attendance a
+                          join training_session s on s.id = a.session_id
+                         where s.session_date between ? and ?
+                        """, scope),
+                compte(COMPTER_ALERTES, scope));
+    }
+
+    /*
+     * Les alertes concernees. La date retenue est celle de la seance qui a
+     * declenche l'alerte ; a defaut, celle de sa creation. « resolved_at is
+     * null » est la definition de « non traitee » : une alerte resolue temoigne
+     * d'un contact avec la famille, et ce temoignage n'est pas une presence.
+     *
+     * Les deux requetes sont ecrites en toutes lettres plutot que derivees l'une
+     * de l'autre : un DELETE se relit, il ne se devine pas.
+     */
+    private static final String CRITERE_ALERTES = """
+             where resolved_at is null
+               and coalesce(trigger_date, cast(created_at as date)) between ? and ?
+            """;
+
+    private static final String COMPTER_ALERTES = "select count(*) from alert" + CRITERE_ALERTES;
+
+    private static final String EFFACER_ALERTES = "delete from alert" + CRITERE_ALERTES;
+
+    private int compte(String sql, Scope scope) {
+        Integer n = jdbc.queryForObject(sql, Integer.class, scope.from(), scope.to());
+        return n == null ? 0 : n;
+    }
+
+    // ----------------------------------------------------------- application
+
+    /**
+     * Efface la periode, apres avoir pris le filet. Tout tient dans une seule
+     * transaction : la sauvegarde et les suppressions vivent ou meurent
+     * ensemble, de sorte qu'un effacement partiel sans sauvegarde est impossible.
+     */
+    @Transactional
+    public DeletionResult delete(Scope scope, String auteur) {
+        DeletionPreview apercu = preview(scope);
+        if (apercu.isVide()) {
+            return new DeletionResult(scope, 0, 0, 0, 0, null);
+        }
+
+        Backup filet = backupService.create(Backup.Origin.BEFORE_DELETION, auteur);
+
+        // Enfants avant parents : les presences referencent la seance.
+        int eleves = jdbc.update("""
+                delete from student_attendance
+                 where session_id in (select id from training_session
+                                       where session_date between ? and ?)
+                """, scope.from(), scope.to());
+
+        int moniteurs = jdbc.update("""
+                delete from monitor_attendance
+                 where session_id in (select id from training_session
+                                       where session_date between ? and ?)
+                """, scope.from(), scope.to());
+
+        int alertes = jdbc.update(EFFACER_ALERTES, scope.from(), scope.to());
+
+        int seances = jdbc.update(
+                "delete from training_session where session_date between ? and ?",
+                scope.from(), scope.to());
+
+        log.warn("Effacement de {} par {} : {} seances, {} presences eleves, "
+                        + "{} presences moniteurs, {} alertes. Sauvegarde {} prise avant.",
+                scope.label(), auteur, seances, eleves, moniteurs, alertes, filet.getId());
+
+        return new DeletionResult(scope, seances, eleves, moniteurs, alertes, filet.getId());
+    }
+}

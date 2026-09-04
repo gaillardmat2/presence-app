@@ -1017,9 +1017,38 @@
           et laisser la séquence au-dessus du réinséré.
         </p>
 
+        <h3>L'effacement par période</h3>
+        <p>
+          <code>DeletionService</code> supprime, sur une année, un mois ou une semaine, les
+          <strong>séances</strong> de la période, les <strong>présences</strong> qui s'y rattachent, et
+          les <strong>alertes non traitées</strong> qui s'y rapportent. Les élèves, moniteurs, groupes
+          et clubs ne sont pas touchés — et les alertes <em>déjà traitées</em> non plus : elles ne
+          décrivent pas une absence mais une famille contactée, c'est-à-dire du travail fait, que
+          l'effacement d'une année de présences n'a aucune raison d'emporter.
+        </p>
+        <p>
+          La granularité et une date de repère quelconque donnent les bornes. La semaine va du
+          <strong>lundi au dimanche</strong> et contient donc exactement une séance ; prendre le
+          dimanche pour un début de semaine emporterait la séance suivante au lieu de la sienne, et
+          <code>DeletionServiceTest</code> verrouille précisément ce cas.
+        </p>
+
+        <div class="callout attention">
+          <span class="label">Le filet est pris dans la même transaction</span>
+          <p>Une sauvegarde <code>BEFORE_DELETION</code> est prise avant la première suppression, dans la <strong>même transaction</strong> : si l'effacement échoue elle disparaît avec lui, s'il réussit elle est là. Un effacement partiel sans sauvegarde est donc impossible par construction, et c'est ce qui rend le geste acceptable — il est défait par la restauration, qui rend à chaque ligne son ancien numéro.</p>
+          <p>Les deux familles de sauvegardes sont <strong>plafonnées séparément</strong> à douze. Comptées ensemble, une série d'effacements chasserait tout l'historique hebdomadaire en une séance — l'inverse de ce que ces filets servent à faire.</p>
+        </div>
+
+        <p>
+          Côté écran, l'aperçu précède toujours l'action, et la confirmation demande de
+          <strong>recopier un mot</strong> plutôt que de cliquer une seconde fois : la saisie laisse
+          le temps de relire la période affichée juste au-dessus. Le journal de compte de l'auteur
+          garde la trace de l'effacement et le numéro de la sauvegarde préalable.
+        </p>
+
         <div class="callout">
           <span class="label">Ce qui reste à faire</span>
-          <p>L'effacement par période puis la copie par e-mail, dans cet ordre. L'effacement <strong>après</strong> la restauration, jamais avant : livrer de quoi supprimer une année sans avoir éprouvé le moyen de la rendre serait imprudent.</p>
+          <p>La copie de la sauvegarde par e-mail, pour sortir du panier unique qu'est la base.</p>
         </div>
       </section>
 

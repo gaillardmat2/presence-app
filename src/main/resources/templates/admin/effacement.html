@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Effacer une période')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{fragments/adminnav :: nav('systeme')}"></nav>
+
+    <div class="page-head">
+        <div>
+            <div class="overline">Administrateur système</div>
+            <h1>Effacer une période</h1>
+            <div class="subtitle">
+                Supprimer les présences d'une année, d'un mois ou d'une semaine.
+            </div>
+        </div>
+        <div class="row-inline">
+            <a class="btn btn-outline btn-sm" th:href="@{/admin/systeme/sauvegardes}">Sauvegardes</a>
+        </div>
+    </div>
+
+    <!--
+      L'avertissement passe avant le formulaire, et non après : il doit être lu
+      pendant qu'on choisit, pas au moment où l'on a déjà choisi.
+    -->
+    <div class="card card-warn section">
+        <div class="card-body">
+            <p style="margin: 0; font-size: 14px; color: var(--text-second); line-height: 1.6">
+                <strong>Une sauvegarde est prise automatiquement juste avant l'effacement</strong>, dans
+                la même opération : si l'effacement échoue, elle disparaît avec lui ; s'il réussit,
+                elle est là, et la restauration remet chaque ligne sous son ancien numéro. C'est ce
+                qui rend ce geste réversible — n'effacez rien si la liste des sauvegardes est vide
+                ou vous paraît suspecte.
+            </p>
+        </div>
+    </div>
+
+    <!-- Choix de la période -->
+    <div class="card section">
+        <div class="card-head">Quelle période</div>
+        <div class="card-body">
+            <form method="get" th:action="@{/admin/systeme/effacement}" class="form-grid">
+                <div class="field">
+                    <label for="periode">Granularité</label>
+                    <select id="periode" name="periode">
+                        <option th:each="p : ${periodes}"
+                                th:value="${p.name()}"
+                                th:text="${p.label}"
+                                th:selected="${periode != null and periode.name() == p.name()}">période</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="reference">Date de repère</label>
+                    <input id="reference" type="date" name="reference" th:value="${reference}">
+                    <span class="hint">
+                        N'importe quelle date de la période visée : l'année, le mois ou la semaine
+                        qui la contient sera retenue.
+                    </span>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-outline" type="submit">Voir ce que cela emporte</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Décompte -->
+    <div class="card section" th:if="${apercu != null}">
+        <div class="card-head" th:text="|Ce qui serait effacé sur ${apercu.scope.label}|">Aperçu</div>
+        <div class="card-body">
+
+            <p class="hint" style="margin: 0 0 14px">
+                Du <span th:text="${#temporals.format(apercu.scope.from, 'dd/MM/yyyy')}">…</span>
+                au <span th:text="${#temporals.format(apercu.scope.to, 'dd/MM/yyyy')}">…</span>, bornes comprises.
+            </p>
+
+            <div class="stat-grid" style="margin-bottom: 16px">
+                <div class="stat stat-danger">
+                    <span class="stat-value" th:text="${apercu.seances}">0</span>
+                    <span class="stat-label">Séances</span>
+                </div>
+                <div class="stat stat-danger">
+                    <span class="stat-value" th:text="${apercu.presencesEleves}">0</span>
+                    <span class="stat-label">Présences d'élèves</span>
+                </div>
+                <div class="stat stat-danger">
+                    <span class="stat-value" th:text="${apercu.presencesMoniteurs}">0</span>
+                    <span class="stat-label">Présences de moniteurs</span>
+                </div>
+                <div class="stat stat-warn">
+                    <span class="stat-value" th:text="${apercu.alertes}">0</span>
+                    <span class="stat-label">Alertes non traitées</span>
+                </div>
+            </div>
+
+            <p class="hint" style="margin: 0 0 14px">
+                Les élèves, les moniteurs, les groupes et les clubs ne sont pas touchés. Les alertes
+                <strong>déjà traitées</strong> non plus : elles ne décrivent pas une absence mais une
+                famille contactée, et cette trace-là n'a aucune raison de partir avec les présences.
+            </p>
+
+            <div class="empty" th:if="${apercu.vide}">
+                Rien à effacer sur cette période : aucune séance n'y est enregistrée.
+            </div>
+
+            <form method="post" th:action="@{/admin/systeme/effacement}" th:unless="${apercu.vide}"
+                  class="form-grid">
+                <input type="hidden" name="periode" th:value="${apercu.scope.period.name()}">
+                <input type="hidden" name="reference" th:value="${reference}">
+                <div class="field">
+                    <label for="confirmation">
+                        Recopiez <strong th:text="${motDeConfirmation}">EFFACER</strong> pour confirmer
+                    </label>
+                    <input id="confirmation" type="text" name="confirmation" autocomplete="off"
+                           th:placeholder="${motDeConfirmation}" required>
+                    <span class="hint">
+                        Cette saisie n'est pas une formalité : elle vous laisse le temps de relire
+                        la période affichée au-dessus.
+                    </span>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-danger btn-lg" type="submit"
+                            th:text="|EFFACER ${apercu.total()} LIGNES|">EFFACER</button>
+                </div>
+            </form>
+
+        </div>
+    </div>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js}"></script>
+
+</body>
+</html>

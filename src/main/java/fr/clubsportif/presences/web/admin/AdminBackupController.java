@@ -7,7 +7,9 @@ import fr.clubsportif.presences.domain.Monitor;
 import fr.clubsportif.presences.service.AccountJournal;
 import fr.clubsportif.presences.service.AttendanceExportService;
 import fr.clubsportif.presences.service.BackupService;
+import fr.clubsportif.presences.service.DeletionService;
 import fr.clubsportif.presences.service.RestoreService;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -36,6 +38,7 @@ public class AdminBackupController {
 
     private final BackupService backupService;
     private final RestoreService restoreService;
+    private final DeletionService deletionService;
     private final AttendanceExportService exportService;
     private final AccessGuard guard;
     private final CurrentUser currentUser;
@@ -43,12 +46,14 @@ public class AdminBackupController {
 
     public AdminBackupController(BackupService backupService,
                                  RestoreService restoreService,
+                                 DeletionService deletionService,
                                  AttendanceExportService exportService,
                                  AccessGuard guard,
                                  CurrentUser currentUser,
                                  AccountJournal journal) {
         this.backupService = backupService;
         this.restoreService = restoreService;
+        this.deletionService = deletionService;
         this.exportService = exportService;
         this.guard = guard;
         this.currentUser = currentUser;
@@ -147,6 +152,72 @@ public class AdminBackupController {
                     "Restauration abandonnee, rien n'a ete modifie. " + e.getMessage());
             return "redirect:/admin/systeme/sauvegardes/" + id + "/restaurer";
         }
+        return "redirect:/admin/systeme/sauvegardes";
+    }
+
+    // ------------------------------------------------------------ effacement
+
+    /** Le mot a recopier pour confirmer. Court, sans accent, sans ambiguite. */
+    private static final String MOT_DE_CONFIRMATION = "EFFACER";
+
+    /**
+     * Choix de la periode et decompte de ce qu'elle emporte. Tant qu'aucune
+     * periode n'est choisie, la page ne montre que le formulaire.
+     */
+    @GetMapping("/effacement")
+    public String deletionPage(@RequestParam(value = "periode", required = false) DeletionService.Period periode,
+                               @RequestParam(value = "reference", required = false)
+                               @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate reference,
+                               Model model) {
+        guard.requireSysadmin();
+        model.addAttribute("periodes", DeletionService.Period.values());
+        model.addAttribute("periode", periode);
+        model.addAttribute("reference", reference == null ? LocalDate.now() : reference);
+        model.addAttribute("motDeConfirmation", MOT_DE_CONFIRMATION);
+
+        if (periode != null) {
+            DeletionService.Scope scope = deletionService.scope(periode, reference);
+            model.addAttribute("apercu", deletionService.preview(scope));
+        }
+        return "admin/effacement";
+    }
+
+    @PostMapping("/effacement")
+    public String delete(@RequestParam("periode") DeletionService.Period periode,
+                         @RequestParam(value = "reference", required = false)
+                         @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate reference,
+                         @RequestParam(value = "confirmation", required = false) String confirmation,
+                         RedirectAttributes redirect) {
+        guard.requireSysadmin();
+
+        String retour = "redirect:/admin/systeme/effacement?periode=" + periode
+                + (reference == null ? "" : "&reference=" + reference);
+
+        if (!MOT_DE_CONFIRMATION.equalsIgnoreCase(confirmation == null ? "" : confirmation.trim())) {
+            redirect.addFlashAttribute("error",
+                    "Effacement annule : le mot de confirmation ne correspond pas.");
+            return retour;
+        }
+
+        DeletionService.Scope scope = deletionService.scope(periode, reference);
+        Monitor auteur = currentUser.requireMonitor();
+        DeletionService.DeletionResult resultat = deletionService.delete(scope, auteur.getFullName());
+
+        if (resultat.total() == 0) {
+            redirect.addFlashAttribute("info",
+                    "Rien a effacer sur " + scope.label() + " : aucune seance enregistree.");
+            return retour;
+        }
+
+        redirect.addFlashAttribute("info",
+                "Efface sur " + scope.label() + " : " + resultat.seances() + " seances, "
+                        + resultat.presencesEleves() + " presences d'eleves, "
+                        + resultat.presencesMoniteurs() + " de moniteurs, "
+                        + resultat.alertes() + " alertes non traitees. "
+                        + "Une sauvegarde a ete prise juste avant : elle est en tete de liste.");
+        journal.recordOwn(auteur, "Vous avez efface les presences de " + scope.label()
+                + " (" + resultat.total() + " lignes). Sauvegarde prealable n° " + resultat.backupId() + ".");
+
         return "redirect:/admin/systeme/sauvegardes";
     }
 

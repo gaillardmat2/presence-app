@@ -204,8 +204,20 @@ public class BackupService {
      */
     private void purger() {
         List<BackupRepository.Summary> toutes = repository.findAllByOrderByCreatedAtDesc();
-        for (int i = KEEP; i < toutes.size(); i++) {
-            repository.deleteById(toutes.get(i).getId());
+        purger(toutes, s -> s.getOrigin() != Backup.Origin.BEFORE_DELETION);
+        purger(toutes, s -> s.getOrigin() == Backup.Origin.BEFORE_DELETION);
+    }
+
+    /**
+     * Les deux familles sont plafonnees separement. Comptees ensemble, une
+     * serie d'effacements chasserait tout l'historique hebdomadaire en une
+     * seance — exactement l'inverse de ce que ces filets sont censes faire.
+     */
+    private void purger(List<BackupRepository.Summary> toutes,
+                        java.util.function.Predicate<BackupRepository.Summary> famille) {
+        List<BackupRepository.Summary> lot = toutes.stream().filter(famille).toList();
+        for (int i = KEEP; i < lot.size(); i++) {
+            repository.deleteById(lot.get(i).getId());
         }
     }
 
