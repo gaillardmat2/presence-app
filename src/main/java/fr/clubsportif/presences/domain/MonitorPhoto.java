@@ -1,11 +1,8 @@
 package fr.clubsportif.presences.domain;
 
-import jakarta.persistence.Basic;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
-import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
@@ -37,8 +34,18 @@ public class MonitorPhoto {
     @Column(name = "content_type", nullable = false, length = 60)
     private String contentType;
 
-    @Lob
-    @Basic(fetch = FetchType.LAZY)
+    /**
+     * Octets de l'image, en JPEG recadre.
+     *
+     * Volontairement SANS @Lob : sur PostgreSQL, Hibernate traduit un
+     * {@code @Lob byte[]} en {@code oid}, c'est-a-dire un large object stocke
+     * hors de la table et necessitant un nettoyage explicite. Un byte[] nu se
+     * mappe en {@code bytea}, ce que cree la migration V2 — adapte a des
+     * vignettes de quelques dizaines de kilooctets.
+     *
+     * Toute reintroduction de @Lob ferait echouer la validation du schema au
+     * demarrage : "wrong column type encountered in column [data]".
+     */
     @Column(name = "data", nullable = false)
     private byte[] data;
 
