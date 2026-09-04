@@ -74,7 +74,7 @@
                     </form>
 
                     <form method="post" th:action="@{'/admin/eleves/' + ${s.id} + '/supprimer'}" class="inline"
-                          onsubmit="return confirm('Supprimer définitivement cet élève et tout son historique de présence ?');">
+                          data-confirmer="Supprimer définitivement cet élève et tout son historique de présence ?">
                         <button class="btn btn-danger-outline btn-sm" type="submit">Supprimer</button>
                     </form>
                 </td>

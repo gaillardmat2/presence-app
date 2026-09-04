@@ -35,7 +35,7 @@
                 <!-- Un administrateur système garde l'accès quoi qu'il arrive : le retrait ne le concerne pas. -->
                 <form method="post" class="inline" th:unless="${a.sysadmin}"
                       th:action="@{/admin/administrateurs/{id}/retirer(id=${a.id}, club=${club.id})}"
-                      onsubmit="return confirm('Retirer l\'accès à l\'administration à cette personne ?');">
+                      data-confirmer="Retirer l'accès à l'administration à cette personne ?">
                     <button class="btn btn-danger-outline btn-sm" type="submit">Retirer l'accès</button>
                 </form>
             </div>
@@ -96,7 +96,7 @@
                     </div>
                     <form method="post" class="inline"
                           th:action="@{/admin/administrateurs/systeme/{id}/retirer(id=${s.id})}"
-                          onsubmit="return confirm('Retirer le rôle d\'administrateur système ?');">
+                          data-confirmer="Retirer le rôle d'administrateur système ?">
                         <button class="btn btn-danger-outline btn-sm" type="submit">Retirer</button>
                     </form>
                 </div>

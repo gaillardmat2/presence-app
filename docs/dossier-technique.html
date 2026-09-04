@@ -477,6 +477,12 @@
           <p>Les références portent désormais <code>?v=</code> et la version de démarrage, comme la feuille de style depuis l'incident du cache. Le nom du cache passe à <code>presences-v2</code> pour vider en une fois les entrées sans paramètre déjà posées.</p>
         </div>
 
+        <div class="callout attention">
+          <span class="label">Plus aucune action ne dépend de <code>confirm()</code></span>
+          <p>Douze formulaires destructeurs — suppressions, réouverture, restauration — étaient gardés par <code>onsubmit="return confirm(…)"</code>. Un navigateur peut refuser d'afficher ces boîtes : l'utilisateur a coché « empêcher cette page de créer des boîtes de dialogue », la page tourne en application installée, ou le moteur les ignore. <code>confirm()</code> renvoie alors <strong>false sans rien montrer</strong> : le formulaire n'est jamais envoyé, le bouton paraît mort, et rien n'explique pourquoi. C'est ainsi que la remise à zéro puis la restauration ont paru cassées alors que le serveur était intact.</p>
+          <p>La confirmation vit désormais dans la page : le premier clic arme le bouton, qui devient <em>CONFIRMER</em> et affiche la question ; le second envoie ; huit secondes sans réponse désarment. Sans JavaScript, le premier clic envoie directement — le comportement d'avant <code>confirm()</code>, et il ne peut pas échouer en silence.</p>
+        </div>
+
         <h3>Un retard est une présence</h3>
         <p>
           <code>AttendanceStatus</code> porte un booléen <code>countsAsPresent</code> :

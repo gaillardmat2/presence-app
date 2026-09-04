@@ -42,7 +42,7 @@
                 </td>
                 <td class="actions">
                     <form method="post" th:action="@{'/admin/destinataires/' + ${r.id} + '/supprimer'}"
-                          class="inline" onsubmit="return confirm('Supprimer ce destinataire ?');">
+                          class="inline" data-confirmer="Supprimer ce destinataire ?">
                         <button class="btn btn-danger-outline btn-sm" type="submit">Supprimer</button>
                     </form>
                 </td>

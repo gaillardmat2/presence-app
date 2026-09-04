@@ -126,7 +126,7 @@
 
     <div class="section" th:if="${studentForm.id != null}">
         <form method="post" th:action="@{'/eleves/' + ${studentForm.id} + '/desactiver'}"
-              onsubmit="return confirm('Retirer cet élève du groupe ? Son historique de présence est conservé.');">
+              data-confirmer="Retirer cet élève du groupe ? Son historique de présence est conservé.">
             <button class="btn btn-danger-outline" type="submit">Retirer du groupe</button>
         </form>
         <p class="hint" style="margin-top: 8px">

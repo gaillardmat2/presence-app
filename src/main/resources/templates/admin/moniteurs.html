@@ -76,7 +76,7 @@
                     </form>
 
                     <form method="post" th:action="@{'/admin/moniteurs/' + ${m.id} + '/supprimer'}" class="inline"
-                          onsubmit="return confirm('Supprimer ce moniteur ?');">
+                          data-confirmer="Supprimer ce moniteur ?">
                         <button class="btn btn-danger-outline btn-sm" type="submit">Supprimer</button>
                     </form>
                 </td>

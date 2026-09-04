@@ -251,4 +251,66 @@
 
     equiperConfirmations();
 
+    // ------------------------------------------ confirmations sans dialogue
+    //
+    // Les actions destructrices passaient par confirm(). Un navigateur peut
+    // refuser d'afficher ces boites — l'utilisateur a coche « empecher cette
+    // page de creer des boites de dialogue », la page est installee, ou le
+    // moteur les ignore — et confirm() renvoie alors false sans rien montrer.
+    // Le formulaire n'est jamais envoye, le bouton parait mort, et rien
+    // n'explique pourquoi. La confirmation vit donc dans la page : premier
+    // clic, le bouton demande confirmation ; deuxieme clic, il part.
+    //
+    // Sans JavaScript, le premier clic envoie directement : c'est le
+    // comportement d'avant confirm(), et il reste sur.
+
+    function equiperActionsSensibles() {
+        document.querySelectorAll('form[data-confirmer]').forEach(function (formulaire) {
+            var bouton = formulaire.querySelector('button[type=submit]');
+            if (!bouton) {
+                return;
+            }
+
+            var question = formulaire.getAttribute('data-confirmer') || 'Confirmer cette action ?';
+            var libelle = bouton.textContent;
+            var classes = bouton.className;
+            var arme = false;
+            var minuteur = null;
+
+            var note = document.createElement('span');
+            note.className = 'confirm-note';
+            note.hidden = true;
+            note.textContent = question;
+            formulaire.appendChild(note);
+
+            function desarmer() {
+                arme = false;
+                window.clearTimeout(minuteur);
+                bouton.textContent = libelle;
+                bouton.className = classes;
+                note.hidden = true;
+            }
+
+            formulaire.addEventListener('submit', function (evenement) {
+                if (arme) {
+                    return;
+                }
+                evenement.preventDefault();
+                arme = true;
+
+                bouton.textContent = 'CONFIRMER';
+                bouton.className = classes
+                    .replace(/\bbtn-accent\b|\bbtn-outline\b|\bbtn-ghost\b/g, '')
+                    .trim() + ' btn-danger';
+                note.hidden = false;
+
+                // Une demande de confirmation qui reste armee indefiniment
+                // finit par etre confirmee par megarde, longtemps apres.
+                minuteur = window.setTimeout(desarmer, 8000);
+            });
+        });
+    }
+
+    equiperActionsSensibles();
+
 })();

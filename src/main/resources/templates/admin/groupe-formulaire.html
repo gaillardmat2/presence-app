@@ -105,7 +105,7 @@
                     </div>
                     <form method="post" class="inline"
                           th:action="@{/admin/groupes/{id}/moniteurs/{monitorId}/retirer(id=${groupForm.id}, monitorId=${m.id})}"
-                          onsubmit="return confirm('Retirer ce moniteur du groupe ?');">
+                          data-confirmer="Retirer ce moniteur du groupe ?">
                         <button class="btn btn-danger-outline btn-sm" type="submit">Retirer</button>
                     </form>
                 </div>

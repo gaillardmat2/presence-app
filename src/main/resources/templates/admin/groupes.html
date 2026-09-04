@@ -50,7 +50,7 @@
                     <a class="btn btn-ghost btn-sm" th:href="@{/appel(groupe=${group.id})}">Appel</a>
                     <form method="post" th:action="@{'/admin/groupes/' + ${group.id} + '/supprimer'}"
                           class="inline"
-                          onsubmit="return confirm('Supprimer ce groupe ?');">
+                          data-confirmer="Supprimer ce groupe ?">
                         <button class="btn btn-danger-outline btn-sm" type="submit">Supprimer</button>
                     </form>
                 </td>

@@ -56,7 +56,7 @@
                     <a class="btn btn-outline btn-sm" th:href="@{'/admin/clubs/' + ${c.id}}">Modifier</a>
                     <form method="post" th:action="@{'/admin/clubs/' + ${c.id} + '/supprimer'}"
                           th:if="${isSysadmin}" class="inline"
-                          onsubmit="return confirm('Supprimer ce club ? Cette action est définitive.');">
+                          data-confirmer="Supprimer ce club ? Cette action est définitive.">
                         <button class="btn btn-danger-outline btn-sm" type="submit">Supprimer</button>
                     </form>
                 </td>

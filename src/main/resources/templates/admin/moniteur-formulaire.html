@@ -142,7 +142,7 @@
                            th:unless="${ms.club.id == club.id}">Ouvrir</a>
                         <form method="post" class="inline"
                               th:action="@{/admin/moniteurs/{id}/clubs/{clubId}/retirer(id=${monitor.id}, clubId=${ms.club.id})}"
-                              onsubmit="return confirm('Retirer ce moniteur de ce club ?');">
+                              data-confirmer="Retirer ce moniteur de ce club ?">
                             <button class="btn btn-danger-outline btn-sm" type="submit">Retirer</button>
                         </form>
                     </span>

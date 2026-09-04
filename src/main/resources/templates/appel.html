@@ -84,7 +84,7 @@
                 </div>
                 <form method="post" th:if="${sheet.reopenable}"
                       th:action="@{/appel/{d}/rouvrir(d=${date})}"
-                      onsubmit="return confirm('Rouvrir cet appel ? Les moniteurs du groupe pourront reprendre les présences, et devront revalider.');">
+                      data-confirmer="Rouvrir cet appel ? Les moniteurs du groupe pourront reprendre les présences, et devront revalider.">
                     <input type="hidden" name="groupe" th:if="${param.groupe}" th:value="${param.groupe}">
                     <button class="btn btn-outline" type="submit">Rouvrir l'appel</button>
                 </form>

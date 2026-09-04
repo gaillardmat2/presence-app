@@ -517,6 +517,16 @@ select {
 }
 .password-toggle:hover { color: var(--text); border-color: var(--accent); }
 
+/* Question posée par une action sensible, entre les deux clics. */
+.confirm-note {
+    display: block;
+    margin-top: 6px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--warn);
+    max-width: 42ch;
+}
+
 /* Rappel de saisie non enregistrée, au-dessus du bouton de validation. */
 .saisie-en-attente {
     text-align: center;
