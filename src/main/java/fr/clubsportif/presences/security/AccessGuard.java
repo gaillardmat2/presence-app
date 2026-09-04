@@ -138,6 +138,36 @@ public class AccessGuard {
                 "Ce groupe d'accueil ne vous est pas accessible");
     }
 
+    /** Statistiques de tous les groupes : par le role, ou par designation. */
+    public boolean canSeeAllStatistics() {
+        MonitorPrincipal principal = currentUser.principal().orElse(null);
+        return principal != null && principal.canSeeAllStatistics();
+    }
+
+    /**
+     * Statistiques d'un groupe : le sien, ou n'importe lequel de son club pour
+     * qui en a recu l'acces. C'est de la lecture seule et agregee, la regle est
+     * donc plus large que pour la modification des fiches.
+     */
+    public void requireStatisticsAccess(Long groupId) {
+        MonitorPrincipal principal = currentUser.principal().orElse(null);
+        if (principal == null || groupId == null) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Statistiques inaccessibles");
+        }
+        if (groupId.equals(principal.getGroupId())) {
+            return;
+        }
+        if (principal.canSeeAllStatistics()) {
+            TrainingGroup group = groupRepository.findById(groupId).orElse(null);
+            Club club = group == null ? null : group.getClub();
+            if (club != null && (principal.isSysadmin() || club.getId().equals(principal.getClubId()))) {
+                return;
+            }
+        }
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "Les statistiques de ce groupe ne vous sont pas accessibles");
+    }
+
     /**
      * Hors interface d'administration, meme un administrateur est limite a son
      * propre groupe : c'est la regle 7 du cahier des charges.

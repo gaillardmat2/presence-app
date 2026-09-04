@@ -37,6 +37,9 @@ public class MonitorForm {
 
     private boolean enabled = true;
 
+    /** Acces aux statistiques de tous les groupes, sans droits d'administration. */
+    private boolean statsAllGroups = false;
+
     /** Envoyer le lien d'inscription juste apres la creation. */
     private boolean sendInvitation = true;
 
@@ -51,6 +54,7 @@ public class MonitorForm {
         form.setPhone(monitor.getPhone());
         form.setRole(monitor.getRole());
         form.setEnabled(monitor.isEnabled());
+        form.setStatsAllGroups(monitor.isStatsAllGroups());
         form.setSendInvitation(false);
         return form;
     }

@@ -58,6 +58,14 @@ public class Monitor {
     @Column(nullable = false)
     private boolean enabled = true;
 
+    /**
+     * Designation accordee par un administrateur : ce moniteur consulte les
+     * statistiques de tous les groupes du club, sans pour autant disposer des
+     * droits d'administration.
+     */
+    @Column(name = "stats_all_groups", nullable = false)
+    private boolean statsAllGroups = false;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 

@@ -299,6 +299,7 @@
         <li><a href="#modele">Modèle de données</a></li>
         <li><a href="#regles">Règles métier</a></li>
         <li><a href="#securite">Sécurité et rôles</a></li>
+        <li><a href="#stats">Statistiques</a></li>
         <li><a href="#comptes">Comptes et jetons</a></li>
         <li><a href="#config">Variables d'environnement</a></li>
         <li><a href="#mail">Envoi des e-mails</a></li>
@@ -385,7 +386,7 @@
 
         <div class="callout attention">
           <span class="label">Migrations</span>
-          <p>En production, le schéma vient de <code>db/migration/V1__schema.sql</code> et Hibernate se contente de le <strong>valider</strong> (<code>ddl-auto: validate</code>). Toute modification d'entité doit donc s'accompagner d'une nouvelle migration, sinon le démarrage échoue. <code>V2__photo_de_profil.sql</code> en est le premier exemple : elle ajoute <code>monitor.photo_updated_at</code> et la table <code>monitor_photo</code>.</p>
+          <p>En production, le schéma vient de <code>db/migration/V1__schema.sql</code> et Hibernate se contente de le <strong>valider</strong> (<code>ddl-auto: validate</code>). Toute modification d'entité doit donc s'accompagner d'une nouvelle migration, sinon le démarrage échoue. <code>V2__photo_de_profil.sql</code> ajoute <code>monitor.photo_updated_at</code> et la table <code>monitor_photo</code> ; <code>V3__statistiques_tous_groupes.sql</code> ajoute <code>monitor.stats_all_groups</code>.</p>
         </div>
       </section>
 
@@ -466,6 +467,7 @@
               <tr><td><code>MONITOR</code></td><td>Son groupe</td><td>Tout sauf <code>/admin/**</code></td></tr>
               <tr><td><code>CLUB_ADMIN</code></td><td>Son club</td><td><code>/admin/**</code></td></tr>
               <tr><td><code>SYSADMIN</code></td><td>Tous les clubs</td><td><code>/admin/**</code> et <code>/admin/systeme/**</code></td></tr>
+              <tr><td><code>stats_all_groups</code></td><td>Lecture des statistiques du club</td><td>Designation, pas un role : aucun autre droit</td></tr>
             </tbody>
           </table>
         </div>
@@ -538,6 +540,48 @@
           <code>/deconnexion</code>, l'accès refusé en <code>/acces-refuse</code>. Le « se souvenir de
           moi » est actif, et <code>LoginAuditListener</code> met à jour <code>lastLoginAt</code>.
         </p>
+      </section>
+
+      <section id="stats">
+        <h2 class="section">Statistiques</h2>
+        <p class="section-note"><code>StatisticsService</code>, <code>/statistiques</code> et <code>/statistiques/tous</code>.</p>
+
+        <h3>Rendu sans bibliothèque</h3>
+        <p>
+          Les graphiques sont produits côté serveur : <strong>la géométrie est calculée en Java</strong>,
+          le gabarit se contente de placer des coordonnées prêtes. La courbe est un
+          <code>&lt;polyline&gt;</code> SVG dont les points viennent de <code>linePoints</code> ;
+          les barres sont de simples éléments CSS.
+        </p>
+        <p>
+          Aucune bibliothèque de graphiques n'est chargée. C'est un choix : l'application est
+          consultée au dojo sur un réseau incertain, elle est installable hors ligne, et elle
+          n'utilise de JavaScript nulle part ailleurs. Le prix payé est l'absence
+          d'interactivité — seules les infobulles natives SVG donnent le détail d'un point.
+        </p>
+
+        <h3>Règles de calcul</h3>
+        <ul class="plain">
+          <li>Seules les séances au statut <code>VALIDATED</code> comptent : un appel en cours ou annulé fausserait les taux vers le bas.</li>
+          <li>Le taux de présence repose sur <code>AttendanceStatus.isCountsAsPresent()</code> — même définition que les alertes, pour que les deux écrans ne se contredisent jamais.</li>
+          <li>L'effectif retenu est le plus grand nombre d'élèves appelés sur une séance de la période.</li>
+          <li>La fenêtre est bornée entre 4 et 52 semaines.</li>
+        </ul>
+
+        <h3>Accès</h3>
+        <p>
+          <code>AccessGuard.requireStatisticsAccess</code> autorise son propre groupe à tout
+          moniteur, et n'importe quel groupe du club à qui possède <code>canSeeAllStatistics()</code> —
+          c'est-à-dire un administrateur, ou un moniteur portant <code>stats_all_groups</code>.
+          Cette colonne est une <strong>désignation, pas un rôle</strong> : elle n'ouvre aucune
+          écriture. La lecture agrégée étant moins sensible que la modification d'une fiche, la
+          règle est ici volontairement plus large qu'ailleurs.
+        </p>
+
+        <div class="callout attention">
+          <span class="label">Limite connue</span>
+          <p>Le calcul parcourt les séances une à une et charge leurs présences séparément — un motif N+1 assumé. À l'échelle visée (quelques groupes, quelques dizaines de séances) c'est négligeable ; au-delà, il faudra des agrégats calculés par la base plutôt que par le service.</p>
+        </div>
       </section>
 
       <section id="comptes">

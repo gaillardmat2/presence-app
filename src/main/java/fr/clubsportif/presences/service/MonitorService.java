@@ -166,6 +166,7 @@ public class MonitorService {
         monitor.setPhone(form.getPhone() == null || form.getPhone().isBlank() ? null : form.getPhone().trim());
         monitor.setRole(form.getRole() == null ? Role.MONITOR : form.getRole());
         monitor.setEnabled(form.isEnabled());
+        monitor.setStatsAllGroups(form.isStatsAllGroups());
 
         if (form.getGroupId() == null) {
             detachFromGroup(monitor);

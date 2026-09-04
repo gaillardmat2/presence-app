@@ -28,6 +28,7 @@ public class MonitorPrincipal implements UserDetails {
     private final String groupName;
     private final boolean groupResponsible;
     private final boolean enabled;
+    private final boolean statsAllGroups;
     /** Version de la photo de profil : sert de parametre d'URL, null si aucune photo. */
     private final Long photoVersion;
 
@@ -44,6 +45,7 @@ public class MonitorPrincipal implements UserDetails {
         this.groupName = monitor.getGroup() == null ? null : monitor.getGroup().getName();
         this.groupResponsible = monitor.isGroupResponsible();
         this.enabled = monitor.isEnabled() && monitor.isRegistered();
+        this.statsAllGroups = monitor.isStatsAllGroups();
         this.photoVersion = monitor.getPhotoUpdatedAt() == null
                 ? null
                 : monitor.getPhotoUpdatedAt().toEpochMilli();
@@ -139,6 +141,15 @@ public class MonitorPrincipal implements UserDetails {
 
     public boolean isHasPhoto() {
         return photoVersion != null;
+    }
+
+    public boolean isStatsAllGroups() {
+        return statsAllGroups;
+    }
+
+    /** Statistiques de tous les groupes : par le role, ou par designation. */
+    public boolean canSeeAllStatistics() {
+        return isAdmin() || statsAllGroups;
     }
 
     public boolean isAdmin() {

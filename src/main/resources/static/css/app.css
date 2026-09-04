@@ -133,6 +133,68 @@ a.avatar:hover { box-shadow: 0 0 0 2px var(--accent); }
 a.avatar:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
+/* ---------------------------------------------------------- statistiques */
+
+.stats-filters {
+    display: flex; gap: 12px; flex-wrap: wrap;
+    margin-bottom: 18px;
+}
+.stats-filters .field { margin-bottom: 0; flex: 1 1 180px; }
+
+.chart-scroll { overflow-x: auto; }
+.chart { width: 100%; min-width: 420px; height: auto; display: block; }
+
+.chart-grid line { stroke: var(--hairline); stroke-width: 1; }
+.chart-axis text { fill: var(--faint); font-family: var(--sans); font-size: 10px; }
+.chart-area { fill: var(--accent-dark); stroke: none; }
+.chart-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart-dot { fill: var(--bg); stroke: var(--accent); stroke-width: 2; }
+
+/* Barre empilée de répartition des statuts */
+.stack-bar {
+    display: flex; width: 100%; height: 18px;
+    border-radius: 9px; overflow: hidden;
+    background: var(--surface-input);
+}
+.stack-part { display: block; height: 100%; }
+.stack-present { background: var(--accent); }
+.stack-late { background: var(--green); }
+.stack-excused { background: var(--warn); }
+.stack-absent { background: var(--danger); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--text-second); }
+.legend-item { display: inline-flex; align-items: center; gap: 7px; }
+.legend-dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
+
+/* Listes à barres : assiduité par élève, comparaison de groupes */
+.bar-list { display: flex; flex-direction: column; gap: 10px; }
+
+.bar-row {
+    display: grid;
+    grid-template-columns: minmax(90px, 1.4fr) minmax(0, 3fr) 46px 58px;
+    align-items: center; gap: 10px;
+    font-size: 14px;
+}
+
+.bar-name {
+    color: var(--text-soft); text-decoration: none;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+a.bar-name:hover { color: var(--accent); }
+
+.bar-track { height: 10px; background: var(--surface-input); border-radius: 5px; overflow: hidden; }
+.bar-fill { display: block; height: 100%; background: var(--accent); border-radius: 5px; }
+.bar-fill.bar-warn { background: var(--warn); }
+.bar-fill.bar-danger { background: var(--danger); }
+
+.bar-value { font-variant-numeric: tabular-nums; text-align: right; color: var(--text); font-weight: 600; }
+.bar-detail { font-variant-numeric: tabular-nums; text-align: right; color: var(--faint); font-size: 12px; }
+
+@media (max-width: 560px) {
+    .bar-row { grid-template-columns: minmax(70px, 1.2fr) minmax(0, 2fr) 42px; }
+    .bar-detail { display: none; }
+}
+
 /* ------------------------------------------------------ photo de profil */
 
 .photo-editor { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }

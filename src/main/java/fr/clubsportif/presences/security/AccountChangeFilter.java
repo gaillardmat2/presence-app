@@ -125,6 +125,7 @@ public class AccountChangeFilter extends OncePerRequestFilter {
                 || before.isGroupResponsible() != after.isGroupResponsible()
                 || !Objects.equals(before.getEmail(), after.getEmail())
                 || !Objects.equals(before.getFullName(), after.getFullName())
+                || before.isStatsAllGroups() != after.isStatsAllGroups()
                 || !Objects.equals(before.getPhotoVersion(), after.getPhotoVersion());
     }
 
@@ -190,6 +191,12 @@ public class AccountChangeFilter extends OncePerRequestFilter {
             changes.add(after.isGroupResponsible()
                     ? "Vous etes desormais le moniteur responsable de votre groupe : les alertes d'absences vous seront adressees."
                     : "Vous n'etes plus le moniteur responsable de votre groupe.");
+        }
+
+        if (before.isStatsAllGroups() != after.isStatsAllGroups()) {
+            changes.add(after.isStatsAllGroups()
+                    ? "Vous avez desormais acces aux statistiques de tous les groupes."
+                    : "Votre acces aux statistiques est de nouveau limite a votre groupe.");
         }
 
         return changes;

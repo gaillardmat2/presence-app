@@ -94,6 +94,13 @@
                     <label for="enabled">Compte actif</label>
                 </div>
 
+                <div class="checkbox">
+                    <input type="checkbox" id="statsAllGroups" th:field="*{statsAllGroups}">
+                    <label for="statsAllGroups">
+                        Peut consulter les statistiques de tous les groupes
+                    </label>
+                </div>
+
                 <div class="checkbox" th:if="${monitorForm.id == null}">
                     <input type="checkbox" id="sendInvitation" th:field="*{sendInvitation}">
                     <label for="sendInvitation">Envoyer tout de suite le lien d'inscription par e-mail</label>
