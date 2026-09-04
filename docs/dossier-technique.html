@@ -481,6 +481,18 @@
           le mien ? » — appartient à <code>AccessGuard</code>, appelé explicitement par les contrôleurs.
         </p>
 
+        <p>
+          Cette règle a une conséquence visible : un administrateur navigue en permanence entre deux
+          contextes, son groupe et son club. D'où la bascule <strong>Vue moniteur /
+          Administration</strong>, rendue dans le fragment <code>topbar</code> — donc présente des
+          deux côtés, au même endroit. <code>GlobalModelAdvice</code> expose <code>adminSide</code>,
+          vrai quand le chemin commence par <code>/admin</code> : l'onglet actif dit où l'on est, et
+          non seulement où l'on peut aller. L'onglet moniteur pointe sur <code>/</code>, qui redirige
+          déjà vers l'appel du groupe — ou vers <code>/admin</code> pour un administrateur sans
+          groupe, raison pour laquelle il est alors affiché grisé plutôt qu'en lien qui reviendrait
+          sur ses pas.
+        </p>
+
         <div class="callout">
           <span class="label">La règle la moins évidente</span>
           <p><code>AccessGuard.requireOwnGroup</code> restreint <strong>même un administrateur</strong> à son propre groupe en dehors de l'interface d'administration. Un admin qui veut agir sur un autre groupe doit passer par <code>/admin</code>. Sans cette règle, un admin verrait par accident les données d'un autre groupe depuis les écrans moniteur.</p>

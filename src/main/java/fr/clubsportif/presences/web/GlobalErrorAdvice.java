@@ -41,6 +41,7 @@ public class GlobalErrorAdvice {
 
         currentUser.principal().ifPresent(principal -> model.addAttribute("me", principal));
         model.addAttribute("message", exception.getMessage());
+        model.addAttribute("adminSide", GlobalModelAdvice.isAdminSide(request));
 
         Map<String, ?> flash = RequestContextUtils.getInputFlashMap(request);
         if (flash != null) {

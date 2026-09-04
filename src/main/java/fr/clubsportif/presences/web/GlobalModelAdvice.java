@@ -49,6 +49,10 @@ public class GlobalModelAdvice {
         model.addAttribute("me", principal.get());
         model.addAttribute("accountNotice", consumeAccountNotice(request));
 
+        // Cote de l'application ou l'on se trouve. La bascule des administrateurs
+        // doit montrer ou l'on est, pas seulement ou l'on peut aller.
+        model.addAttribute("adminSide", isAdminSide(request));
+
         // Accuse d'envoi d'e-mail : consomme sur les GET uniquement, pour la
         // meme raison que le message de changement de droits — un POST se
         // termine par une redirection, sans rien afficher.
@@ -66,6 +70,12 @@ public class GlobalModelAdvice {
         // groupe et les changements survenus sur son compte.
         model.addAttribute("unreadAlerts",
                 alertService.unreadCount(monitor.get()) + journal.unseenCount(monitor.get()));
+    }
+
+    /** Vrai sur les ecrans d'administration, faux sur les ecrans moniteur. */
+    public static boolean isAdminSide(HttpServletRequest request) {
+        String path = request.getServletPath();
+        return path != null && path.startsWith("/admin");
     }
 
     /**

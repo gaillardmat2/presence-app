@@ -49,15 +49,6 @@
             </svg>
             <span class="badge" th:if="${unreadAlerts != null and unreadAlerts > 0}" th:text="${unreadAlerts}">0</span>
         </a>
-        <a class="icon-button" href="/admin" title="Administration" sec:authorize="hasAnyRole('CLUB_ADMIN','SYSADMIN')">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9"
-                 stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="3" width="7" height="9" rx="1.5"></rect>
-                <rect x="14" y="3" width="7" height="5" rx="1.5"></rect>
-                <rect x="14" y="12" width="7" height="9" rx="1.5"></rect>
-                <rect x="3" y="16" width="7" height="5" rx="1.5"></rect>
-            </svg>
-        </a>
         <a class="avatar" href="/mon-profil" th:title="${me.fullName} + ' — mon profil'">
             <img th:if="${me.hasPhoto}"
                  th:src="@{/photos/moniteur/{id}(id=${me.id}, v=${me.photoVersion})}"
@@ -75,6 +66,19 @@
         </form>
     </nav>
 </header>
+
+<!--
+  Bascule entre les deux cotes de l'application, pour les seuls administrateurs.
+  Presente des deux cotes et toujours au meme endroit : c'est un repere autant
+  qu'un raccourci — l'onglet actif dit ou l'on se trouve.
+-->
+<nav class="side-switch" th:if="${me != null and me.admin}" aria-label="Changer de vue">
+    <a th:if="${me.groupId != null}" th:href="@{/}"
+       th:classappend="${adminSide} ? '' : 'active'">Vue moniteur</a>
+    <span th:unless="${me.groupId != null}" class="side-switch-off"
+          title="Aucun groupe ne vous est rattaché : rien à afficher de ce côté.">Vue moniteur</span>
+    <a th:href="@{/admin}" th:classappend="${adminSide} ? 'active' : ''">Administration</a>
+</nav>
 
 <!--
   Changement de droits decide par un administrateur pendant la session.

@@ -604,6 +604,49 @@ td.actions { text-align: right; white-space: nowrap; }
 .auth-lead { font-size: 15px; color: var(--muted); line-height: 1.5; margin: 0 0 28px 0; }
 .auth-foot { margin-top: 24px; text-align: center; font-size: 12px; color: var(--faint); line-height: 1.6; }
 
+/* Bascule entre le cote moniteur et l'administration. Deux onglets de meme
+   largeur : on lit d'un coup d'oeil ou l'on se trouve, et l'autre cote est a un
+   clic, au meme endroit sur toutes les pages. */
+
+.side-switch {
+    max-width: 1120px;
+    margin: 12px auto 0 auto;
+    padding: 0 16px;
+    display: flex;
+    gap: 6px;
+}
+
+.side-switch a,
+.side-switch .side-switch-off {
+    flex: 1 1 0;
+    text-align: center;
+    padding: 9px 14px;
+    border-radius: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.side-switch a:hover { color: var(--text-soft); border-color: var(--border-strong); }
+
+.side-switch a.active {
+    background: var(--accent-dark);
+    border-color: var(--accent-dark);
+    color: var(--accent);
+}
+
+/* Administrateur sans groupe : le cote moniteur n'a rien a montrer. */
+.side-switch .side-switch-off { color: var(--dim); border-style: dashed; cursor: default; }
+
+@media (min-width: 760px) {
+    .side-switch { padding: 0 24px; }
+    .side-switch a,
+    .side-switch .side-switch-off { flex: 0 0 auto; min-width: 170px; }
+}
+
 /* ------------------------------------------------------------ administration */
 
 .admin-nav {
