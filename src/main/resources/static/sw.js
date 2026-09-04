@@ -4,7 +4,14 @@
      - pages : réseau d'abord, puis cache, puis la page « hors ligne » ;
      - requêtes POST : jamais interceptées, elles doivent atteindre le serveur. */
 
-const CACHE = 'presences-v1';
+/* Le nom du cache est une version : le changer vide entierement l'ancien au
+   prochain demarrage. Il faut le faire quand une ressource cesse d'etre servie
+   sous la meme URL — les gabarits demandent desormais /js/app.js et
+   /css/app.css avec un parametre de version, et les anciennes entrees sans
+   parametre resteraient sinon indefiniment, la strategie etant « cache
+   d'abord ». C'est ainsi qu'un correctif JavaScript peut n'atteindre jamais
+   ceux qui ont deja installe l'application. */
+const CACHE = 'presences-v2';
 
 const PRECACHE = [
     '/css/app.css',

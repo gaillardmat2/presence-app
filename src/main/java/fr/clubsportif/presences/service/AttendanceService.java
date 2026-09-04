@@ -215,6 +215,73 @@ public class AttendanceService {
         setMonitorStatus(session, monitor.getId(), status, reason, monitor, inAdvance);
     }
 
+    // -------------------------------------------------------- saisie groupee
+
+    private static final String PREFIXE_ELEVE = "eleve_";
+    private static final String PREFIXE_MONITEUR = "moniteur_";
+
+    /**
+     * Ecriture de toute la feuille en un envoi, a la validation.
+     *
+     * Le navigateur retient les statuts touches et les poste avec la
+     * validation, sous la forme {@code eleve_12=PRESENT} ou
+     * {@code moniteur_3=ABSENT}. Les lignes non touchees ne sont pas
+     * transmises, et ne sont donc pas ecrites — exactement comme lorsque chaque
+     * bouton envoyait sa propre requete.
+     *
+     * Les parametres qui ne portent pas l'un des deux prefixes sont ignores :
+     * {@code groupe} voyage dans le meme formulaire.
+     *
+     * @return le nombre de lignes ecrites
+     */
+    @Transactional
+    public int applyBatch(TrainingSession session, Map<String, String> saisies,
+                          Monitor author, boolean inAdvance) {
+        requireEditable(session);
+        int lignes = 0;
+
+        for (Map.Entry<String, String> saisie : saisies.entrySet()) {
+            String cle = saisie.getKey();
+            if (cle.startsWith(PREFIXE_ELEVE)) {
+                setStudentStatus(session, identifiant(cle, PREFIXE_ELEVE),
+                        statutEleve(saisie.getValue()), null, author);
+                lignes++;
+            } else if (cle.startsWith(PREFIXE_MONITEUR)) {
+                setMonitorStatus(session, identifiant(cle, PREFIXE_MONITEUR),
+                        statutMoniteur(saisie.getValue()), null, author, inAdvance);
+                lignes++;
+            }
+        }
+        return lignes;
+    }
+
+    private Long identifiant(String cle, String prefixe) {
+        try {
+            return Long.valueOf(cle.substring(prefixe.length()));
+        } catch (NumberFormatException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Ligne d'appel illisible : " + cle);
+        }
+    }
+
+    private AttendanceStatus statutEleve(String valeur) {
+        try {
+            return AttendanceStatus.valueOf(valeur);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Statut d'eleve inconnu : " + valeur);
+        }
+    }
+
+    private MonitorPresence statutMoniteur(String valeur) {
+        try {
+            return MonitorPresence.valueOf(valeur);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Statut de moniteur inconnu : " + valeur);
+        }
+    }
+
     // ------------------------------------------------------------ validation
 
     @Transactional

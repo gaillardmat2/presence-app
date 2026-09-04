@@ -16,6 +16,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.Map;
 
 /**
  * Feuille d'appel. Un moniteur ne voit que son groupe ; un administrateur peut
@@ -165,17 +166,30 @@ public class AttendanceController {
         return redirectToSheet(date, groupId);
     }
 
+    /**
+     * Validation. Quand le script tient la feuille, les statuts arrivent ici,
+     * en un seul envoi : ils sont ecrits <em>avant</em> de figer la seance, car
+     * une seance validee n'accepte plus de saisie. Sans script, ils ont deja ete
+     * enregistres un par un et la carte de saisies arrive vide — le meme code
+     * couvre les deux cas.
+     */
     @PostMapping("/{date}/valider")
     public String validate(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                            @RequestParam(value = "groupe", required = false) Long groupId,
+                           @RequestParam Map<String, String> saisies,
                            RedirectAttributes redirect) {
 
         TrainingGroup group = resolveGroup(groupId);
         TrainingSession session = attendanceService.getOrCreateSession(group, date);
         Monitor auteur = currentUser.requireMonitor();
+
+        int lignes = attendanceService.applyBatch(session, saisies, auteur, date.isAfter(LocalDate.now()));
         attendanceService.validate(session, auteur);
+
         journal.recordOwn(auteur, "Vous avez valide l'appel du " + date + " pour le groupe " + group.getName() + ".");
-        redirect.addFlashAttribute("info", "Appel valide pour le " + date + ".");
+        redirect.addFlashAttribute("info", lignes == 0
+                ? "Appel valide pour le " + date + "."
+                : "Appel valide pour le " + date + " : " + lignes + " presences enregistrees.");
         return redirectToSheet(date, groupId);
     }
 

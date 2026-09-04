@@ -505,6 +505,11 @@
           <li><p>Connectez-vous avec votre <strong>adresse e-mail</strong> et ce mot de passe.</p></li>
         </ol>
 
+        <div class="callout">
+          <span class="label">Voir ce que vous tapez</span>
+          <p>Tous les champs de mot de passe portent un bouton <strong>Afficher</strong> à leur droite. Sur un téléphone, une majuscule de trop se repère bien plus vite qu'en comptant les points — utilisez-le, surtout au moment de choisir un mot de passe de dix caractères.</p>
+        </div>
+
         <h3>Mot de passe oublié</h3>
         <p>
           Sur la page de connexion, cliquez sur « Mot de passe oublié ». Vous recevez un lien de
@@ -618,10 +623,15 @@
 
         <ol class="steps">
           <li><p>Ouvrez <strong>Appel</strong>. L'application propose le <strong>dimanche de la semaine en cours</strong> — celui qui vient, ou aujourd'hui si l'on est dimanche. Une pastille sous le titre du groupe rappelle où vous en êtes : <em>Semaine en cours</em>, <em>Semaine passée</em>, <em>Il y a 3 semaines</em>. Les flèches <strong>Dimanche précédent</strong> et <strong>Suivant</strong> font défiler les semaines, et le bouton <strong>Cette semaine</strong> vous ramène d'un coup.</p></li>
-          <li><p>Pour chaque élève, touchez le statut qui convient. La saisie est enregistrée <strong>au fur et à mesure</strong>, sans bouton « enregistrer ».</p></li>
+          <li><p>Pour chaque élève, touchez le statut qui convient. La page ne recharge pas et rien ne part encore : les compteurs du haut suivent votre saisie, c'est tout.</p></li>
           <li><p>Faites de même pour les moniteurs présents sur le tapis, vous compris.</p></li>
-          <li><p>Touchez <strong>Valider l'appel</strong>. C'est cette validation qui déclenche le calcul des absences répétées.</p></li>
+          <li><p>Touchez <strong>Valider l'appel</strong>. C'est cette validation qui <strong>enregistre toute la feuille d'un coup</strong>, puis déclenche le calcul des absences répétées.</p></li>
         </ol>
+
+        <div class="callout attention">
+          <span class="label">Rien n'est enregistré avant la validation</span>
+          <p>Toucher un statut ne l'envoie plus au serveur : l'appel entier part en une seule fois, quand vous validez. C'est bien plus rapide au dojo, surtout sur un réseau capricieux — mais cela veut dire que <strong>quitter la page avant d'avoir validé perd la saisie</strong>. Un rappel s'affiche au-dessus du bouton dès la première touche, et le navigateur vous prévient si vous tentez de partir.</p>
+        </div>
 
         <h3>Les quatre statuts</h3>
         <div class="table-scroll">
@@ -1007,6 +1017,21 @@
           <span class="label">Un mot à recopier</span>
           <p>L'écran affiche d'abord le décompte exact de ce qui partirait, puis demande de <strong>recopier le mot EFFACER</strong>. Ce n'est pas une formalité : c'est le temps qu'il faut pour relire la période affichée juste au-dessus. Un mois choisi de travers ne se voit qu'à la relecture.</p>
         </div>
+
+        <h3>Repartir de zéro</h3>
+        <p>
+          Une dernière option, à part des autres : <strong>Remettre la base à zéro</strong>. Elle
+          efface tout le contenu — clubs, groupes, élèves, moniteurs, présences, alertes — et ne
+          garde que les <strong>comptes administrateur système</strong>, avec leur mot de passe,
+          plus les réglages globaux et les sauvegardes. Vous vous reconnectez normalement et
+          l'application vous invite à créer le premier club.
+        </p>
+        <p>
+          C'est fait pour sortir d'une phase de test et démarrer sur des données réelles, pas pour
+          faire le ménage : pour supprimer une période, l'écran précédent est le bon. Comme les
+          autres, elle prend une sauvegarde juste avant, et le mot à recopier est cette fois
+          <strong>REINITIALISER</strong> — plus long, à la mesure de ce qu'il déclenche.
+        </p>
 
         <h3>Passer d'un côté à l'autre</h3>
         <p>

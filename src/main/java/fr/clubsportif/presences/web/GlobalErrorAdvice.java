@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.servlet.support.RequestContextUtils;
 
 import java.util.Map;
@@ -54,6 +55,17 @@ public class GlobalErrorAdvice {
         }
 
         return "sans-groupe";
+    }
+
+    /**
+     * Base neuve ou fraichement remise a zero : il n'y a pas d'erreur, il y a un
+     * premier club a creer. On redirige donc vers l'ecran qui permet de le
+     * faire, avec la phrase qui dit pourquoi on y est.
+     */
+    @ExceptionHandler(NoClubYetException.class)
+    public String handleNoClub(NoClubYetException exception, RedirectAttributes redirect) {
+        redirect.addFlashAttribute("info", exception.getMessage());
+        return "redirect:/admin/clubs";
     }
 
     private void copy(Map<String, ?> flash, Model model, String cle) {

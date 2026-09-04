@@ -11,6 +11,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAdjusters;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -214,5 +215,104 @@ public class DeletionService {
                 scope.label(), auteur, seances, eleves, moniteurs, alertes, filet.getId());
 
         return new DeletionResult(scope, seances, eleves, moniteurs, alertes, filet.getId());
+    }
+
+    // -------------------------------------------------------- reinitialisation
+
+    /** Ce que la remise a zero emporterait, et ce qui resterait. */
+    public record ResetPreview(int clubs,
+                               int groupes,
+                               int eleves,
+                               int seances,
+                               int moniteurs,
+                               int sysadmins) {
+
+        public int total() {
+            return clubs + groupes + eleves + seances + moniteurs;
+        }
+
+        /** Sans compte systeme actif, personne ne pourrait se reconnecter. */
+        public boolean isSurCompte() {
+            return sysadmins > 0;
+        }
+    }
+
+    /** Ce qui a ete remis a zero, et le filet pris avant. */
+    public record ResetResult(int lignes, int sysadmins, Long backupId) {
+    }
+
+    @Transactional(readOnly = true)
+    public ResetPreview resetPreview() {
+        return new ResetPreview(
+                compteSimple("select count(*) from club"),
+                compteSimple("select count(*) from training_group"),
+                compteSimple("select count(*) from student"),
+                compteSimple("select count(*) from training_session"),
+                compteSimple("select count(*) from monitor where sysadmin = false"),
+                compteSimple("select count(*) from monitor where sysadmin = true and enabled = true"));
+    }
+
+    private int compteSimple(String sql) {
+        Integer n = jdbc.queryForObject(sql, Integer.class);
+        return n == null ? 0 : n;
+    }
+
+    /**
+     * Remise a zero : tout le contenu metier part, les comptes systeme restent.
+     *
+     * <p>C'est l'operation la plus destructrice de l'application, et la seule
+     * dont l'interet est de <em>repartir</em> plutot que de nettoyer. Ce qui
+     * survit est choisi pour qu'une reconnexion reste possible et que la base ne
+     * soit pas nue : les administrateurs systeme avec leur mot de passe, les
+     * reglages globaux — seuil d'alerte, durees de validite, qui sont de la
+     * configuration et non des donnees — et bien sur les sauvegardes, sans
+     * lesquelles il n'y aurait pas de retour en arriere.</p>
+     *
+     * <p>Partent en revanche les clubs, les groupes, les eleves, les seances,
+     * les presences, les alertes, les destinataires, les appartenances, les
+     * journaux de compte et les moniteurs non systeme. Les jetons d'invitation
+     * et de reinitialisation partent aussi : ce sont des secrets a duree de vie
+     * courte, et leur cle etrangere bloquerait de toute facon la suppression des
+     * moniteurs.</p>
+     */
+    @Transactional
+    public ResetResult reset(String auteur) {
+        ResetPreview apercu = resetPreview();
+        if (!apercu.isSurCompte()) {
+            throw new IllegalStateException(
+                    "Remise a zero refusee : aucun administrateur systeme actif ne pourrait se reconnecter.");
+        }
+
+        Backup filet = backupService.create(Backup.Origin.BEFORE_DELETION, auteur);
+
+        // L'ordre est celui des cles etrangeres, enfants avant parents. La
+        // reference de monitor vers club est coupee avant, sans quoi aucun club
+        // ne pourrait partir.
+        jdbc.update("update monitor set active_club_id = null");
+
+        int lignes = 0;
+        for (String suppression : List.of(
+                "delete from student_attendance",
+                "delete from monitor_attendance",
+                "delete from alert",
+                "delete from alert_recipient",
+                "delete from account_event",
+                "delete from training_session",
+                "delete from student",
+                "delete from club_membership",
+                "delete from training_group",
+                "delete from invitation_token",
+                "delete from password_reset_token",
+                "delete from monitor_photo where monitor_id in (select id from monitor where sysadmin = false)",
+                "delete from monitor where sysadmin = false",
+                "delete from club")) {
+            lignes += jdbc.update(suppression);
+        }
+
+        log.warn("REMISE A ZERO par {} : {} lignes supprimees, {} comptes systeme conserves. "
+                        + "Sauvegarde {} prise avant.",
+                auteur, lignes, apercu.sysadmins(), filet.getId());
+
+        return new ResetResult(lignes, apercu.sysadmins(), filet.getId());
     }
 }

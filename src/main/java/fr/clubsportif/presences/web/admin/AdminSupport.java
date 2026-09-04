@@ -4,6 +4,7 @@ import fr.clubsportif.presences.domain.Club;
 import fr.clubsportif.presences.repository.ClubRepository;
 import fr.clubsportif.presences.security.AccessGuard;
 import fr.clubsportif.presences.security.CurrentUser;
+import fr.clubsportif.presences.web.NoClubYetException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.ui.Model;
@@ -37,7 +38,10 @@ public class AdminSupport {
         if (clubId == null) {
             List<Club> clubs = clubRepository.findAllByOrderByNameAsc();
             if (clubs.isEmpty()) {
-                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Aucun club n'est encore cree");
+                // Base neuve, ou base remise a zero : ce n'est pas une erreur,
+                // c'est un premier club a creer.
+                throw new NoClubYetException(
+                        "Aucun club n'existe encore. Creez le premier : tout le reste s'y rattache.");
             }
             return clubs.get(0);
         }

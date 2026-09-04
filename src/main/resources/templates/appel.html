@@ -45,15 +45,15 @@
     <!-- Compteurs -->
     <div class="stat-grid" style="margin-bottom: 16px">
         <div class="stat stat-accent">
-            <span class="stat-value" th:text="${sheet.presentCount()}">0</span>
+            <span class="stat-value" id="compte-presents" th:text="${sheet.presentCount()}">0</span>
             <span class="stat-label">Présents</span>
         </div>
         <div class="stat stat-danger">
-            <span class="stat-value" th:text="${sheet.absentCount()}">0</span>
+            <span class="stat-value" id="compte-absents" th:text="${sheet.absentCount()}">0</span>
             <span class="stat-label">Absents</span>
         </div>
         <div class="stat stat-warn">
-            <span class="stat-value" th:text="${sheet.lateCount()}">0</span>
+            <span class="stat-value" id="compte-retards" th:text="${sheet.lateCount()}">0</span>
             <span class="stat-label">Retards</span>
         </div>
     </div>
@@ -111,7 +111,8 @@
                 </div>
 
                 <form method="post" th:action="@{'/appel/' + ${date} + '/moniteur/' + ${row.monitor.id}}"
-                      class="status-group" th:if="${sheet.editable}">
+                      class="status-group" th:if="${sheet.editable}"
+                      th:attr="data-appel='moniteur', data-cible=${row.monitor.id}">
                     <input type="hidden" name="groupe" th:if="${param.groupe}" th:value="${param.groupe}">
                     <button type="submit" name="statut" value="PRESENT"
                             class="status-btn wide" th:classappend="${row.present} ? 'on-present' : ''">Présent</button>
@@ -164,8 +165,15 @@
                     <span class="roster-note" th:if="${row.comment != null}" th:text="${row.comment}">note</span>
                 </div>
 
+                <!--
+                  data-appel n'est pose qu'en saisie ouverte : c'est lui qui dit
+                  au script de grouper la ligne. En mode correction, chaque
+                  bouton reste un envoi immediat — on corrige une ligne, on ne
+                  reprend pas la feuille.
+                -->
                 <form method="post" class="status-group" th:if="${sheet.actionable}"
                       th:classappend="${sheet.correctable} ? 'status-group-correction' : ''"
+                      th:attr="data-appel=${sheet.editable} ? 'eleve' : null, data-cible=${row.student.id}"
                       th:action="${sheet.correctable}
                                  ? @{/appel/{d}/eleve/{s}/corriger(d=${date}, s=${row.student.id})}
                                  : @{/appel/{d}/eleve/{s}(d=${date}, s=${row.student.id})}">
@@ -197,7 +205,13 @@
 
     <!-- Validation -->
     <div class="section" th:if="${sheet.editable and !sheet.students.isEmpty()}">
-        <form method="post" th:action="@{'/appel/' + ${date} + '/valider'}">
+        <!--
+          Cette ligne n'apparait que lorsque le script a pris la main : sans lui,
+          chaque bouton enregistre encore au coup par coup, et annoncer le
+          contraire serait faux.
+        -->
+        <p id="appel-en-attente" class="saisie-en-attente" hidden></p>
+        <form id="form-validation" method="post" th:action="@{'/appel/' + ${date} + '/valider'}">
             <input type="hidden" name="groupe" th:if="${param.groupe}" th:value="${param.groupe}">
             <button class="btn btn-accent btn-lg btn-block" type="submit">VALIDER L'APPEL</button>
         </form>
@@ -211,7 +225,7 @@
 
 <nav th:replace="~{fragments/layout :: bottomnav('appel')}"></nav>
 <div th:replace="~{fragments/layout :: popup}"></div>
-<script src="/js/app.js"></script>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
 
 </body>
 </html>

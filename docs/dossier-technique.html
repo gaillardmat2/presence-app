@@ -447,6 +447,36 @@
           ne demande d'action à personne.
         </p>
 
+        <h3>La feuille part en un seul envoi</h3>
+        <p>
+          Toucher un statut n'envoie plus rien : <code>app.js</code> intercepte les boutons, retient
+          les choix dans la page, et les ajoute au formulaire de validation sous la forme
+          <code>eleve_12=PRESENT</code> / <code>moniteur_3=ABSENT</code>.
+          <code>AttendanceService.applyBatch</code> les écrit <strong>avant</strong> de figer la
+          séance, puisqu'une séance validée n'accepte plus de saisie.
+        </p>
+        <p>
+          C'est une <strong>amélioration progressive</strong>, et la distinction est structurante :
+          le gabarit rend toujours un formulaire par ligne, avec de vrais boutons d'envoi. Sans
+          JavaScript, chaque touche enregistre encore au coup par coup et la validation reçoit une
+          carte de paramètres vide — le même code serveur couvre les deux cas. En mode
+          <em>correction</em> (séance validée, administrateur système), l'attribut
+          <code>data-appel</code> n'est pas posé : on corrige une ligne, on ne reprend pas la feuille,
+          et l'envoi reste immédiat.
+        </p>
+        <p>
+          Deux conséquences ont demandé du travail en plus. Les compteurs du haut sont calculés par
+          le serveur : ils sont recalculés côté client à chaque touche, sinon ils décriraient la
+          feuille telle qu'elle était à l'ouverture. Et la saisie devient perdable : un rappel
+          apparaît dès la première touche, et un <code>beforeunload</code> retient le départ.
+        </p>
+
+        <div class="callout attention">
+          <span class="label">Le service worker aurait enterré ce correctif</span>
+          <p>Le service worker sert <code>/css/</code>, <code>/js/</code> et <code>/icons/</code> en <strong>cache d'abord</strong>, sans jamais revalider. Les gabarits demandaient <code>/js/app.js</code> sans paramètre : pour tout moniteur ayant déjà installé l'application, ce fichier était figé <em>pour de bon</em>, et cette fonctionnalité n'aurait simplement jamais existé chez lui.</p>
+          <p>Les références portent désormais <code>?v=</code> et la version de démarrage, comme la feuille de style depuis l'incident du cache. Le nom du cache passe à <code>presences-v2</code> pour vider en une fois les entrées sans paramètre déjà posées.</p>
+        </div>
+
         <h3>Un retard est une présence</h3>
         <p>
           <code>AttendanceStatus</code> porte un booléen <code>countsAsPresent</code> :
@@ -1045,6 +1075,31 @@
           le temps de relire la période affichée juste au-dessus. Le journal de compte de l'auteur
           garde la trace de l'effacement et le numéro de la sauvegarde préalable.
         </p>
+
+        <h3>La remise à zéro</h3>
+        <p>
+          <code>DeletionService.reset</code> vide tout le contenu métier et <strong>conserve les
+          comptes système</strong> avec leur mot de passe, pour qu'une reconnexion reste possible.
+          Survivent aussi les réglages globaux — seuil d'alerte, durées de validité, qui sont de la
+          configuration et non des données — et les sauvegardes, sans lesquelles il n'y aurait pas
+          de retour en arrière. Le même filet <code>BEFORE_DELETION</code> est pris dans la même
+          transaction.
+        </p>
+        <p>
+          Deux gardes valent d'être notées. L'opération est <strong>refusée s'il ne reste aucun
+          administrateur système actif</strong> : elle mettrait alors tout le monde dehors
+          définitivement. Et <code>monitor.active_club_id</code> est mis à <code>null</code> avant
+          la suppression des clubs — cette référence, seule, empêcherait le moindre club de partir.
+          Les jetons d'invitation et de réinitialisation sont supprimés au passage : ce sont des
+          secrets à durée de vie courte, et leur clé étrangère bloquait de toute façon la
+          suppression des moniteurs — la dette notée plus bas se trouve ici contournée, pas réglée.
+        </p>
+
+        <div class="callout attention">
+          <span class="label">L'impasse qu'une base vide ouvrait</span>
+          <p><code>AdminSupport.resolveClub</code> renvoyait un 404 « Aucun club n'est encore créé » quand la table était vide — ce qui est l'état d'une base neuve <em>et</em> celui d'une base remise à zéro. Tous les écrans d'administration passant par lui, un administrateur venait d'effacer sa base et ne pouvait plus rien faire.</p>
+          <p>Il lève désormais <code>NoClubYetException</code>, que <code>GlobalErrorAdvice</code> traduit en redirection vers la liste des clubs, avec la phrase qui dit pourquoi on y est. Même motif que <code>NoGroupAssignedException</code> : une situation normale n'est pas une erreur technique, et une exception traitée en un seul endroit garantit qu'aucun futur écran ne l'oubliera.</p>
+        </div>
 
         <div class="callout">
           <span class="label">Ce qui reste à faire</span>

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Remettre la base à zéro')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{fragments/adminnav :: nav('systeme')}"></nav>
+
+    <div class="page-head">
+        <div>
+            <div class="overline">Administrateur système</div>
+            <h1>Remettre la base à zéro</h1>
+            <div class="subtitle">
+                Tout effacer sauf les comptes système, pour repartir d'une base propre.
+            </div>
+        </div>
+        <div class="row-inline">
+            <a class="btn btn-outline btn-sm" th:href="@{/admin/systeme/sauvegardes}">Sauvegardes</a>
+        </div>
+    </div>
+
+    <div class="card card-warn section">
+        <div class="card-body">
+            <p style="margin: 0; font-size: 14px; color: var(--text-second); line-height: 1.6">
+                <strong>C'est l'opération la plus destructrice de l'application.</strong>
+                Une sauvegarde est prise automatiquement juste avant, dans la même opération, et
+                la restauration sait tout remettre en place sous les mêmes numéros. Mais ne comptez
+                pas là-dessus pour décider&nbsp;: cette page sert à repartir de zéro, pas à faire
+                le ménage. Pour supprimer une période, l'écran
+                <a th:href="@{/admin/systeme/effacement}">Effacer une période</a> est fait pour ça.
+            </p>
+        </div>
+    </div>
+
+    <!-- Ce qui part -->
+    <div class="card section">
+        <div class="card-head">Ce qui serait effacé</div>
+        <div class="card-body">
+            <div class="stat-grid" style="margin-bottom: 16px">
+                <div class="stat stat-danger">
+                    <span class="stat-value" th:text="${apercu.clubs}">0</span>
+                    <span class="stat-label">Clubs</span>
+                </div>
+                <div class="stat stat-danger">
+                    <span class="stat-value" th:text="${apercu.groupes}">0</span>
+                    <span class="stat-label">Groupes</span>
+                </div>
+                <div class="stat stat-danger">
+                    <span class="stat-value" th:text="${apercu.eleves}">0</span>
+                    <span class="stat-label">Élèves</span>
+                </div>
+                <div class="stat stat-danger">
+                    <span class="stat-value" th:text="${apercu.seances}">0</span>
+                    <span class="stat-label">Séances</span>
+                </div>
+                <div class="stat stat-danger">
+                    <span class="stat-value" th:text="${apercu.moniteurs}">0</span>
+                    <span class="stat-label">Moniteurs non système</span>
+                </div>
+            </div>
+            <p class="hint" style="margin: 0">
+                Partent avec eux&nbsp;: toutes les présences, les alertes et leurs destinataires,
+                les appartenances aux clubs, les journaux de compte, et les liens d'inscription et
+                de réinitialisation encore en circulation.
+            </p>
+        </div>
+    </div>
+
+    <!-- Ce qui reste -->
+    <div class="card card-accent section">
+        <div class="card-head">Ce qui reste</div>
+        <div class="card-body">
+            <div class="stat-grid" style="margin-bottom: 16px">
+                <div class="stat stat-accent">
+                    <span class="stat-value" th:text="${apercu.sysadmins}">0</span>
+                    <span class="stat-label">Comptes système actifs</span>
+                </div>
+            </div>
+            <p class="hint" style="margin: 0">
+                Ces comptes gardent leur mot de passe&nbsp;: vous vous reconnecterez normalement.
+                Restent aussi les <strong>réglages globaux</strong> — seuil d'alerte, durées de
+                validité des liens — qui sont de la configuration et non des données, et bien sûr
+                <strong>toutes les sauvegardes</strong>, sans lesquelles il n'y aurait pas de retour
+                en arrière.
+            </p>
+        </div>
+    </div>
+
+    <!-- Lancement -->
+    <div class="card card-warn section" th:unless="${apercu.surCompte}">
+        <div class="card-body">
+            <p style="margin: 0; font-size: 14px; color: var(--text-second)">
+                <strong>Remise à zéro impossible.</strong> Aucun administrateur système actif ne
+                pourrait se reconnecter ensuite. Désignez-en un d'abord depuis l'écran
+                Administrateurs.
+            </p>
+        </div>
+    </div>
+
+    <div class="card section" th:if="${apercu.surCompte}">
+        <div class="card-head">Confirmer</div>
+        <div class="card-body">
+            <form method="post" th:action="@{/admin/systeme/reinitialisation}" class="form-grid"
+                  onsubmit="return confirm('Dernière vérification : tout le contenu du club va être effacé. Continuer ?');">
+                <div class="field">
+                    <label for="confirmation">
+                        Recopiez <strong th:text="${motDeConfirmation}">REINITIALISER</strong> pour confirmer
+                    </label>
+                    <input id="confirmation" type="text" name="confirmation" autocomplete="off"
+                           th:placeholder="${motDeConfirmation}" required>
+                    <span class="hint">
+                        Le mot est long à dessein. Après validation, vous arriverez sur un écran
+                        vous invitant à créer le premier club.
+                    </span>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-danger btn-lg" type="submit">REMETTRE LA BASE À ZÉRO</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

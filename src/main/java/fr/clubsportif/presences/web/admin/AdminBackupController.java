@@ -221,6 +221,53 @@ public class AdminBackupController {
         return "redirect:/admin/systeme/sauvegardes";
     }
 
+    // -------------------------------------------------------- remise a zero
+
+    /** Plus long que « EFFACER », a la mesure de ce qu'il declenche. */
+    private static final String MOT_DE_REINITIALISATION = "REINITIALISER";
+
+    @GetMapping("/reinitialisation")
+    public String resetPage(Model model) {
+        guard.requireSysadmin();
+        model.addAttribute("apercu", deletionService.resetPreview());
+        model.addAttribute("motDeConfirmation", MOT_DE_REINITIALISATION);
+        return "admin/reinitialisation";
+    }
+
+    @PostMapping("/reinitialisation")
+    public String reset(@RequestParam(value = "confirmation", required = false) String confirmation,
+                        RedirectAttributes redirect) {
+        guard.requireSysadmin();
+
+        if (!MOT_DE_REINITIALISATION.equalsIgnoreCase(confirmation == null ? "" : confirmation.trim())) {
+            redirect.addFlashAttribute("error",
+                    "Remise a zero annulee : le mot de confirmation ne correspond pas.");
+            return "redirect:/admin/systeme/reinitialisation";
+        }
+
+        Monitor auteur = currentUser.requireMonitor();
+        String nom = auteur.getFullName();
+
+        try {
+            DeletionService.ResetResult resultat = deletionService.reset(nom);
+            // Le journal de l'auteur vient d'etre efface avec le reste : cette
+            // ligne est donc la premiere de la base remise a zero, et elle dit
+            // ou retrouver ce qui a ete emporte.
+            journal.recordAdmin(auteur, "Base remise a zero : " + resultat.lignes()
+                    + " lignes supprimees. Sauvegarde prealable n° " + resultat.backupId()
+                    + ", restaurable depuis l'ecran Sauvegardes.");
+            redirect.addFlashAttribute("info",
+                    "Base remise a zero : " + resultat.lignes() + " lignes supprimees, "
+                            + resultat.sysadmins() + " comptes systeme conserves. "
+                            + "Une sauvegarde a ete prise juste avant : elle est en tete de liste.");
+        } catch (RuntimeException e) {
+            redirect.addFlashAttribute("error",
+                    "Remise a zero abandonnee, rien n'a ete modifie. " + e.getMessage());
+            return "redirect:/admin/systeme/reinitialisation";
+        }
+        return "redirect:/admin/systeme/sauvegardes";
+    }
+
     private ResponseEntity<byte[]> csv(String nom, String contenu) {
         return ResponseEntity.ok()
                 .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))

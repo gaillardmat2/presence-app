@@ -55,4 +55,161 @@
     window.addEventListener('offline', updateNetworkBanner);
     updateNetworkBanner();
 
+    // ------------------------------------------------------ mots de passe
+    //
+    // Un bouton pour montrer ce que l'on tape. Ajouté ici plutôt que dans
+    // chaque gabarit : tout champ de mot de passe, présent ou à venir, en
+    // hérite sans qu'on ait à y penser.
+
+    function equiperMotsDePasse() {
+        document.querySelectorAll('input[type=password]').forEach(function (champ) {
+            if (champ.dataset.revelable) {
+                return;
+            }
+            champ.dataset.revelable = 'oui';
+
+            var enveloppe = document.createElement('div');
+            enveloppe.className = 'password-wrap';
+            champ.parentNode.insertBefore(enveloppe, champ);
+            enveloppe.appendChild(champ);
+
+            var bouton = document.createElement('button');
+            bouton.type = 'button';
+            bouton.className = 'password-toggle';
+            bouton.textContent = 'Afficher';
+            bouton.setAttribute('aria-pressed', 'false');
+            bouton.setAttribute('aria-label', 'Afficher le mot de passe');
+
+            bouton.addEventListener('click', function () {
+                var etaitVisible = champ.type === 'text';
+                champ.type = etaitVisible ? 'password' : 'text';
+                bouton.textContent = etaitVisible ? 'Afficher' : 'Masquer';
+                bouton.setAttribute('aria-pressed', etaitVisible ? 'false' : 'true');
+                bouton.setAttribute('aria-label',
+                    etaitVisible ? 'Afficher le mot de passe' : 'Masquer le mot de passe');
+                champ.focus();
+            });
+
+            enveloppe.appendChild(bouton);
+        });
+    }
+
+    equiperMotsDePasse();
+
+    // ------------------------------------------------------------- l'appel
+    //
+    // Sans ce script, chaque bouton de statut est un envoi : la feuille reste
+    // utilisable, simplement plus bavarde. Avec lui, les statuts sont retenus
+    // dans la page et partent tous à la validation, en une seule requête.
+    //
+    // Conséquence assumée, et c'est pourquoi la page le dit : tant qu'on n'a
+    // pas validé, rien n'est en base. D'où le garde-fou au départ de la page.
+
+    var CLASSES = {
+        PRESENT: 'on-present',
+        ABSENT: 'on-absent',
+        LATE: 'on-late',
+        EXCUSED: 'on-excused'
+    };
+
+    function equiperAppel() {
+        var validation = document.getElementById('form-validation');
+        var lignes = document.querySelectorAll('form[data-appel]');
+        if (!validation || !lignes.length) {
+            return;
+        }
+
+        var choix = {};
+        var envoiEnCours = false;
+        var attente = document.getElementById('appel-en-attente');
+
+        function nombreDeChoix() {
+            return Object.keys(choix).length;
+        }
+
+        function annoncer() {
+            if (!attente) {
+                return;
+            }
+            var n = nombreDeChoix();
+            attente.hidden = n === 0;
+            attente.textContent = n === 0 ? '' : (n === 1
+                ? '1 saisie en attente — rien n\'est enregistré tant que vous n\'avez pas validé.'
+                : n + ' saisies en attente — rien n\'est enregistré tant que vous n\'avez pas validé.');
+        }
+
+        // Les compteurs du haut sont calculés par le serveur ; ils doivent
+        // maintenant suivre la saisie, sinon ils décriraient la feuille telle
+        // qu'elle était à l'ouverture.
+        function recompter() {
+            var presents = 0;
+            var absents = 0;
+            var retards = 0;
+            document.querySelectorAll('form[data-appel="eleve"]').forEach(function (ligne) {
+                if (ligne.querySelector('.on-present')) {
+                    presents += 1;
+                } else if (ligne.querySelector('.on-late')) {
+                    retards += 1;
+                } else if (ligne.querySelector('.on-absent') || ligne.querySelector('.on-excused')) {
+                    absents += 1;
+                }
+            });
+            ecrire('compte-presents', presents);
+            ecrire('compte-absents', absents);
+            ecrire('compte-retards', retards);
+        }
+
+        function ecrire(id, valeur) {
+            var element = document.getElementById(id);
+            if (element) {
+                element.textContent = valeur;
+            }
+        }
+
+        lignes.forEach(function (ligne) {
+            var cle = ligne.getAttribute('data-appel') + '_' + ligne.getAttribute('data-cible');
+            var boutons = ligne.querySelectorAll('button[name=statut]');
+
+            boutons.forEach(function (bouton) {
+                bouton.type = 'button';
+                bouton.addEventListener('click', function () {
+                    choix[cle] = bouton.value;
+                    boutons.forEach(function (autre) {
+                        autre.classList.remove('on-present', 'on-absent', 'on-late', 'on-excused');
+                    });
+                    if (CLASSES[bouton.value]) {
+                        bouton.classList.add(CLASSES[bouton.value]);
+                    }
+                    annoncer();
+                    recompter();
+                });
+            });
+        });
+
+        validation.addEventListener('submit', function () {
+            Object.keys(choix).forEach(function (cle) {
+                var champ = document.createElement('input');
+                champ.type = 'hidden';
+                champ.name = cle;
+                champ.value = choix[cle];
+                validation.appendChild(champ);
+            });
+            envoiEnCours = true;
+        });
+
+        // Quitter la page emporterait la saisie. Le navigateur affiche son
+        // propre message ; le nôtre ne servirait qu'à être ignoré.
+        window.addEventListener('beforeunload', function (evenement) {
+            if (envoiEnCours || nombreDeChoix() === 0) {
+                return;
+            }
+            evenement.preventDefault();
+            evenement.returnValue = '';
+        });
+
+        annoncer();
+    }
+
+    equiperAppel();
+
 })();
