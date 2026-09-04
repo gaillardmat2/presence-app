@@ -6,16 +6,15 @@ import fr.clubsportif.presences.domain.TrainingGroup;
 import fr.clubsportif.presences.repository.TrainingGroupRepository;
 import fr.clubsportif.presences.security.AccessGuard;
 import fr.clubsportif.presences.security.CurrentUser;
+import fr.clubsportif.presences.service.AccountJournal;
 import fr.clubsportif.presences.service.AttendanceService;
 import fr.clubsportif.presences.service.StudentService;
 import fr.clubsportif.presences.web.form.StudentForm;
 import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.List;
@@ -33,17 +32,20 @@ public class StudentController {
     private final CurrentUser currentUser;
     private final AccessGuard guard;
     private final TrainingGroupRepository groupRepository;
+    private final AccountJournal journal;
 
     public StudentController(StudentService studentService,
                              AttendanceService attendanceService,
                              CurrentUser currentUser,
                              AccessGuard guard,
-                             TrainingGroupRepository groupRepository) {
+                             TrainingGroupRepository groupRepository,
+                             AccountJournal journal) {
         this.studentService = studentService;
         this.attendanceService = attendanceService;
         this.currentUser = currentUser;
         this.guard = guard;
         this.groupRepository = groupRepository;
+        this.journal = journal;
     }
 
     @GetMapping
@@ -77,6 +79,7 @@ public class StudentController {
             return "eleves/formulaire";
         }
         Student student = studentService.create(form, monitor);
+        journal.recordOwn(monitor, "Vous avez inscrit " + student.getFullName() + " dans le groupe.");
         redirect.addFlashAttribute("info", student.getFullName() + " a ete ajoute au groupe.");
         return "redirect:/eleves";
     }
@@ -130,6 +133,11 @@ public class StudentController {
         boolean moved = !form.getGroupId().equals(student.getGroup().getId());
         studentService.update(id, form);
 
+        Monitor auteur = currentUser.requireMonitor();
+        journal.recordOwn(auteur, moved
+                ? "Vous avez transfere " + student.getFullName() + " vers un autre groupe."
+                : "Vous avez modifie la fiche de " + student.getFullName() + ".");
+
         if (moved) {
             // Apres un transfert, l'eleve ne fait plus partie du groupe du
             // responsable : sa fiche ne lui est plus accessible.
@@ -156,6 +164,8 @@ public class StudentController {
         Student student = studentService.require(id);
         guard.requireOwnGroup(student.getGroup().getId());
         studentService.deactivate(id);
+        journal.recordOwn(currentUser.requireMonitor(),
+                "Vous avez retire " + student.getFullName() + " du groupe.");
         redirect.addFlashAttribute("info", student.getFullName() + " ne fait plus partie du groupe.");
         return "redirect:/eleves";
     }
@@ -163,8 +173,8 @@ public class StudentController {
     private Monitor requireGroupMonitor() {
         Monitor monitor = currentUser.requireMonitor();
         if (monitor.getGroup() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Vous n'etes rattache a aucun groupe");
+            throw new NoGroupAssignedException(
+                    "Vous n'etes rattache a aucun groupe : il n'y a donc aucun eleve a afficher.");
         }
         return monitor;
     }

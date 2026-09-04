@@ -3,15 +3,14 @@ package fr.clubsportif.presences.web;
 import fr.clubsportif.presences.domain.*;
 import fr.clubsportif.presences.security.AccessGuard;
 import fr.clubsportif.presences.security.CurrentUser;
+import fr.clubsportif.presences.service.AccountJournal;
 import fr.clubsportif.presences.service.AttendanceService;
 import fr.clubsportif.presences.service.ClubService;
 import fr.clubsportif.presences.service.SundayCalendar;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
@@ -29,17 +28,20 @@ public class AttendanceController {
     private final CurrentUser currentUser;
     private final AccessGuard guard;
     private final SundayCalendar calendar;
+    private final AccountJournal journal;
 
     public AttendanceController(AttendanceService attendanceService,
                                 ClubService clubService,
                                 CurrentUser currentUser,
                                 AccessGuard guard,
-                                SundayCalendar calendar) {
+                                SundayCalendar calendar,
+                                AccountJournal journal) {
         this.attendanceService = attendanceService;
         this.clubService = clubService;
         this.currentUser = currentUser;
         this.guard = guard;
         this.calendar = calendar;
+        this.journal = journal;
     }
 
     @GetMapping
@@ -102,7 +104,9 @@ public class AttendanceController {
 
         TrainingGroup group = resolveGroup(groupId);
         TrainingSession session = attendanceService.getOrCreateSession(group, date);
-        attendanceService.validate(session, currentUser.requireMonitor());
+        Monitor auteur = currentUser.requireMonitor();
+        attendanceService.validate(session, auteur);
+        journal.recordOwn(auteur, "Vous avez valide l'appel du " + date + " pour le groupe " + group.getName() + ".");
         redirect.addFlashAttribute("info", "Appel valide pour le " + date + ".");
         return redirectToSheet(date, groupId);
     }
@@ -119,8 +123,8 @@ public class AttendanceController {
         if (groupId == null) {
             Monitor monitor = currentUser.requireMonitor();
             if (monitor.getGroup() == null) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "Vous n'etes rattache a aucun groupe");
+                throw new NoGroupAssignedException(
+                        "Vous n'etes rattache a aucun groupe : l'appel n'a pas encore de sens pour vous.");
             }
             return monitor.getGroup();
         }

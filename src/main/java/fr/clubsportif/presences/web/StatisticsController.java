@@ -51,9 +51,8 @@ public class StatisticsController {
         Monitor monitor = currentUser.requireMonitor();
         TrainingGroup group = resolve(monitor, groupId);
         if (group == null) {
-            model.addAttribute("message",
+            throw new NoGroupAssignedException(
                     "Vous n'etes rattache a aucun groupe : il n'y a pas de statistiques a afficher.");
-            return "sans-groupe";
         }
 
         guard.requireStatisticsAccess(group.getId());
@@ -76,7 +75,8 @@ public class StatisticsController {
         Monitor monitor = currentUser.requireMonitor();
         Club club = monitor.getClub();
         if (club == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Aucun club rattache a votre compte");
+            throw new NoGroupAssignedException(
+                    "Aucun club n'est rattache a votre compte : les statistiques ne sont pas disponibles.");
         }
 
         model.addAttribute("stats", statistics.forClub(club, weeks));

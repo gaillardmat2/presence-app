@@ -27,6 +27,7 @@ public class MonitorService {
     private final MonitorAttendanceRepository monitorAttendanceRepository;
     private final AccountService accountService;
     private final AccessGuard guard;
+    private final AccountJournal journal;
 
     public MonitorService(MonitorRepository monitorRepository,
                           ClubRepository clubRepository,
@@ -35,7 +36,8 @@ public class MonitorService {
                           PasswordResetTokenRepository resetRepository,
                           MonitorAttendanceRepository monitorAttendanceRepository,
                           AccountService accountService,
-                          AccessGuard guard) {
+                          AccessGuard guard,
+                          AccountJournal journal) {
         this.monitorRepository = monitorRepository;
         this.clubRepository = clubRepository;
         this.groupRepository = groupRepository;
@@ -44,6 +46,7 @@ public class MonitorService {
         this.monitorAttendanceRepository = monitorAttendanceRepository;
         this.accountService = accountService;
         this.guard = guard;
+        this.journal = journal;
     }
 
     @Transactional(readOnly = true)
@@ -114,8 +117,24 @@ public class MonitorService {
             monitor.setClub(club);
             monitor.setGroup(null);
         }
+        String identiteAvant = identite(monitor);
         apply(form, monitor, email);
-        return monitorRepository.save(monitor);
+        Monitor enregistre = monitorRepository.save(monitor);
+
+        // Role, club, groupe et responsabilite sont annonces par
+        // AccountChangeFilter des la requete suivante du moniteur concerne.
+        // Restent les coordonnees, qu'il n'a pas modifiees lui-meme : sans cette
+        // ligne, il verrait son adresse changer sans savoir pourquoi.
+        if (!identite(enregistre).equals(identiteAvant)) {
+            journal.recordAdmin(enregistre, "Vos coordonnees ont ete modifiees depuis l'administration.");
+        }
+        return enregistre;
+    }
+
+    /** Empreinte des champs d'identite, pour detecter une retouche par un tiers. */
+    private String identite(Monitor monitor) {
+        return monitor.getFirstName() + "|" + monitor.getLastName()
+                + "|" + monitor.getEmail() + "|" + monitor.getPhone();
     }
 
     /** Renvoi d'un lien d'inscription depuis l'administration. */
@@ -130,8 +149,18 @@ public class MonitorService {
     public void setEnabled(Long id, boolean enabled) {
         Monitor monitor = require(id);
         guard.requireClubAccess(monitor.getClub().getId());
+        boolean avant = monitor.isEnabled();
         monitor.setEnabled(enabled);
         monitorRepository.save(monitor);
+
+        // Un compte desactive est deconnecte : la ligne ne sera lue qu'a la
+        // reactivation. Elle est ecrite quand meme, pour que l'historique soit
+        // complet une fois l'acces rendu.
+        if (avant != enabled) {
+            journal.recordAdmin(monitor, enabled
+                    ? "Votre compte a ete reactive."
+                    : "Votre compte a ete desactive.");
+        }
     }
 
     /**

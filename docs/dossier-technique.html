@@ -270,8 +270,6 @@
 </style>
 </head>
 <body>
-
-
 <div class="wrap">
 
   <header class="masthead">
@@ -303,6 +301,8 @@
         <li><a href="#comptes">Comptes et jetons</a></li>
         <li><a href="#config">Variables d'environnement</a></li>
         <li><a href="#mail">Envoi des e-mails</a></li>
+        <li><a href="#sans-groupe">Comptes sans groupe</a></li>
+        <li><a href="#journal">Journal de compte</a></li>
         <li><a href="#deploiement">Déploiement</a></li>
         <li><a href="#local">Développement local</a></li>
         <li><a href="#decisions">Journal des décisions</a></li>
@@ -346,7 +346,7 @@
         <div class="layers">
           <div><code>domain/</code><p>Entités JPA et énumérations. Les règles qui appartiennent à une donnée vivent ici : <code>Student.isContactComplete()</code>, <code>AttendanceStatus.isCountsAsPresent()</code>.</p></div>
           <div><code>repository/</code><p>Interfaces Spring Data, une par entité.</p></div>
-          <div><code>service/</code><p>Règles métier : <code>AttendanceService</code>, <code>AlertService</code>, <code>AccountService</code>, <code>SundayCalendar</code>, <code>SettingsService</code>, <code>MailService</code>.</p></div>
+          <div><code>service/</code><p>Règles métier : <code>AttendanceService</code>, <code>AlertService</code>, <code>AccountService</code>, <code>SundayCalendar</code>, <code>SettingsService</code>, <code>MailService</code>, <code>AccountJournal</code>.</p></div>
           <div><code>security/</code><p><code>AccessGuard</code> centralise <em>toutes</em> les règles d'accès, <code>CurrentUser</code> expose le moniteur connecté.</p></div>
           <div><code>web/</code><p>Contrôleurs moniteur : appel, élèves, alertes, registre, disponibilités.</p></div>
           <div><code>web/admin/</code><p>Contrôleurs d'administration, tous sous <code>/admin</code>.</p></div>
@@ -379,6 +379,7 @@
               <tr><td><code>InvitationToken</code></td><td>Lien d'activation</td><td>Rattaché à un moniteur</td></tr>
               <tr><td><code>PasswordResetToken</code></td><td>Lien de réinitialisation</td><td>Rattaché à un moniteur</td></tr>
               <tr><td><code>MonitorPhoto</code></td><td>Photo de profil</td><td>Table dediee, cle primaire partagee avec <code>monitor</code>, sans relation JPA</td></tr>
+              <tr><td><code>AccountEvent</code></td><td>Ligne du journal de compte</td><td>Référence un moniteur par identifiant, sans relation JPA</td></tr>
               <tr><td><code>SystemSetting</code></td><td>Paramètre global</td><td>Clé / valeur, modifiable par le sysadmin</td></tr>
             </tbody>
           </table>
@@ -386,9 +387,8 @@
 
         <div class="callout attention">
           <span class="label">Migrations</span>
-          <p>En production, le schéma vient de <code>db/migration/V1__schema.sql</code> et Hibernate se contente de le <strong>valider</strong> (<code>ddl-auto: validate</code>). Toute modification d'entité doit donc s'accompagner d'une nouvelle migration, sinon le démarrage échoue. <code>V2__photo_de_profil.sql</code> ajoute <code>monitor.photo_updated_at</code> et la table <code>monitor_photo</code> ; <code>V3__statistiques_tous_groupes.sql</code> ajoute <code>monitor.stats_all_groups</code>.</p>
+          <p>En production, le schéma vient de <code>db/migration/V1__schema.sql</code> et Hibernate se contente de le <strong>valider</strong> (<code>ddl-auto: validate</code>). Toute modification d'entité doit donc s'accompagner d'une nouvelle migration, sinon le démarrage échoue. <code>V2__photo_de_profil.sql</code> ajoute <code>monitor.photo_updated_at</code> et la table <code>monitor_photo</code> ; <code>V3__statistiques_tous_groupes.sql</code> ajoute <code>monitor.stats_all_groups</code> ; <code>V4__journal_de_compte.sql</code> crée la table <code>account_event</code> ; <code>V5__notifications_vues.sql</code> ajoute <code>monitor.notifications_seen_at</code>.</p>
         </div>
-      </section>
 
         <h3>Stockage des photos de profil</h3>
         <p>
@@ -411,6 +411,8 @@
           compte sur une base hébergée en offre gratuite. Le fond est rempli en blanc avant encodage
           JPEG, sinon les zones transparentes d'un PNG ressortiraient en noir.
         </p>
+
+      </section>
 
       <section id="regles">
         <h2 class="section">Règles métier</h2>
@@ -666,6 +668,31 @@
           <p>Ce blocage vise le port, pas le fournisseur : Brevo et Gmail échouent exactement pareil sur 587. Seul un port non standard passe, ou l'API HTTPS. Un plan payant Render lève la restriction.</p>
         </div>
 
+        <h3>Accusés d'envoi</h3>
+        <p>
+          Exigence fonctionnelle : un envoi d'e-mail ne doit jamais passer silencieusement.
+          Plutôt que d'ajouter un message dans chaque contrôleur — ce qu'on finirait par oublier
+          quelque part — <code>MailService</code> dépose l'issue de <strong>chaque</strong> envoi dans
+          <code>MailReceipts</code>, qui la stocke en session ; <code>GlobalModelAdvice</code> la
+          consomme sur le GET suivant et le gabarit l'affiche.
+        </p>
+        <p>
+          L'issue est un triplet <code>SENT</code> / <code>SIMULATED</code> / <code>FAILED</code>, et
+          le message le reflète honnêtement : un échec s'affiche en rouge. Auparavant
+          <code>MailService</code> avalait les erreurs, et l'administration annonçait
+          « Lien d'inscription renvoyé » même quand rien n'était parti.
+        </p>
+        <p>
+          Une seule exception, volontaire : la <strong>réinitialisation de mot de passe</strong> passe
+          par <code>send(..., announce = false)</code>. Confirmer l'envoi révélerait qu'un compte
+          existe pour cette adresse, ce que la page neutralise justement par ailleurs.
+        </p>
+        <p>
+          Les envois hors requête web — le contrôle hebdomadaire d'alertes — n'ont personne à
+          prévenir : <code>RequestContextHolder</code> ne renvoyant aucune requête, l'enregistrement
+          est ignoré.
+        </p>
+
         <h3>Deux pièges côté Brevo</h3>
         <ul class="plain">
           <li>L'adresse dans <code>MAIL_FROM</code> doit être un <strong>expéditeur vérifié</strong> dans le compte Brevo, sinon l'envoi est refusé.</li>
@@ -678,6 +705,102 @@
           bloquaient près de deux minutes en gardant une connexion à la base, ce qui épuisait le pool
           HikariCP (5 connexions) et faisait échouer des requêtes sans rapport.
         </p>
+      </section>
+
+      <section id="sans-groupe">
+        <h2 class="section">Comptes sans groupe</h2>
+        <p class="section-note">L'état initial de tout moniteur, et la seule impasse fonctionnelle qui restait.</p>
+
+        <p>
+          Un moniteur fraîchement créé n'a pas de groupe. Les écrans qui n'ont aucun sens dans cet état
+          levaient un <code>ResponseStatusException(BAD_REQUEST)</code> : l'utilisateur tombait sur une
+          page d'erreur technique, sans explication ni recours.
+        </p>
+        <p>
+          Ils lèvent désormais <code>NoGroupAssignedException</code>, traitée en un seul endroit par
+          <code>GlobalErrorAdvice</code>, qui affiche la page <code>sans-groupe</code>. Le choix d'une
+          exception plutôt que d'un retour de méthode est délibéré : les contrôleurs la lèvent depuis
+          des méthodes utilitaires profondes, et <strong>aucun futur écran ne peut oublier de traiter
+          le cas</strong>.
+        </p>
+        <p>
+          Depuis cette page, <code>AssignmentRequestController</code> envoie une demande de
+          rattachement aux administrateurs système, plus ceux du club si le moniteur en a déjà un,
+          dédoublonnés. Un marqueur de session empêche qu'un double clic parte deux fois.
+        </p>
+
+        <div class="callout attention">
+          <span class="label">Piège rencontré</span>
+          <p>Une vue rendue depuis un <code>@ExceptionHandler</code> ne reçoit <strong>ni</strong> les attributs de <code>GlobalModelAdvice</code>, <strong>ni</strong> les messages flash. <code>GlobalErrorAdvice</code> recopie donc explicitement <code>me</code>, le flash et l'accusé d'envoi — sans quoi la confirmation n'apparaîtrait jamais sur la page depuis laquelle la demande part.</p>
+        </div>
+      </section>
+
+      <section id="journal">
+        <h2 class="section">Journal de compte</h2>
+        <p class="section-note"><code>AccountJournal</code>, table <code>account_event</code>, affiché sous la cloche et sur <code>/mon-profil</code>.</p>
+
+        <p>
+          Les messages flash et le bandeau de changement de droits sont <strong>fugaces</strong> : ils
+          disparaissent au changement de page. La demande était qu'une modification — subie ou faite
+          par le moniteur lui-même — laisse une confirmation <strong>sur son profil</strong>. Cela
+          impose une trace persistante ; d'où une table plutôt qu'un attribut de session.
+        </p>
+
+        <p>Chaque ligne porte une origine, et la distinction compte pour le lecteur :</p>
+        <ul class="plain">
+          <li><code>SELF</code>&nbsp;: ce que le moniteur a fait lui-même — coordonnées, photo, appel validé, élève inscrit, modifié, transféré ou retiré, présence déclarée, mot de passe choisi ou réinitialisé ;</li>
+          <li><code>ADMIN</code>&nbsp;: ce qu'il a subi — rôle, club, groupe, responsabilité, accès aux statistiques, coordonnées retouchées depuis l'administration, compte activé ou désactivé.</li>
+        </ul>
+
+        <p>
+          Les événements <code>ADMIN</code> de droits sont écrits par <code>AccountChangeFilter</code>,
+          au moment même où il constate l'écart entre l'instantané de session et la base : les phrases
+          affichées dans le bandeau et celles du journal sont donc les mêmes, produites une seule fois.
+          Les retouches de coordonnées et les (dés)activations, elles, sont consignées par
+          <code>MonitorService</code> — le filtre ne les annonce pas, faute de pouvoir distinguer une
+          modification par un tiers d'une modification par le moniteur lui-même.
+        </p>
+
+        <p>
+          <code>AccountEvent</code> n'a <strong>aucune relation JPA</strong> vers <code>Monitor</code>,
+          pour la même raison que <code>MonitorPhoto</code>&nbsp;: cette entité est rechargée à chaque
+          requête par le filtre de sécurité, et une collection attachée la ferait grossir d'autant. La
+          clé étrangère existe en base, avec <code>on delete cascade</code>.
+        </p>
+
+        <p>
+          Cinquante lignes sont conservées par moniteur, quinze affichées. La purge est faite
+          <strong>à l'écriture</strong> plutôt que par une tâche planifiée : son coût est négligeable,
+          et cela évite un mécanisme de plus à surveiller.
+        </p>
+
+        <h3>Sous la cloche, et l'état « non lu »</h3>
+        <p>
+          Le journal est repris en tête de <code>/alertes</code>, l'écran de la cloche, dans une
+          section <strong>Mon compte</strong> distincte des <strong>Alertes de mon groupe</strong>. Les
+          deux natures ne se traitent pas pareil — un événement de compte se lit, une alerte se
+          traite, avec ses boutons « lue » et « traitée » — et les fondre dans un flux unique aurait
+          donné des cartes aux actions incohérentes.
+        </p>
+        <p>
+          L'état « non lu » ne vit pas sur la ligne mais sur le moniteur :
+          <code>monitor.notifications_seen_at</code>. Tout événement postérieur est neuf. Une seule
+          date remplace une colonne d'état par ligne et un balayage de mise à jour ; en contrepartie,
+          on ne peut pas marquer un seul événement comme lu — ce qui n'aurait pas de sens ici.
+        </p>
+        <p>
+          La pastille de la cloche additionne les alertes non lues et les événements non vus. Comme
+          <code>GlobalModelAdvice</code> la calcule <strong>avant</strong> l'exécution du contrôleur,
+          <code>AlertController</code> réécrit <code>unreadAlerts</code> après avoir appelé
+          <code>markSeen</code> : sans cela, la cloche annoncerait encore des nouveautés sur l'écran
+          qui vient de les afficher. La vue reçoit aussi <code>seenBefore</code>, la date <em>d'avant</em>
+          la mise à jour, seule façon de marquer les lignes neuves sur la page qui les efface.
+        </p>
+
+        <div class="callout">
+          <span class="label">Ajouter un événement</span>
+          <p>Une seule ligne&nbsp;: <code>journal.recordOwn(moniteur, "…")</code> ou <code>journal.recordAdmin(moniteur, "…")</code>. Les messages sont écrits à la deuxième personne (« Vous avez… »), puisqu'ils ne sont lus que par la personne concernée, et tronqués à 300 caractères.</p>
+        </div>
       </section>
 
       <section id="deploiement">
@@ -762,6 +885,10 @@ mvn spring-boot:run
             <p>L'alternative — expirer la session à chaque changement — était plus simple mais interrompait un moniteur en plein appel. Le rafraîchissement en place coûte un chargement par requête, déjà payé ailleurs, et permet d'expliquer le changement à l'intéressé.</p>
           </div>
           <div>
+            <h4>Journal de compte en base plutôt qu'en session</h4>
+            <p>Une confirmation « sur le profil » doit survivre au changement de page, ce qu'un message de session ne fait pas. Le prix est une table de plus, bornée à cinquante lignes par moniteur et purgée à l'écriture.</p>
+          </div>
+          <div>
             <h4>Schéma figé en production, généré en développement</h4>
             <p>Flyway et <code>validate</code> en production pour éviter toute modification implicite ; <code>update</code> en développement pour itérer vite. Le prix à payer est une migration à écrire à chaque changement d'entité.</p>
           </div>
@@ -808,6 +935,5 @@ mvn spring-boot:run
   </footer>
 
 </div>
-
 </body>
 </html>

@@ -48,14 +48,23 @@ public class MailService {
 
     private final ObjectProvider<JavaMailSender> mailSenderProvider;
     private final AppProperties properties;
+    private final MailReceipts receipts;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(CONNECT_TIMEOUT)
             .build();
 
-    public MailService(ObjectProvider<JavaMailSender> mailSenderProvider, AppProperties properties) {
+    public MailService(ObjectProvider<JavaMailSender> mailSenderProvider,
+                       AppProperties properties,
+                       MailReceipts receipts) {
         this.mailSenderProvider = mailSenderProvider;
         this.properties = properties;
+        this.receipts = receipts;
+    }
+
+    /** Issue d'un envoi. SIMULATED : l'envoi est desactive, le message part dans les journaux. */
+    public enum Outcome {
+        SENT, SIMULATED, FAILED
     }
 
     public void sendInvitation(Monitor monitor, String token) {
@@ -89,7 +98,8 @@ public class MailService {
 
                 L'application Presences
                 """.formatted(monitor.getFirstName(), link);
-        send(monitor.getEmail(), "Reinitialisation de votre mot de passe", body);
+        // Discret : confirmer l'envoi revelerait qu'un compte existe pour cette adresse.
+        send(monitor.getEmail(), "Reinitialisation de votre mot de passe", body, false);
     }
 
     /**
@@ -142,19 +152,65 @@ public class MailService {
         send(recipient, "Absence declaree : " + monitor.getFullName(), body);
     }
 
-    private void send(String to, String subject, String body) {
-        if (to == null || to.isBlank()) {
+    /**
+     * Demande de rattachement emise par un moniteur sans groupe. Le destinataire
+     * a tout ce qu'il faut pour agir sans avoir a rechercher qui a ecrit.
+     */
+    public void sendAssignmentRequest(Monitor requester, List<String> recipients, String note) {
+        if (recipients == null || recipients.isEmpty()) {
+            log.warn("Demande de rattachement de {} : aucun administrateur a prevenir", requester.getEmail());
             return;
         }
+        String body = """
+                %s (%s) n'est rattache a aucun groupe et demande a l'etre.
+
+                Telephone : %s
+                Club actuel : %s
+
+                Message laisse par le moniteur :
+                %s
+
+                Ouvrez Administration > Moniteurs pour lui attribuer un club et un groupe.
+
+                L'application Presences
+                """.formatted(
+                requester.getFullName(),
+                requester.getEmail(),
+                blankToDash(requester.getPhone()),
+                requester.getClub() == null ? "aucun" : requester.getClub().getName(),
+                blankToDash(note));
+
+        for (String recipient : recipients) {
+            send(recipient, "Demande de rattachement : " + requester.getFullName(), body);
+        }
+    }
+
+    private Outcome send(String to, String subject, String body) {
+        return send(to, subject, body, true);
+    }
+
+    /**
+     * @param announce faux pour un envoi qui ne doit pas etre confirme a l'ecran.
+     *                 Cas unique : la reinitialisation de mot de passe, ou annoncer
+     *                 l'envoi revelerait qu'un compte existe pour cette adresse.
+     */
+    private Outcome send(String to, String subject, String body, boolean announce) {
+        if (to == null || to.isBlank()) {
+            return Outcome.FAILED;
+        }
+        Outcome outcome;
         if (!properties.getMail().isEnabled()) {
             log.info("[MAIL SIMULE] a={} sujet={}\n{}", to, subject, body);
-            return;
-        }
-        if (hasApiKey()) {
-            sendViaBrevoApi(to, subject, body);
+            outcome = Outcome.SIMULATED;
+        } else if (hasApiKey()) {
+            outcome = sendViaBrevoApi(to, subject, body);
         } else {
-            sendViaSmtp(to, subject, body);
+            outcome = sendViaSmtp(to, subject, body);
         }
+        if (announce) {
+            receipts.record(outcome);
+        }
+        return outcome;
     }
 
     private boolean hasApiKey() {
@@ -163,7 +219,7 @@ public class MailService {
     }
 
     /** Envoi par l'API HTTP de Brevo (POST /v3/smtp/email). */
-    private void sendViaBrevoApi(String to, String subject, String body) {
+    private Outcome sendViaBrevoApi(String to, String subject, String body) {
         try {
             ObjectNode payload = objectMapper.createObjectNode();
 
@@ -190,6 +246,7 @@ public class MailService {
 
             if (response.statusCode() / 100 == 2) {
                 log.info("[MAIL] envoye a {} via l'API Brevo : {}", to, subject);
+                return Outcome.SENT;
             } else {
                 // La reponse de Brevo contient le motif exact (cle invalide, expediteur non verifie...).
                 log.error("[MAIL] l'API Brevo a refuse l'envoi a {} (HTTP {}) : {}",
@@ -202,14 +259,15 @@ public class MailService {
             // Un echec d'envoi ne doit jamais faire echouer l'action metier.
             log.error("[MAIL] echec d'envoi a {} via l'API Brevo : {}", to, ex.getMessage());
         }
+        return Outcome.FAILED;
     }
 
     /** Envoi SMTP classique, utilise quand aucune cle d'API n'est configuree. */
-    private void sendViaSmtp(String to, String subject, String body) {
+    private Outcome sendViaSmtp(String to, String subject, String body) {
         JavaMailSender sender = mailSenderProvider.getIfAvailable();
         if (sender == null) {
             log.warn("[MAIL] app.mail.enabled=true mais ni cle d'API ni JavaMailSender configures. Message non envoye a {}", to);
-            return;
+            return Outcome.FAILED;
         }
         try {
             SimpleMailMessage message = new SimpleMailMessage();
@@ -219,9 +277,11 @@ public class MailService {
             message.setText(body);
             sender.send(message);
             log.info("[MAIL] envoye a {} par SMTP : {}", to, subject);
+            return Outcome.SENT;
         } catch (Exception ex) {
             log.error("[MAIL] echec d'envoi SMTP a {} : {}", to, ex.getMessage());
         }
+        return Outcome.FAILED;
     }
 
     private String clubName(Monitor monitor) {

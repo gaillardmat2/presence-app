@@ -16,6 +16,29 @@
     </div>
 
     <!--
+      Journal de compte. Placé avant les formulaires : c'est la confirmation que
+      le moniteur vient chercher après un enregistrement ou un changement décidé
+      par l'administration.
+    -->
+    <div class="card" style="margin-bottom: 16px">
+        <div class="card-head">Journal de mon compte</div>
+        <div class="card-body">
+            <p class="empty" th:if="${events == null or events.isEmpty()}" style="margin: 0">
+                Aucun changement enregistré pour l'instant.
+            </p>
+            <ol class="journal" th:if="${events != null and !events.isEmpty()}">
+                <li th:each="event : ${events}" class="journal-row"
+                    th:classappend="${event.origin.name() == 'ADMIN'} ? ' journal-admin' : ''">
+                    <span class="journal-origin" th:text="${event.origin.label}">Vous</span>
+                    <span class="journal-message" th:text="${event.message}">Message</span>
+                    <span class="journal-date"
+                          th:text="${#temporals.format(event.createdAt, 'dd/MM/yyyy HH:mm')}">date</span>
+                </li>
+            </ol>
+        </div>
+    </div>
+
+    <!--
       Un seul formulaire pour les coordonnées et la photo : le moniteur remplit
       ce qu'il veut et valide une fois. enctype multipart est indispensable au
       dépôt de fichier.

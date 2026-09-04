@@ -80,6 +80,15 @@ public class Monitor {
     @Column(name = "photo_updated_at")
     private Instant photoUpdatedAt;
 
+    /**
+     * Derniere ouverture de l'ecran des notifications. Tout evenement de compte
+     * posterieur est considere comme non lu, et compte dans la pastille de la
+     * cloche. Null tant que le moniteur n'a jamais ouvert l'ecran : tout est
+     * alors nouveau.
+     */
+    @Column(name = "notifications_seen_at")
+    private Instant notificationsSeenAt;
+
     public String getFullName() {
         return firstName + " " + lastName;
     }

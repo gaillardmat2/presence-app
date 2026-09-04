@@ -87,7 +87,11 @@
         <circle cx="12" cy="12" r="9"></circle>
         <path d="M12 8h.01M11 12h1v4h1"></path>
     </svg>
-    <p th:text="${accountNotice}">Vos droits ont changé.</p>
+    <p>
+        <span th:text="${accountNotice}">Vos droits ont changé.</span>
+        <!-- Le bandeau disparaît à la page suivante ; le journal, lui, reste. -->
+        <a th:href="@{/mon-profil}">Voir le journal de mon compte</a>
+    </p>
 </div>
 </th:block>
 
@@ -95,6 +99,13 @@
 <div th:fragment="flash" class="flash-zone">
     <div class="flash flash-ok" th:if="${info}" th:text="${info}"></div>
     <div class="flash flash-error" th:if="${error}" th:text="${error}"></div>
+    <!--
+      Accusé d'envoi produit par MailService : toute action ayant déclenché un
+      e-mail est confirmée ici, sans que le contrôleur ait à y penser.
+    -->
+    <div th:if="${mailReceipt != null}"
+         th:class="${mailReceipt.failure} ? 'flash flash-error' : 'flash flash-mail'"
+         th:text="${mailReceipt.message}"></div>
 </div>
 
 <!-- Navigation basse, visible sur mobile -->

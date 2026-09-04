@@ -11,9 +11,45 @@
     <div class="page-head">
         <div>
             <h1>Notifications</h1>
-            <div class="subtitle">Absences répétées, coordonnées manquantes et absences de moniteurs.</div>
+            <div class="subtitle">Ce qui a changé sur votre compte, et les alertes de votre groupe.</div>
         </div>
     </div>
+
+    <!--
+      Deux natures d'information, deux sections : le journal du compte se lit,
+      les alertes se traitent. Les mélanger dans un flux unique donnerait des
+      cartes aux boutons incohérents.
+    -->
+    <div class="card" style="margin-bottom: 22px">
+        <div class="card-head">Mon compte</div>
+        <div class="card-body">
+
+            <p class="empty" th:if="${accountEvents == null or accountEvents.isEmpty()}" style="margin: 0">
+                Aucun changement sur votre compte pour l'instant.
+            </p>
+
+            <ol class="journal" th:if="${accountEvents != null and !accountEvents.isEmpty()}">
+                <li th:each="event : ${accountEvents}" class="journal-row"
+                    th:classappend="${event.origin.name() == 'ADMIN'} ? ' journal-admin' : ''">
+                    <span class="journal-origin" th:text="${event.origin.label}">Vous</span>
+                    <span class="journal-message">
+                        <span th:text="${event.message}">Message</span>
+                        <span class="pill pill-accent"
+                              th:if="${seenBefore == null or event.createdAt.isAfter(seenBefore)}">Nouveau</span>
+                    </span>
+                    <span class="journal-date"
+                          th:text="${#temporals.format(event.createdAt, 'dd/MM/yyyy HH:mm')}">date</span>
+                </li>
+            </ol>
+
+            <p class="hint" style="margin: 14px 0 0">
+                Ce journal reste consultable à tout moment sur
+                <a th:href="@{/mon-profil}">votre profil</a>, même après lecture.
+            </p>
+        </div>
+    </div>
+
+    <div class="overline" style="margin-bottom: 10px">Alertes de mon groupe</div>
 
     <div class="stack">
         <div class="card" th:each="alert : ${alerts}"
@@ -73,7 +109,7 @@
         </div>
 
         <div class="empty" th:if="${alerts.isEmpty()}">
-            Aucune notification. Vous serez prévenu ici dès qu'un élève de votre groupe cumulera des absences.
+            Aucune alerte. Vous serez prévenu ici dès qu'un élève de votre groupe cumulera des absences.
         </div>
     </div>
 

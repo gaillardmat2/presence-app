@@ -28,5 +28,8 @@ public interface MonitorRepository extends JpaRepository<Monitor, Long> {
 
     List<Monitor> findAllByOrderByLastNameAscFirstNameAsc();
 
+    /** Administrateurs a prevenir d'une demande de rattachement. */
+    List<Monitor> findByRoleAndEnabledTrueOrderByLastNameAsc(Role role);
+
     long countByGroup(TrainingGroup group);
 }

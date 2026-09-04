@@ -229,6 +229,45 @@ a.bar-name:hover { color: var(--accent); }
     cursor: pointer;
 }
 
+/* Journal de compte, sur le profil. Les lignes decidees par l'administration
+   portent l'accent : c'est ce que le moniteur n'a pas choisi lui-meme. */
+
+.journal { list-style: none; margin: 0; padding: 0; }
+
+.journal-row {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 10px;
+    padding: 10px 0 10px 12px;
+    border-left: 2px solid var(--border-strong);
+    border-bottom: 1px solid var(--hairline);
+}
+
+.journal-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.journal-row:first-child { padding-top: 0; }
+.journal-admin { border-left-color: var(--accent); }
+
+.journal-origin {
+    grid-row: 1; grid-column: 1;
+    font-family: var(--cond); font-size: 13px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--faint); white-space: nowrap;
+}
+
+.journal-admin .journal-origin { color: var(--accent); }
+
+.journal-message {
+    grid-row: 1; grid-column: 2;
+    font-size: 15px; color: var(--text-soft); line-height: 1.4;
+}
+
+.journal-message .pill { margin-left: 8px; vertical-align: 1px; }
+
+.journal-date {
+    grid-row: 2; grid-column: 2;
+    font-size: 12px; color: var(--faint);
+}
+
 /* --------------------------------------------------------------- structure */
 
 .container {
@@ -284,6 +323,8 @@ a.bar-name:hover { color: var(--accent); }
 }
 .flash-ok { background: var(--accent-dark); color: var(--accent); border: 1px solid #33501a; }
 .flash-error { background: var(--danger-bg); color: var(--danger-soft); border: 1px solid #4a1d16; }
+/* Accusé d'envoi d'e-mail : informatif, plus discret qu'une confirmation d'action. */
+.flash-mail { background: #0e1b2a; color: #cfe4fb; border: 1px solid #1d3a56; }
 
 /*
   Changement de droits survenu pendant la session. Volontairement plus visible
@@ -306,6 +347,7 @@ a.bar-name:hover { color: var(--accent); }
 
 .account-notice svg { color: var(--info); flex: none; margin-top: 1px; }
 .account-notice p { margin: 0; font-size: 14px; line-height: 1.5; }
+.account-notice a { color: #9ecbff; text-decoration: underline; white-space: nowrap; }
 
 @media (max-width: 1152px) {
     .account-notice { margin-left: 16px; margin-right: 16px; }

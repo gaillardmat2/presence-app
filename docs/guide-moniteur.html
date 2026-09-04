@@ -458,8 +458,6 @@
 </style>
 </head>
 <body>
-
-
 <div class="wrap">
 
   <header class="masthead">
@@ -492,6 +490,7 @@
       <ol>
         <li><a href="#compte">Activer son compte</a></li>
         <li><a href="#telephone">Installer sur téléphone</a></li>
+        <li><a href="#sans-groupe">Si vous n'avez pas de groupe</a></li>
         <li><a href="#roles">Qui voit quoi</a></li>
         <li><a href="#appel">Faire l'appel</a></li>
         <li><a href="#ma-presence">Déclarer sa présence</a></li>
@@ -549,6 +548,32 @@
         <div class="callout">
           <span class="label">Premier chargement lent</span>
           <p>L'hébergement gratuit met le serveur en veille après une période sans visite. Le tout premier accès de la journée peut demander <strong>une cinquantaine de secondes</strong>. Les suivants sont immédiats. Ce n'est pas un blocage : laissez la page charger.</p>
+        </div>
+      </section>
+
+      <section id="sans-groupe">
+        <h2 class="section">Si vous n'avez pas encore de groupe</h2>
+        <p class="section-note">L'état normal d'un compte qui vient d'être créé.</p>
+
+        <p>
+          Un compte tout juste activé n'est rattaché à aucun groupe. Dans cet état, l'appel, la liste
+          des élèves, le registre et les statistiques n'ont rien à afficher : chacun de ces écrans vous
+          amène sur une page qui l'explique, plutôt que sur une erreur.
+        </p>
+        <p>
+          Cette page vous propose un bouton <strong>« Envoyer ma demande »</strong>. Il prévient les
+          administrateurs — les administrateurs système, et ceux de votre club si vous en avez déjà
+          un — en leur transmettant votre nom, votre adresse et votre téléphone. Vous pouvez y joindre
+          une précision : indiquer le groupe que vous encadrez leur fait gagner du temps.
+        </p>
+        <p>
+          Une confirmation s'affiche dès que le message est parti. La demande n'est envoyée qu'une fois
+          par session : un second clic vous rappellera simplement qu'elle est déjà partie.
+        </p>
+
+        <div class="callout">
+          <span class="label">Toujours une confirmation</span>
+          <p>Cette règle vaut partout dans l'application : <strong>chaque fois qu'un e-mail est envoyé</strong> — invitation d'un moniteur, alerte d'absences répétées, déclaration d'absence, demande de rattachement — une confirmation apparaît à l'écran. Et si l'envoi échoue, vous le voyez aussi, en rouge : vous n'êtes jamais laissé à croire qu'un message est parti alors qu'il ne l'est pas.</p>
         </div>
       </section>
 
@@ -667,6 +692,30 @@
           <strong>Retirer ma photo</strong> revient aux initiales à tout moment.
         </p>
 
+        <h3>Le journal de mon compte</h3>
+        <p>
+          En haut de l'écran, un encadré liste <strong>ce qui a changé sur votre compte</strong>, du
+          plus récent au plus ancien : vos enregistrements à vous (coordonnées, photo, appel validé,
+          élève inscrit ou retiré, présence déclarée) et les décisions prises par un administrateur
+          (changement de rôle, de club, de groupe, responsabilité du groupe, compte réactivé).
+        </p>
+        <p>
+          Chaque ligne indique qui en est à l'origine : <strong>Vous</strong> ou
+          <strong>Administration</strong>, ces dernières signalées par un trait de couleur. C'est la
+          réponse à la question « est-ce que ma modification a bien été prise en compte ? » — et,
+          quand un droit change pendant que vous utilisez l'application, le message qui apparaît en
+          haut de page renvoie ici, car lui disparaît à la page suivante.
+        </p>
+        <p>
+          Les quinze dernières lignes sont affichées ; au-delà, les plus anciennes s'effacent d'elles-mêmes.
+        </p>
+        <p>
+          Le même journal apparaît sous la <strong>cloche</strong>, en haut à droite : c'est là que
+          vous verrez arriver les nouveautés, marquées <strong>Nouveau</strong> tant que vous n'avez
+          pas ouvert l'écran. La pastille de la cloche compte les deux à la fois — les changements de
+          votre compte et les alertes de votre groupe. Le profil, lui, garde la trace même une fois lue.
+        </p>
+
         <div class="callout">
           <span class="label">Ce que vous ne pouvez pas changer</span>
           <p>Votre rôle, votre club et votre groupe restent du ressort d'un administrateur. Ils sont affichés en bas de l'écran, pour information. Si l'un d'eux est faux, signalez-le plutôt que de chercher où le corriger.</p>
@@ -757,7 +806,13 @@
 
       <section id="alertes">
         <h2 class="section">Les alertes d'absence</h2>
-        <p class="section-note">Écran <code>Alertes</code>, plus une pop-up à la connexion et un e-mail.</p>
+        <p class="section-note">Écran <code>Notifications</code>, sous la cloche, plus une pop-up à la connexion et un e-mail.</p>
+
+        <p>
+          L'écran de la cloche comporte deux parties : <strong>Mon compte</strong> en haut — le journal
+          décrit plus haut — et <strong>Alertes de mon groupe</strong> en dessous. La distinction est
+          volontaire : les premières se lisent, les secondes se traitent.
+        </p>
 
         <p>
           Quand un élève n'a été présent à <strong>aucune</strong> des trois dernières séances validées de son
@@ -908,6 +963,5 @@
   </footer>
 
 </div>
-
 </body>
 </html>

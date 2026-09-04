@@ -35,19 +35,22 @@ public class AccountService {
     private final PasswordEncoder passwordEncoder;
     private final MailService mailService;
     private final SettingsService settingsService;
+    private final AccountJournal journal;
 
     public AccountService(MonitorRepository monitorRepository,
                           InvitationTokenRepository invitationRepository,
                           PasswordResetTokenRepository resetRepository,
                           PasswordEncoder passwordEncoder,
                           MailService mailService,
-                          SettingsService settingsService) {
+                          SettingsService settingsService,
+                          AccountJournal journal) {
         this.monitorRepository = monitorRepository;
         this.invitationRepository = invitationRepository;
         this.resetRepository = resetRepository;
         this.passwordEncoder = passwordEncoder;
         this.mailService = mailService;
         this.settingsService = settingsService;
+        this.journal = journal;
     }
 
     // ------------------------------------------------------------ invitation
@@ -86,6 +89,7 @@ public class AccountService {
 
         invitation.setUsedAt(Instant.now());
         invitationRepository.save(invitation);
+        journal.recordOwn(monitor, "Vous avez active votre compte et choisi votre mot de passe.");
         log.info("Compte active pour {}", monitor.getEmail());
         return true;
     }
@@ -135,6 +139,7 @@ public class AccountService {
 
         reset.setUsedAt(Instant.now());
         resetRepository.save(reset);
+        journal.recordOwn(monitor, "Vous avez reinitialise votre mot de passe.");
         log.info("Mot de passe reinitialise pour {}", monitor.getEmail());
         return true;
     }

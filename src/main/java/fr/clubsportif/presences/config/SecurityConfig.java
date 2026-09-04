@@ -2,6 +2,7 @@ package fr.clubsportif.presences.config;
 
 import fr.clubsportif.presences.security.AccountChangeFilter;
 import fr.clubsportif.presences.security.MonitorUserDetailsService;
+import fr.clubsportif.presences.service.AccountJournal;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -37,7 +38,9 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http, DaoAuthenticationProvider authenticationProvider)
+    public SecurityFilterChain filterChain(HttpSecurity http,
+                                           DaoAuthenticationProvider authenticationProvider,
+                                           AccountJournal journal)
             throws Exception {
 
         http
@@ -85,7 +88,7 @@ public class SecurityConfig {
 
                 // Avant l'autorisation : les regles d'URL doivent voir le role reel,
                 // pas celui fige a la connexion.
-                .addFilterBefore(new AccountChangeFilter(userDetailsService), AuthorizationFilter.class);
+                .addFilterBefore(new AccountChangeFilter(userDetailsService, journal), AuthorizationFilter.class);
 
         return http.build();
     }

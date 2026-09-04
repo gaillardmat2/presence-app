@@ -5,6 +5,7 @@ import fr.clubsportif.presences.domain.MonitorAttendance;
 import fr.clubsportif.presences.domain.MonitorPresence;
 import fr.clubsportif.presences.repository.MonitorAttendanceRepository;
 import fr.clubsportif.presences.security.CurrentUser;
+import fr.clubsportif.presences.service.AccountJournal;
 import fr.clubsportif.presences.service.AttendanceService;
 import fr.clubsportif.presences.service.SundayCalendar;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -33,23 +34,26 @@ public class AvailabilityController {
     private final MonitorAttendanceRepository monitorAttendanceRepository;
     private final CurrentUser currentUser;
     private final SundayCalendar calendar;
+    private final AccountJournal journal;
 
     public AvailabilityController(AttendanceService attendanceService,
                                   MonitorAttendanceRepository monitorAttendanceRepository,
                                   CurrentUser currentUser,
-                                  SundayCalendar calendar) {
+                                  SundayCalendar calendar,
+                                  AccountJournal journal) {
         this.attendanceService = attendanceService;
         this.monitorAttendanceRepository = monitorAttendanceRepository;
         this.currentUser = currentUser;
         this.calendar = calendar;
+        this.journal = journal;
     }
 
     @GetMapping
     public String list(Model model) {
         Monitor monitor = currentUser.requireMonitor();
         if (monitor.getGroup() == null) {
-            model.addAttribute("message", "Vous n'etes rattache a aucun groupe.");
-            return "sans-groupe";
+            throw new NoGroupAssignedException(
+                    "Vous n'etes rattache a aucun groupe : vous ne pouvez pas encore declarer vos presences.");
         }
 
         List<LocalDate> dates = calendar.upcomingSundays(LocalDate.now(), WEEKS_AHEAD);
@@ -80,6 +84,9 @@ public class AvailabilityController {
                           RedirectAttributes redirect) {
         Monitor monitor = currentUser.requireMonitor();
         attendanceService.declareOwnPresence(monitor, date, status, reason);
+        journal.recordOwn(monitor, status == MonitorPresence.ABSENT
+                ? "Vous vous etes declare absent pour le " + date + "."
+                : "Vous avez confirme votre presence pour le " + date + ".");
         redirect.addFlashAttribute("info", status == MonitorPresence.ABSENT
                 ? "Absence enregistree pour le " + date + ". Le responsable du groupe est prevenu."
                 : "Presence confirmee pour le " + date + ".");

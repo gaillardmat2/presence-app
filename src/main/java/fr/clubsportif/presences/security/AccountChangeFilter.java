@@ -1,5 +1,6 @@
 package fr.clubsportif.presences.security;
 
+import fr.clubsportif.presences.service.AccountJournal;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -51,10 +52,12 @@ public class AccountChangeFilter extends OncePerRequestFilter {
     };
 
     private final MonitorUserDetailsService userDetailsService;
+    private final AccountJournal journal;
     private final SecurityContextRepository contextRepository = new HttpSessionSecurityContextRepository();
 
-    public AccountChangeFilter(MonitorUserDetailsService userDetailsService) {
+    public AccountChangeFilter(MonitorUserDetailsService userDetailsService, AccountJournal journal) {
         this.userDetailsService = userDetailsService;
+        this.journal = journal;
     }
 
     @Override
@@ -106,6 +109,9 @@ public class AccountChangeFilter extends OncePerRequestFilter {
             if (!changes.isEmpty()) {
                 request.getSession().setAttribute(NOTICE_ATTRIBUTE, String.join(" ", changes));
                 log.info("Droits mis a jour en session pour {} : {}", fresh.getEmail(), String.join(" ", changes));
+                // Le bandeau disparait a la page suivante ; le journal, lui, reste
+                // consultable sur le profil.
+                changes.forEach(change -> journal.recordAdmin(fresh.getId(), change));
             }
         }
 

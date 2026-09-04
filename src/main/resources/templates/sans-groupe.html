@@ -19,11 +19,34 @@
     </div>
 
     <div class="card" style="margin-top: 18px">
+        <div class="card-head">Demander mon rattachement</div>
+        <div class="card-body">
+            <p style="margin: 0 0 16px; font-size: 14px; color: var(--text-second); line-height: 1.6">
+                Un moniteur appartient à un seul groupe. Tant que ce rattachement n'est pas fait, l'appel,
+                la liste des élèves et les statistiques restent inaccessibles. Envoyez une demande aux
+                administrateurs : ils recevront votre nom et vos coordonnées, et pourront vous attribuer
+                un club et un groupe.
+            </p>
+
+            <form method="post" th:action="@{/rattachement}">
+                <div class="field">
+                    <label for="message">Précision (facultatif)</label>
+                    <textarea id="message" name="message" rows="3"
+                              placeholder="Par exemple : j'encadre le cours du dimanche matin avec Karim."></textarea>
+                    <span class="hint">
+                        Indiquer le groupe que vous encadrez fait gagner du temps à l'administrateur.
+                    </span>
+                </div>
+                <button class="btn btn-accent" type="submit">Envoyer ma demande</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card" style="margin-top: 12px">
         <div class="card-body">
             <p style="margin: 0; font-size: 14px; color: var(--text-second); line-height: 1.6">
-                Un moniteur appartient à un seul groupe. Tant que ce rattachement n'est pas fait, l'appel et la
-                liste des élèves restent vides. Contactez un administrateur de votre club, ou, si vous en êtes
-                un, ouvrez l'interface d'administration pour vous rattacher vous-même.
+                Si vous êtes vous-même administrateur, vous pouvez vous rattacher directement depuis
+                <a href="/admin/moniteurs">Administration → Moniteurs</a>.
             </p>
         </div>
     </div>

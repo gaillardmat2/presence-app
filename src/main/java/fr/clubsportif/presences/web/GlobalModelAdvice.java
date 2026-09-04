@@ -5,7 +5,9 @@ import fr.clubsportif.presences.domain.Monitor;
 import fr.clubsportif.presences.security.AccountChangeFilter;
 import fr.clubsportif.presences.security.CurrentUser;
 import fr.clubsportif.presences.security.MonitorPrincipal;
+import fr.clubsportif.presences.service.AccountJournal;
 import fr.clubsportif.presences.service.AlertService;
+import fr.clubsportif.presences.service.MailReceipts;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.ui.Model;
@@ -25,10 +27,17 @@ public class GlobalModelAdvice {
 
     private final CurrentUser currentUser;
     private final AlertService alertService;
+    private final AccountJournal journal;
+    private final MailReceipts mailReceipts;
 
-    public GlobalModelAdvice(CurrentUser currentUser, AlertService alertService) {
+    public GlobalModelAdvice(CurrentUser currentUser,
+                             AlertService alertService,
+                             AccountJournal journal,
+                             MailReceipts mailReceipts) {
         this.currentUser = currentUser;
         this.alertService = alertService;
+        this.journal = journal;
+        this.mailReceipts = mailReceipts;
     }
 
     @ModelAttribute
@@ -40,13 +49,23 @@ public class GlobalModelAdvice {
         model.addAttribute("me", principal.get());
         model.addAttribute("accountNotice", consumeAccountNotice(request));
 
+        // Accuse d'envoi d'e-mail : consomme sur les GET uniquement, pour la
+        // meme raison que le message de changement de droits — un POST se
+        // termine par une redirection, sans rien afficher.
+        if ("GET".equalsIgnoreCase(request.getMethod())) {
+            mailReceipts.consume().ifPresent(receipt -> model.addAttribute("mailReceipt", receipt));
+        }
+
         Optional<Monitor> monitor = currentUser.monitor();
         if (monitor.isEmpty()) {
             return;
         }
         List<Alert> popups = alertService.pendingPopups(monitor.get());
         model.addAttribute("popupAlerts", popups);
-        model.addAttribute("unreadAlerts", alertService.unreadCount(monitor.get()));
+        // La cloche annonce tout ce qui concerne le moniteur : les alertes de son
+        // groupe et les changements survenus sur son compte.
+        model.addAttribute("unreadAlerts",
+                alertService.unreadCount(monitor.get()) + journal.unseenCount(monitor.get()));
     }
 
     /**

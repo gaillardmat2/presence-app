@@ -6,13 +6,11 @@ import fr.clubsportif.presences.security.AccessGuard;
 import fr.clubsportif.presences.security.CurrentUser;
 import fr.clubsportif.presences.service.AttendanceService;
 import fr.clubsportif.presences.service.ClubService;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.server.ResponseStatusException;
 
 /** Registre des presences du groupe : une ligne par eleve, une colonne par dimanche. */
 @Controller
@@ -44,7 +42,8 @@ public class RegisterController {
         if (groupId == null) {
             Monitor monitor = currentUser.requireMonitor();
             if (monitor.getGroup() == null) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vous n'etes rattache a aucun groupe");
+                throw new NoGroupAssignedException(
+                        "Vous n'etes rattache a aucun groupe : le registre est vide.");
             }
             group = monitor.getGroup();
         } else {

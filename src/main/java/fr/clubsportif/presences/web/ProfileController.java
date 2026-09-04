@@ -4,6 +4,7 @@ import fr.clubsportif.presences.domain.Monitor;
 import fr.clubsportif.presences.domain.MonitorPhoto;
 import fr.clubsportif.presences.repository.MonitorRepository;
 import fr.clubsportif.presences.security.CurrentUser;
+import fr.clubsportif.presences.service.AccountJournal;
 import fr.clubsportif.presences.service.ProfilePhotoService;
 import fr.clubsportif.presences.web.form.ProfileForm;
 import jakarta.validation.Valid;
@@ -36,13 +37,16 @@ public class ProfileController {
     private final CurrentUser currentUser;
     private final MonitorRepository monitorRepository;
     private final ProfilePhotoService photoService;
+    private final AccountJournal journal;
 
     public ProfileController(CurrentUser currentUser,
                              MonitorRepository monitorRepository,
-                             ProfilePhotoService photoService) {
+                             ProfilePhotoService photoService,
+                             AccountJournal journal) {
         this.currentUser = currentUser;
         this.monitorRepository = monitorRepository;
         this.photoService = photoService;
+        this.journal = journal;
     }
 
     @GetMapping("/mon-profil")
@@ -52,6 +56,7 @@ public class ProfileController {
             model.addAttribute("profileForm", toForm(monitor));
         }
         model.addAttribute("monitor", monitor);
+        model.addAttribute("events", journal.recent(monitor));
         return "mon-profil";
     }
 
@@ -74,6 +79,7 @@ public class ProfileController {
 
         if (binding.hasErrors()) {
             model.addAttribute("monitor", monitor);
+            model.addAttribute("events", journal.recent(monitor));
             return "mon-profil";
         }
 
@@ -82,10 +88,12 @@ public class ProfileController {
         monitor.setEmail(email);
         monitor.setPhone(blankToNull(form.getPhone()));
         monitorRepository.save(monitor);
+        journal.recordOwn(monitor, "Vous avez modifie vos coordonnees.");
 
         if (photo != null && !photo.isEmpty()) {
             try {
                 photoService.store(monitor, photo);
+                journal.recordOwn(monitor, "Vous avez mis a jour votre photo de profil.");
             } catch (ProfilePhotoService.InvalidPhotoException ex) {
                 // Les coordonnees sont enregistrees : seule la photo est rejetee.
                 redirect.addFlashAttribute("error", ex.getMessage());
@@ -102,6 +110,7 @@ public class ProfileController {
         Monitor monitor = currentUser.requireMonitor();
         if (monitor.hasPhoto()) {
             photoService.delete(monitor);
+            journal.recordOwn(monitor, "Vous avez retire votre photo de profil.");
             redirect.addFlashAttribute("info", "Votre photo a ete retiree.");
         }
         return "redirect:/mon-profil";
