@@ -107,7 +107,7 @@
             </div>
 
             <form method="post" th:action="@{/admin/systeme/effacement}" th:unless="${apercu.vide}"
-                  class="form-grid">
+                  class="form-grid" th:attr="data-mot=${motDeConfirmation}">
                 <input type="hidden" name="periode" th:value="${apercu.scope.period.name()}">
                 <input type="hidden" name="reference" th:value="${reference}">
                 <div class="field">
@@ -116,7 +116,7 @@
                     </label>
                     <input id="confirmation" type="text" name="confirmation" autocomplete="off"
                            th:placeholder="${motDeConfirmation}" required>
-                    <span class="hint">
+                    <span class="hint" data-role="etat-confirmation">
                         Cette saisie n'est pas une formalité : elle vous laisse le temps de relire
                         la période affichée au-dessus.
                     </span>

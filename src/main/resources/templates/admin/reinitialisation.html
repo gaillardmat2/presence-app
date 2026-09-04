@@ -103,15 +103,20 @@
     <div class="card section" th:if="${apercu.surCompte}">
         <div class="card-head">Confirmer</div>
         <div class="card-body">
+            <!--
+              Le mot recopie est la confirmation, et il n'y en a qu'une : le
+              bouton reste inerte tant qu'il ne correspond pas, et le dit. Une
+              boite de dialogue en plus n'ajoutait rien, sinon un clic reflexe.
+            -->
             <form method="post" th:action="@{/admin/systeme/reinitialisation}" class="form-grid"
-                  onsubmit="return confirm('Dernière vérification : tout le contenu du club va être effacé. Continuer ?');">
+                  th:attr="data-mot=${motDeConfirmation}">
                 <div class="field">
                     <label for="confirmation">
                         Recopiez <strong th:text="${motDeConfirmation}">REINITIALISER</strong> pour confirmer
                     </label>
                     <input id="confirmation" type="text" name="confirmation" autocomplete="off"
                            th:placeholder="${motDeConfirmation}" required>
-                    <span class="hint">
+                    <span class="hint" data-role="etat-confirmation">
                         Le mot est long à dessein. Après validation, vous arriverez sur un écran
                         vous invitant à créer le premier club.
                     </span>

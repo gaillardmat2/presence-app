@@ -212,4 +212,43 @@
 
     equiperAppel();
 
+    // ------------------------------------------- confirmations a recopier
+    //
+    // Les operations destructrices demandent de recopier un mot. Laissé au
+    // seul attribut « required », un champ vide fait échouer l'envoi par une
+    // bulle native minuscule, et le bouton paraît simplement inerte — on croit
+    // alors que la fonctionnalité ne marche pas. Le bouton dit donc lui-même
+    // où l'on en est, et la phrase sous le champ avec lui.
+
+    function equiperConfirmations() {
+        document.querySelectorAll('form[data-mot]').forEach(function (formulaire) {
+            var attendu = (formulaire.getAttribute('data-mot') || '').trim().toUpperCase();
+            var champ = formulaire.querySelector('input[name=confirmation]');
+            var bouton = formulaire.querySelector('button[type=submit]');
+            if (!attendu || !champ || !bouton) {
+                return;
+            }
+
+            var etat = formulaire.querySelector('[data-role=etat-confirmation]');
+            var phraseInitiale = etat ? etat.textContent : '';
+            var libelleInitial = bouton.textContent;
+
+            function verifier() {
+                var correspond = champ.value.trim().toUpperCase() === attendu;
+                bouton.disabled = !correspond;
+                bouton.textContent = correspond ? libelleInitial : 'RECOPIEZ ' + attendu;
+                if (etat) {
+                    etat.textContent = correspond
+                        ? phraseInitiale
+                        : 'Le bouton restera inactif tant que le mot ne sera pas recopié exactement.';
+                }
+            }
+
+            champ.addEventListener('input', verifier);
+            verifier();
+        });
+    }
+
+    equiperConfirmations();
+
 })();
