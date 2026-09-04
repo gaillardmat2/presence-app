@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Restaurer une sauvegarde')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{fragments/adminnav :: nav('systeme')}"></nav>
+
+    <div class="page-head">
+        <div>
+            <div class="overline">Administrateur système</div>
+            <h1>Restaurer une sauvegarde</h1>
+            <div class="subtitle">
+                Prise le
+                <span th:text="${#temporals.format(backup.createdAt, 'dd/MM/yyyy à HH:mm')}">date</span>
+                <span th:text="| · ${backup.rowCount} lignes|"></span>
+                <span th:if="${backup.createdBy != null}" th:text="| · par ${backup.createdBy}|"></span>
+            </div>
+        </div>
+        <div class="row-inline">
+            <a class="btn btn-outline btn-sm" th:href="@{/admin/systeme/sauvegardes}">Retour</a>
+        </div>
+    </div>
+
+    <!--
+      Ce que la restauration fait, dit avant qu'on la lance. La règle « compléter
+      sans écraser » est rassurante dans un sens et trompeuse dans l'autre : elle
+      mérite les deux phrases.
+    -->
+    <div class="card card-accent section">
+        <div class="card-body">
+            <p style="margin: 0; font-size: 14px; color: var(--text-second); line-height: 1.6">
+                <strong>Cette opération ne peut rien effacer.</strong>
+                Seules les lignes <em>absentes</em> de la base sont réinsérées, sous leur numéro
+                d'origine, pour que tout ce qui les désignait les retrouve. Une ligne encore
+                présente est laissée telle quelle&nbsp;: si un élève a été renommé depuis cette
+                sauvegarde, il gardera son nom actuel. Restaurer ne revient donc pas en arrière —
+                cela rend ce qui manquait.
+            </p>
+        </div>
+    </div>
+
+    <!-- Empêchements -->
+    <div class="card card-warn section" th:if="${!plan.bloquees().isEmpty()}">
+        <div class="card-head">Cette sauvegarde ne peut pas être restaurée</div>
+        <div class="card-body">
+            <p class="hint" style="margin: 0 0 10px">
+                Le schéma de la base a changé depuis. Une donnée obligatoire aujourd'hui
+                n'existait pas au moment de la sauvegarde, et rien ne permet de la deviner.
+            </p>
+            <ul style="margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.7">
+                <li th:each="t : ${plan.bloquees()}">
+                    <strong th:text="${t.table}">table</strong> —
+                    <span th:text="${t.blocage}">motif</span>
+                </li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- Ce qui serait fait -->
+    <div class="card section">
+        <div class="card-head">Ce qui serait réinséré</div>
+        <div class="card-body">
+
+            <div class="stat-grid" style="margin-bottom: 16px">
+                <div class="stat stat-accent">
+                    <span class="stat-value" th:text="${plan.totalAInserer()}">0</span>
+                    <span class="stat-label">Lignes à réinsérer</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-value" th:text="${plan.totalDejaPresentes()}">0</span>
+                    <span class="stat-label">Déjà en base</span>
+                </div>
+            </div>
+
+            <div class="table-wrap" th:if="${!plan.remarquables().isEmpty()}">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Table</th>
+                        <th>Dans la sauvegarde</th>
+                        <th>Déjà en base</th>
+                        <th>À réinsérer</th>
+                        <th>Écarts de schéma</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="t : ${plan.remarquables()}">
+                        <td th:text="${t.table}">table</td>
+                        <td th:text="${t.lignesSauvegardees}">0</td>
+                        <td th:text="${t.dejaPresentes}">0</td>
+                        <td>
+                            <span class="pill pill-accent" th:if="${t.aInserer > 0}"
+                                  th:text="${t.aInserer}">0</span>
+                            <span class="pill pill-muted" th:if="${t.aInserer == 0}">—</span>
+                        </td>
+                        <td>
+                            <span class="pill pill-danger" th:if="${t.bloquee}">bloquante</span>
+                            <span class="hint" th:if="${!t.colonnesDisparues.isEmpty()}"
+                                  th:text="|ignorées : ${#strings.listJoin(t.colonnesDisparues, ', ')}|"></span>
+                            <span class="hint" th:if="${!t.colonnesNouvelles.isEmpty()}"
+                                  th:text="|par défaut : ${#strings.listJoin(t.colonnesNouvelles, ', ')}|"></span>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="empty" th:if="${plan.remarquables().isEmpty()}">
+                Rien à réinsérer : toutes les lignes de cette sauvegarde sont déjà en base.
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Lancement -->
+    <div class="section" th:if="${plan.applicable}">
+        <form method="post" th:action="@{/admin/systeme/sauvegardes/{id}/restaurer(id=${backup.id})}"
+              onsubmit="return confirm('Réinsérer les lignes manquantes de cette sauvegarde ? Rien ne sera effacé ni écrasé.');">
+            <button class="btn btn-accent btn-lg btn-block" type="submit"
+                    th:text="|RÉINSÉRER ${plan.totalAInserer()} LIGNES|">RESTAURER</button>
+        </form>
+        <p style="text-align: center; font-size: 12px; color: var(--faint); margin-top: 8px">
+            Tout se joue en une seule transaction : en cas d'échec, la base reste exactement
+            dans l'état où elle est aujourd'hui.
+        </p>
+    </div>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js}"></script>
+
+</body>
+</html>

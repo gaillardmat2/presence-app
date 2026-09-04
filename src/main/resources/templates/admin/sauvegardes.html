@@ -49,6 +49,8 @@
             <p class="hint" style="margin: 0 0 14px">
                 Une sauvegarde est prise automatiquement chaque dimanche à 23 h, après les cours.
                 Les douze dernières sont conservées ; au-delà, les plus anciennes s'effacent.
+                <strong>Restaurer</strong> réinsère les lignes manquantes sans jamais écraser
+                celles qui sont là : l'écran suivant détaille ce qui serait fait avant de l'appliquer.
             </p>
 
             <div class="table-wrap" th:if="${!backups.isEmpty()}">
@@ -76,6 +78,8 @@
                         <td th:text="${b.createdBy} ?: 'Automatique'">—</td>
                         <td class="actions">
                             <a class="btn btn-outline btn-sm"
+                               th:href="@{/admin/systeme/sauvegardes/{id}/restaurer(id=${b.id})}">Restaurer</a>
+                            <a class="btn btn-ghost btn-sm"
                                th:href="@{/admin/systeme/sauvegardes/{id}.json(id=${b.id})}">Télécharger</a>
                         </td>
                     </tr>
