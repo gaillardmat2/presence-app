@@ -25,10 +25,6 @@ public record AttendanceSheet(
         return editable || correctable;
     }
 
-    public boolean isValidated() {
-        return session != null && session.getStatus() == fr.clubsportif.presences.domain.SessionStatus.VALIDATED;
-    }
-
     public record StudentRow(Student student, AttendanceStatus status, String comment) {
 
         public boolean isPresent() {
