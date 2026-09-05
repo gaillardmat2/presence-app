@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -369,6 +370,81 @@ public class MonitorService {
      * l'appartenance : sans cette verification, un administrateur pourrait
      * envoyer un moniteur dans le groupe d'un autre club.
      */
+    // ------------------------------------------------------ auto-rattachement
+
+    /**
+     * Un club ouvert a l'auto-rattachement, avec ses groupes.
+     *
+     * @param sansGroupe vrai si l'administrateur est deja dans ce club sans groupe
+     */
+    public record SelfTarget(Club club, List<TrainingGroup> groupes, boolean sansGroupe) {
+    }
+
+    /**
+     * Les clubs ou l'administrateur connecte peut se rattacher lui-meme : tous
+     * pour un administrateur systeme, le sien pour un administrateur de club.
+     */
+    @Transactional(readOnly = true)
+    public List<SelfTarget> selfTargets(Monitor monitor) {
+        if (monitor == null || !monitor.isAdmin()) {
+            return List.of();
+        }
+        List<SelfTarget> cibles = new ArrayList<>();
+        for (Club club : clubRepository.findAllByOrderByNameAsc()) {
+            if (!guard.canAccessClub(club.getId())) {
+                continue;
+            }
+            ClubMembership membership = monitor.membershipIn(club);
+            cibles.add(new SelfTarget(club,
+                    groupRepository.findByClubAndActiveTrueOrderByNameAsc(club),
+                    membership != null && membership.getGroup() == null));
+        }
+        return cibles;
+    }
+
+    /**
+     * Un administrateur se rattache lui-meme a un club, avec ou sans groupe.
+     *
+     * <p>Ce chemin existe pour une situation precise : apres une remise a zero,
+     * l'administrateur systeme survit seul, sans club ni groupe. Il devait
+     * jusqu'ici passer par la fiche d'un groupe pour s'y ajouter en se cherchant
+     * dans la liste des moniteurs « d'un autre club » — un detour que rien ne
+     * signalait.</p>
+     *
+     * <p>Reserve aux administrateurs, et borne par
+     * {@link AccessGuard#requireClubAccess} : un administrateur de club ne peut
+     * se rattacher qu'au sien. Le role n'est jamais modifie ici — seulement le
+     * club et le groupe.</p>
+     */
+    @Transactional
+    public void selfAssign(Monitor monitor, Long clubId, Long groupId) {
+        if (!monitor.isAdmin()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Seul un administrateur peut modifier son propre rattachement");
+        }
+        guard.requireClubAccess(clubId);
+        Club club = clubRepository.findById(clubId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Club introuvable"));
+
+        boolean nouveau = !monitor.belongsTo(club.getId());
+        ClubMembership membership = monitor.join(club);
+        if (membership.getRole() == null) {
+            membership.setRole(Role.MONITOR);
+        }
+        assignGroup(membership, groupId, club);
+
+        // Le club choisi devient le club actif, sans quoi l'ecran continuerait
+        // d'afficher l'ancien contexte et le rattachement paraitrait sans effet.
+        monitor.setActiveClubId(club.getId());
+        monitorRepository.save(monitor);
+
+        TrainingGroup groupe = membership.getGroup();
+        journal.recordOwn(monitor, groupe == null
+                ? "Vous vous etes rattache au club " + club.getName() + ", sans groupe."
+                : "Vous vous etes rattache au groupe " + groupe.getName()
+                        + (nouveau ? " du club " + club.getName() : "") + ".");
+    }
+
     private void assignGroup(ClubMembership membership, Long groupId, Club club) {
         TrainingGroup previous = membership.getGroup();
         if (groupId == null) {

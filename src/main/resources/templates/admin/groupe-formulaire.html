@@ -160,6 +160,19 @@
                 </form>
             </details>
 
+            <!--
+              Se placer soi-même, sans se chercher dans une liste. Le geste est
+              assez courant chez un administrateur qui encadre aussi.
+            -->
+            <form method="post" style="margin-top: 20px" th:if="${peutSAjouter}"
+                  th:action="@{/admin/groupes/{id}/moniteurs/moi(id=${groupForm.id})}">
+                <button class="btn btn-outline" type="submit">M'ajouter à ce groupe</button>
+                <span class="hint" style="display: block; margin-top: 6px">
+                    Vous serez rattaché à ce club et à ce groupe. Si vous encadrez déjà un autre
+                    groupe de ce club, celui-ci le remplace.
+                </span>
+            </form>
+
         </div>
     </div>
 

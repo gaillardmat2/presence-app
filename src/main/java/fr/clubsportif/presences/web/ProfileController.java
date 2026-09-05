@@ -1,10 +1,13 @@
 package fr.clubsportif.presences.web;
 
 import fr.clubsportif.presences.domain.Monitor;
+import fr.clubsportif.presences.domain.TrainingGroup;
 import fr.clubsportif.presences.domain.MonitorPhoto;
 import fr.clubsportif.presences.repository.MonitorRepository;
 import fr.clubsportif.presences.security.CurrentUser;
 import fr.clubsportif.presences.service.AccountJournal;
+import fr.clubsportif.presences.service.ClubService;
+import fr.clubsportif.presences.service.MonitorService;
 import fr.clubsportif.presences.service.ProfilePhotoService;
 import fr.clubsportif.presences.web.form.ProfileForm;
 import jakarta.validation.Valid;
@@ -38,15 +41,21 @@ public class ProfileController {
     private final MonitorRepository monitorRepository;
     private final ProfilePhotoService photoService;
     private final AccountJournal journal;
+    private final MonitorService monitorService;
+    private final ClubService clubService;
 
     public ProfileController(CurrentUser currentUser,
                              MonitorRepository monitorRepository,
                              ProfilePhotoService photoService,
-                             AccountJournal journal) {
+                             AccountJournal journal,
+                             MonitorService monitorService,
+                             ClubService clubService) {
         this.currentUser = currentUser;
         this.monitorRepository = monitorRepository;
         this.photoService = photoService;
         this.journal = journal;
+        this.monitorService = monitorService;
+        this.clubService = clubService;
     }
 
     @GetMapping("/mon-profil")
@@ -57,7 +66,45 @@ public class ProfileController {
         }
         model.addAttribute("monitor", monitor);
         model.addAttribute("events", journal.recent(monitor));
+        model.addAttribute("cibles", monitorService.selfTargets(monitor));
         return "mon-profil";
+    }
+
+    /**
+     * Auto-rattachement, reserve aux administrateurs. La valeur recue designe
+     * soit un club sans groupe, soit un groupe — un seul menu deroulant plutot
+     * que deux listes liees, qui auraient demande du JavaScript pour se filtrer
+     * l'une l'autre.
+     */
+    @PostMapping("/mon-profil/rattachement")
+    public String selfAssign(@RequestParam("cible") String cible, RedirectAttributes redirect) {
+        Monitor monitor = currentUser.requireMonitor();
+
+        if (cible == null || cible.isBlank()) {
+            redirect.addFlashAttribute("error", "Aucun rattachement choisi.");
+            return "redirect:/mon-profil";
+        }
+
+        String[] parts = cible.split(":", 2);
+        Long identifiant;
+        try {
+            identifiant = Long.valueOf(parts[1]);
+        } catch (RuntimeException e) {
+            redirect.addFlashAttribute("error", "Rattachement illisible.");
+            return "redirect:/mon-profil";
+        }
+
+        if ("club".equals(parts[0])) {
+            monitorService.selfAssign(monitor, identifiant, null);
+            redirect.addFlashAttribute("info",
+                    "Vous etes rattache a ce club, sans groupe.");
+        } else {
+            TrainingGroup groupe = clubService.requireGroup(identifiant);
+            monitorService.selfAssign(monitor, groupe.getClub().getId(), groupe.getId());
+            redirect.addFlashAttribute("info",
+                    "Vous encadrez maintenant le groupe " + groupe.getName() + ".");
+        }
+        return "redirect:/mon-profil";
     }
 
     @PostMapping("/mon-profil")
@@ -80,6 +127,10 @@ public class ProfileController {
         if (binding.hasErrors()) {
             model.addAttribute("monitor", monitor);
             model.addAttribute("events", journal.recent(monitor));
+            // Sans cet attribut, la vue re-rendue sur erreur de saisie
+            // planterait sur « cibles » : un gabarit ne recoit rien d'autre que
+            // ce que la methode qui le rend y met.
+            model.addAttribute("cibles", monitorService.selfTargets(monitor));
             return "mon-profil";
         }
 

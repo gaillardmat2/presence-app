@@ -5,6 +5,7 @@ import fr.clubsportif.presences.security.AccessGuard;
 import fr.clubsportif.presences.security.CurrentUser;
 import fr.clubsportif.presences.service.AccountJournal;
 import fr.clubsportif.presences.service.AttendanceService;
+import fr.clubsportif.presences.service.GroupActivityService;
 import fr.clubsportif.presences.service.ClubService;
 import fr.clubsportif.presences.service.MonitorService;
 import fr.clubsportif.presences.service.SundayCalendar;
@@ -33,6 +34,7 @@ public class AttendanceController {
     private final SundayCalendar calendar;
     private final AccountJournal journal;
     private final MonitorService monitorService;
+    private final GroupActivityService activityService;
 
     public AttendanceController(AttendanceService attendanceService,
                                 ClubService clubService,
@@ -40,7 +42,8 @@ public class AttendanceController {
                                 AccessGuard guard,
                                 SundayCalendar calendar,
                                 AccountJournal journal,
-                                MonitorService monitorService) {
+                                MonitorService monitorService,
+                                GroupActivityService activityService) {
         this.attendanceService = attendanceService;
         this.clubService = clubService;
         this.currentUser = currentUser;
@@ -48,6 +51,7 @@ public class AttendanceController {
         this.calendar = calendar;
         this.journal = journal;
         this.monitorService = monitorService;
+        this.activityService = activityService;
     }
 
     /**
@@ -84,7 +88,21 @@ public class AttendanceController {
         model.addAttribute("weekGap", ChronoUnit.WEEKS.between(thisWeek, date));
         model.addAttribute("isFuture", date.isAfter(LocalDate.now()));
         model.addAttribute("statuses", AttendanceStatus.values());
+        model.addAttribute("empreinte", activityService.stamp(group.getId(), date));
         return "appel";
+    }
+
+    /**
+     * Empreinte de l'activite du groupe sur cette seance. Interrogee par la page
+     * toutes les vingt secondes : si elle differe de celle recue a l'ouverture,
+     * un autre moniteur a touche la feuille, et un bandeau propose de recharger.
+     */
+    @GetMapping("/{date}/activite")
+    @ResponseBody
+    public Map<String, String> activity(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                                        @RequestParam(value = "groupe", required = false) Long groupId) {
+        TrainingGroup group = resolveGroup(groupId);
+        return Map.of("empreinte", activityService.stamp(group.getId(), date));
     }
 
     @PostMapping("/{date}/eleve/{studentId}")

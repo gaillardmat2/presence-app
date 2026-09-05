@@ -483,6 +483,27 @@
           <p>La confirmation vit désormais dans la page : le premier clic arme le bouton, qui devient <em>CONFIRMER</em> et affiche la question ; le second envoie ; huit secondes sans réponse désarment. Sans JavaScript, le premier clic envoie directement — le comportement d'avant <code>confirm()</code>, et il ne peut pas échouer en silence.</p>
         </div>
 
+        <h3>Deux moniteurs sur la même feuille</h3>
+        <p>
+          <code>GroupActivityService</code> produit une <strong>empreinte</strong> de l'activité du
+          groupe sur une séance : dernière écriture de présence côté élèves, côté moniteurs, état de
+          la séance, effectif et dernier élève inscrit. La page reçoit la sienne à l'ouverture et
+          interroge <code>/appel/{date}/activite</code> toutes les vingt secondes ; si elle diffère,
+          un bandeau propose de recharger.
+        </p>
+        <p>
+          Le bandeau ne recharge pas de lui-même, et c'est le point : depuis que la saisie ne part
+          qu'à la validation, un rafraîchissement d'office effacerait les statuts touchés. Quand des
+          saisies attendent, le bandeau le dit et conseille de valider d'abord. Le sondage s'arrête
+          quand l'onglet passe en arrière-plan ou que le réseau tombe — au dojo, la connexion est
+          comptée.
+        </p>
+        <p>
+          L'empreinte ne voit pas la retouche des coordonnées d'un élève déjà présent : la table
+          <code>student</code> ne porte pas de date de modification, et en ajouter une pour ce seul
+          besoin ne le valait pas.
+        </p>
+
         <h3>Un retard est une présence</h3>
         <p>
           <code>AttendanceStatus</code> porte un booléen <code>countsAsPresent</code> :

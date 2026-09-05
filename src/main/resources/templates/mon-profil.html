@@ -116,12 +116,54 @@
         <button class="btn btn-ghost" type="submit">Retirer ma photo</button>
     </form>
 
+    <!--
+      Auto-rattachement, pour les administrateurs seuls. Il existe pour une
+      situation précise : après une remise à zéro, l'administrateur système
+      survit seul, sans club ni groupe, et devait passer par la fiche d'un
+      groupe pour s'y chercher parmi les moniteurs « d'un autre club ».
+    -->
+    <div class="card" style="margin-top: 24px" th:if="${!cibles.isEmpty()}">
+        <div class="card-head">Mon rattachement</div>
+        <div class="card-body">
+            <p class="hint" style="margin: 0 0 14px">
+                En tant qu'administrateur, vous choisissez vous-même votre club et votre groupe.
+                Votre rôle, lui, ne se modifie pas ici.
+            </p>
+            <form method="post" th:action="@{/mon-profil/rattachement}" class="form-grid">
+                <div class="field">
+                    <label for="cible">Club et groupe</label>
+                    <select id="cible" name="cible" required>
+                        <option value="" disabled selected>Choisir…</option>
+                        <optgroup th:each="c : ${cibles}" th:label="${c.club.name}">
+                            <option th:value="|club:${c.club.id}|"
+                                    th:text="|Ce club, sans groupe|">Sans groupe</option>
+                            <option th:each="g : ${c.groupes}"
+                                    th:value="|group:${g.id}|"
+                                    th:text="${g.name}">Groupe</option>
+                        </optgroup>
+                    </select>
+                    <span class="hint">
+                        Un seul groupe par club : choisir un groupe dans un club où vous en avez
+                        déjà un remplace le précédent.
+                    </span>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-accent" type="submit">Enregistrer mon rattachement</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div class="card" style="margin-top: 24px">
         <div class="card-head">Ce qui n'est pas modifiable ici</div>
         <div class="card-body">
-            <p class="hint" style="margin: 0 0 14px">
+            <p class="hint" style="margin: 0 0 14px" th:if="${cibles.isEmpty()}">
                 Votre rôle, votre club et votre groupe sont définis par un administrateur.
                 Ils apparaissent ici pour information.
+            </p>
+            <p class="hint" style="margin: 0 0 14px" th:unless="${cibles.isEmpty()}">
+                Votre rôle est défini par un administrateur système. Club et groupe se changent
+                ci-dessus.
             </p>
             <div class="contact-box">
                 <div class="contact-row">

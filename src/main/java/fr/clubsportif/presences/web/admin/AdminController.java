@@ -1,6 +1,7 @@
 package fr.clubsportif.presences.web.admin;
 
 import fr.clubsportif.presences.domain.Club;
+import fr.clubsportif.presences.domain.Monitor;
 import fr.clubsportif.presences.domain.TrainingGroup;
 import fr.clubsportif.presences.repository.StudentRepository;
 import fr.clubsportif.presences.security.AccessGuard;
@@ -152,6 +153,11 @@ public class AdminController {
         model.addAttribute("fromOtherClubs", monitorService.outsideOf(group.getClub()));
         model.addAttribute("students", studentRepository
                 .findByGroupIdAndActiveTrueOrderByLastNameAscFirstNameAsc(group.getId()));
+        // Un administrateur qui encadre aussi peut se placer lui-meme, sans se
+        // chercher dans les listes ci-dessus. Inutile s'il y est deja.
+        Monitor moi = currentUser.requireMonitor();
+        model.addAttribute("peutSAjouter", moi.isAdmin()
+                && (moi.getGroup() == null || !moi.getGroup().getId().equals(group.getId())));
         return "admin/groupe-formulaire";
     }
 
@@ -185,6 +191,19 @@ public class AdminController {
                                   RedirectAttributes redirect) {
         monitorService.assignToGroup(id, monitorId);
         redirect.addFlashAttribute("info", "Moniteur rattache au groupe.");
+        return "redirect:/admin/groupes/" + id;
+    }
+
+    /**
+     * L'administrateur se place lui-meme dans ce groupe. Meme regle d'acces que
+     * l'ecran « Mon profil » : {@code selfAssign} verifie le role et le club.
+     */
+    @PostMapping("/groupes/{id}/moniteurs/moi")
+    public String addSelfToGroup(@PathVariable Long id, RedirectAttributes redirect) {
+        TrainingGroup group = clubService.requireGroup(id);
+        monitorService.selfAssign(currentUser.requireMonitor(), group.getClub().getId(), id);
+        redirect.addFlashAttribute("info",
+                "Vous encadrez maintenant le groupe " + group.getName() + ".");
         return "redirect:/admin/groupes/" + id;
     }
 

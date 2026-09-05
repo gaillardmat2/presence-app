@@ -42,6 +42,23 @@
         </div>
     </div>
 
+    <!--
+      Un autre moniteur peut tenir la même feuille en même temps. La page
+      compare son empreinte à celle du serveur toutes les vingt secondes, et
+      propose de recharger plutôt que de le faire d'elle-même : depuis que la
+      saisie ne part qu'à la validation, un rechargement d'office effacerait
+      les statuts touchés et non encore validés.
+    -->
+    <div id="appel-activite" hidden th:attr="data-empreinte=${empreinte}"></div>
+    <div id="appel-nouveau" class="card card-warn section" hidden>
+        <div class="card-body row-inline" style="justify-content: space-between; gap: 12px; flex-wrap: wrap">
+            <span id="appel-nouveau-texte">
+                Un autre moniteur a modifié cette feuille depuis que vous l'avez ouverte.
+            </span>
+            <button type="button" class="btn btn-outline btn-sm" id="appel-recharger">Recharger</button>
+        </div>
+    </div>
+
     <!-- Compteurs -->
     <div class="stat-grid" style="margin-bottom: 16px">
         <div class="stat stat-accent">
