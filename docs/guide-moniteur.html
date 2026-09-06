@@ -622,7 +622,7 @@
       </div>
       <div>
         <dt>Jours des séances</dt>
-        <dd>Dimanche, mardi, samedi</dd>
+        <dd>Choisis par chaque club</dd>
       </div>
     </dl>
   </header>
@@ -834,27 +834,37 @@
           <p>Quand un autre moniteur du groupe modifie l'appel pendant que vous l'avez ouvert — une présence, une validation, un élève inscrit ou retiré — un bandeau apparaît en haut avec un bouton <strong>Recharger</strong>. La page ne se rafraîchit jamais toute seule : vos statuts touchés et non encore validés ne peuvent pas disparaître sans que vous l'ayez voulu. Si vous en avez en cours, le bandeau vous le rappelle et vous conseille de valider d'abord.</p>
         </div>
 
-        <h3>Trois jours possibles</h3>
+        <h3>Les jours de cours</h3>
         <p>
-          Un groupe s'entraîne le <strong>dimanche, le mardi, le samedi</strong>, ou plusieurs de ces
-          jours — c'est réglé sur sa fiche par un administrateur. La feuille d'appel s'ouvre sur la
-          <strong>prochaine séance du groupe</strong>, aujourd'hui compris, et les boutons
-          <em>Séance précédente</em> et <em>Suivante</em> font défiler ses séances à lui.
+          Chaque club choisit ses <strong>jours de cours</strong> sur sa fiche : dimanche, mardi,
+          samedi, jeudi — les sept jours sont ouverts. La règle vivait autrefois dans le code, et
+          un club qui donnait cours le jeudi ne pouvait pas s'en servir. Un groupe s'entraîne
+          ensuite sur un ou plusieurs de ces jours, réglés sur sa fiche par un administrateur.
         </p>
         <p>
-          Chaque élève porte ses propres jours : le dimanche, <em>ou</em> en semaine — mardi et/ou
-          samedi. Jamais les deux côtés. Vous ne verrez donc, sur la feuille d'un mardi, que les
-          élèves du mardi. C'est voulu : l'appel reste court, et la règle du club ne peut pas être
-          enfreinte par mégarde.
+          La feuille d'appel s'ouvre sur la <strong>prochaine séance du groupe</strong>, aujourd'hui
+          compris, et les boutons <em>Séance précédente</em> et <em>Suivante</em> font défiler ses
+          séances à lui.
+        </p>
+
+        <h3>La répartition des élèves</h3>
+        <p>
+          Sur sa fiche, un club peut définir <strong>deux groupes de jours qu'il nomme lui-même</strong> —
+          « Dimanche » et « Semaine », par exemple. Un élève appartient alors à
+          <strong>un seul</strong> : c'est ce qui empêche un élève du dimanche de venir aussi en
+          semaine. Un club qui laisse les deux vides n'impose aucune répartition, et ses élèves
+          peuvent prendre n'importe lequel de ses jours.
         </p>
         <p>
-          Il en va de même pour vous, et <strong>la même règle s'applique</strong> : on encadre le
-          dimanche, ou en semaine, jamais les deux côtés. Quelqu'un du samedi peut donc aussi
-          encadrer le mardi, mais pas le dimanche. Si votre fiche indique le samedi, vous
-          n'apparaissez pas sur la feuille du dimanche et l'écran <em>Ma présence</em> ne vous
-          propose que vos samedis. Si aucun jour n'est coché sur votre rattachement, vous
-          apparaissez partout — mieux vaut une ligne de trop qu'un moniteur absent de la feuille
-          alors qu'il est sur le tapis.
+          Vous ne verrez donc, sur la feuille d'un mardi, que les élèves du mardi. C'est voulu :
+          l'appel reste court, et la règle du club ne peut pas être enfreinte par mégarde.
+        </p>
+        <p>
+          <strong>Cette règle ne s'applique pas aux moniteurs</strong>, et c'est un choix : on suit
+          les cours, on ne les prend pas. Un moniteur peut encadrer tous les jours du club. Si votre
+          rattachement précise des jours, vous n'apparaissez que sur ces feuilles-là ; si aucun jour
+          n'est coché, vous apparaissez partout — mieux vaut une ligne de trop qu'un moniteur absent
+          de la feuille alors qu'il est sur le tapis.
         </p>
 
         <h3>Le temps presté</h3>
@@ -866,10 +876,15 @@
           saisi, sans pouvoir le modifier.
         </p>
         <p>
-          Pendant la saisie, ce champ part avec la validation, comme les présences. Une fois l'appel
-          validé, il garde son propre bouton <strong>Enregistrer</strong> — le temps se connaît
-          souvent après coup, et il serait absurde de rouvrir tout un appel pour l'inscrire. Vider
-          le champ efface le temps.
+          Le temps suit exactement le sort des présences : il se saisit pendant que la feuille est
+          ouverte et part en base <strong>au moment de valider</strong>, avec le même bouton. Il
+          avait d'abord son propre bouton d'envoi immédiat, utilisable même sur un appel validé :
+          deux chemins d'écriture pour une même ligne, dont l'un plantait dès la deuxième saisie. Un
+          seul chemin, un seul bouton. Vider les deux champs efface le temps.
+        </p>
+        <p>
+          Si l'appel est déjà validé et qu'un temps manque, il faut donc le
+          <strong>rouvrir</strong> — voir juste en dessous — puis revalider.
         </p>
 
         <h3>Se tromper, et le rattraper</h3>
@@ -1156,7 +1171,7 @@
         <div class="screens">
           <div>
             <code>Clubs</code>
-            <p>Créer et modifier les clubs. Réservé à l'administrateur système.</p>
+            <p>Créer et modifier les clubs. Réservé à l'administrateur système. C'est là que se choisissent les <strong>jours de cours</strong> du club et la <strong>répartition des élèves</strong> en deux groupes de jours nommés.</p>
           </div>
           <div>
             <code>Groupes</code>
@@ -1169,6 +1184,10 @@
           <div>
             <code>Élèves</code>
             <p>Mêmes opérations que l'écran Élèves, mais <strong>sur tous les groupes</strong> du club.</p>
+          </div>
+          <div>
+            <code>Prestations</code>
+            <p>L'extrait des présences des moniteurs et du temps presté, <strong>en classeur Excel</strong>, pour calculer les payes. Accessible à l'administrateur système et au gérant de club — pour son club.</p>
           </div>
           <div>
             <code>Destinataires</code>
@@ -1271,6 +1290,43 @@
           <span class="label">Un moniteur, un groupe</span>
           <p>Un moniteur n'encadre qu'un seul groupe par club — mais il peut être rattaché à plusieurs clubs, depuis sa fiche, section « Ses clubs ». Pour qu'il intervienne dans un second groupe du <em>même</em> club, il faut encore le déplacer.</p>
         </div>
+
+        <h3>Extraire les prestations pour la paie</h3>
+        <p>
+          L'écran <code>Prestations</code> produit un classeur <code>.xlsx</code> sur
+          <strong>un mois</strong> ou sur <strong>une année civile</strong>. Un administrateur
+          système peut sortir toute l'organisation en un fichier, ou choisir un club ; un gérant de
+          club n'obtient que le sien, quel que soit le club demandé dans l'adresse.
+        </p>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Onglet</th>
+                <th scope="col">Ce qu'il contient</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Récapitulatif</strong></td>
+                <td>Une ligne par moniteur et par club : nombre de séances, nombre de présences, temps total. C'est l'onglet de la paie, et il vient en premier pour cette raison.</td>
+              </tr>
+              <tr>
+                <td><strong>Par mois</strong></td>
+                <td>Sur l'export annuel seulement : les heures de chaque moniteur ventilées sur les douze mois, plus le total.</td>
+              </tr>
+              <tr>
+                <td><strong>Détail</strong></td>
+                <td>Chaque séance, avec la date, le groupe, le statut, le temps, qui l'a encodé et le motif éventuel. C'est lui qui justifie un total contesté.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout">
+          <span class="label">Deux nombres pour la même durée</span>
+          <p>Chaque total est écrit deux fois : « 12 h 30 » pour la lecture, et <strong>12,50 en nombre</strong> dans la colonne voisine, à multiplier directement par un taux horaire. N'écrire que « 12 h 30 » obligerait à tout ressaisir ; n'écrire que 12,5 ferait douter à chaque relecture. Une séance sans temps encodé laisse la case vide, et non zéro : un zéro voudrait dire « venu pour rien ».</p>
+        </div>
+
       </section>
 
       <section id="limites">
@@ -1278,7 +1334,7 @@
         <p class="section-note">À connaître avant de tester, pour ne pas signaler comme bogue ce qui est un choix.</p>
 
         <ul class="plain">
-          <li>Les séances ont lieu le <strong>dimanche, le mardi ou le samedi</strong>. Aucun autre jour n'est proposé.</li>
+          <li>Les jours de cours se choisissent <strong>par club</strong>, sur sa fiche. Un groupe et un élève ne peuvent prendre que des jours ouverts par leur club.</li>
           <li>Un moniteur peut appartenir à plusieurs clubs, mais à <strong>un seul groupe par club</strong>.</li>
           <li>Un groupe n'a qu'<strong>un seul horaire</strong>, commun à tous ses jours d'entraînement.</li>
           <li>Seuls les moniteurs se connectent. Les élèves et les familles n'ont pas d'accès.</li>

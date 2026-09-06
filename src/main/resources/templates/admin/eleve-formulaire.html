@@ -114,7 +114,10 @@
 
                 <div th:replace="~{fragments/jours :: cases(
                         'Jours de l''élève',
-                        'Le dimanche, ou en semaine — mardi et/ou samedi. Jamais les deux côtés : c''est la règle du club, et l''élève n''apparaît que sur les feuilles de ses jours.', *{days})}"></div>
+                        ${club.hasTracks()
+                            ? |Les jours doivent tenir entièrement dans un seul groupe : ${club.tracksLabel()}. L'élève n'apparaît que sur les feuilles de ses jours.|
+                            : |Les jours où cet élève vient. Il n'apparaît que sur les feuilles de ces jours-là.|},
+                        *{days}, ${club.days}, 'days')}"></div>
 
                 <div class="checkbox">
                     <input type="checkbox" id="active" th:field="*{active}">

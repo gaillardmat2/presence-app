@@ -246,16 +246,18 @@ public class AttendanceService {
     /**
      * Encode le temps preste par un moniteur sur cette seance.
      *
-     * <p>Independant de l'etat de la seance : le temps se connait souvent apres
-     * coup, et exiger une reouverture pour l'inscrire ferait revalider tout un
-     * appel pour une ligne d'information. Le droit est verifie ici plutot que
-     * dans le controleur, pour que tous les chemins d'appel y passent.</p>
+     * <p>Le temps suit exactement le sort des presences : il se saisit pendant
+     * que la feuille est ouverte, et part avec la validation. Il avait d'abord
+     * son propre envoi immediat, utilisable meme sur une seance validee — deux
+     * chemins d'ecriture pour une meme ligne, dont l'un plantait. Un seul
+     * chemin, un seul bouton.</p>
      *
      * <p>Une valeur nulle ou negative efface le temps : c'est la seule facon de
      * revenir sur une saisie erronee, et elle doit exister.</p>
      */
     @Transactional
     public void setMonitorMinutes(TrainingSession session, Long monitorId, Integer minutes, Monitor author) {
+        requireEditable(session);
         guard.requireRecordDuration(session.getGroup().getId());
 
         Monitor monitor = monitorRepository.findById(monitorId)

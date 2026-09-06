@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Prestations des moniteurs')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{fragments/adminnav :: nav('prestations')}"></nav>
+
+    <div class="page-head">
+        <div>
+            <div class="overline">Paie</div>
+            <h1>Prestations des moniteurs</h1>
+            <div class="subtitle">
+                Les présences des moniteurs et le temps presté, dans un classeur Excel.
+            </div>
+        </div>
+    </div>
+
+    <div class="card section">
+        <div class="card-head">Ce que contient le fichier</div>
+        <div class="card-body">
+            <p class="hint" style="margin: 0">
+                Trois onglets. <strong>Récapitulatif</strong> : une ligne par moniteur, avec le
+                nombre de séances et le total d'heures — c'est celui qui sert à la paie.
+                <strong>Détail</strong> : chaque séance, pour justifier un total contesté.
+                Sur l'export annuel, un onglet <strong>Par mois</strong> ventile les heures
+                sur les douze mois.
+            </p>
+            <p class="hint" style="margin: 10px 0 0">
+                Chaque total est écrit deux fois : « 12 h 30 » pour la lecture, et 12,50 en
+                nombre, à multiplier directement par un taux horaire.
+            </p>
+        </div>
+    </div>
+
+    <div class="card section">
+        <div class="card-head">Extraire un mois</div>
+        <div class="card-body">
+            <form method="get" th:action="@{/admin/prestations/mois.xlsx}">
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="mois">Mois</label>
+                        <select id="mois" name="mois">
+                            <option th:each="m : ${moisPossibles}" th:value="${m}"
+                                    th:selected="${m.toString() == moisChoisi}"
+                                    th:text="${#strings.capitalize(
+                                        m.month.getDisplayName(T(java.time.format.TextStyle).FULL,
+                                        T(java.util.Locale).FRENCH)) + ' ' + m.year}">Mois</option>
+                        </select>
+                    </div>
+                    <div class="field" th:if="${plusieursClubs}">
+                        <label for="club-mois">Club</label>
+                        <select id="club-mois" name="club">
+                            <option value="">Tous les clubs</option>
+                            <option th:each="c : ${clubs}" th:value="${c.id}"
+                                    th:text="${c.displayName}">Club</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-accent" type="submit">Télécharger le mois (.xlsx)</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card section">
+        <div class="card-head">Extraire une année</div>
+        <div class="card-body">
+            <form method="get" th:action="@{/admin/prestations/annee.xlsx}">
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="annee">Année civile</label>
+                        <select id="annee" name="annee">
+                            <option th:each="a : ${anneesPossibles}" th:value="${a}"
+                                    th:selected="${a == anneeChoisie}" th:text="${a}">2026</option>
+                        </select>
+                    </div>
+                    <div class="field" th:if="${plusieursClubs}">
+                        <label for="club-annee">Club</label>
+                        <select id="club-annee" name="club">
+                            <option value="">Tous les clubs</option>
+                            <option th:each="c : ${clubs}" th:value="${c.id}"
+                                    th:text="${c.displayName}">Club</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-outline" type="submit">Télécharger l'année (.xlsx)</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card section">
+        <div class="card-body">
+            <p class="hint" style="margin: 0">
+                Le temps presté s'encode sur la feuille d'appel, à côté du statut du moniteur, et
+                part en base au moment de valider l'appel. Une séance sans temps encodé apparaît
+                au détail avec une durée vide : c'est ainsi qu'on repère ce qui reste à saisir.
+            </p>
+        </div>
+    </div>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

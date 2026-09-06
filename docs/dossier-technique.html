@@ -517,8 +517,8 @@
               <tr><td><code>TrainingGroup</code></td><td>Groupe d'entraînement</td><td>Appartient à un club, désigne un <strong>moniteur responsable</strong>, porte ses <strong>jours d'entraînement</strong></td></tr>
               <tr><td><code>Monitor</code></td><td>Compte connectable — la personne</td><td>Identité et identifiants ; indicateur <code>sysadmin</code></td></tr>
               <tr><td><code>ClubMembership</code></td><td>Appartenance à un club</td><td>Moniteur × club, unique ; porte le rôle, le groupe, l'accès aux statistiques et les <strong>jours encadrés</strong></td></tr>
-              <tr><td><code>Student</code></td><td>Élève</td><td>Un groupe ; coordonnées élève <em>et</em> responsable ; ses <strong>jours</strong> — dimanche <em>ou</em> semaine</td></tr>
-              <tr><td><code>TrainingSession</code></td><td>Séance d'un dimanche</td><td>Un groupe, une date, un statut</td></tr>
+              <tr><td><code>Student</code></td><td>Élève</td><td>Un groupe ; coordonnées élève <em>et</em> responsable ; ses <strong>jours</strong>, dans les limites fixées par son club</td></tr>
+              <tr><td><code>TrainingSession</code></td><td>Séance d'un jour de cours</td><td>Un groupe, une date, un statut</td></tr>
               <tr><td><code>StudentAttendance</code></td><td>Présence d'un élève</td><td>Séance × élève × statut</td></tr>
               <tr><td><code>MonitorAttendance</code></td><td>Présence d'un moniteur</td><td>Sert aussi aux déclarations à l'avance ; porte le <strong>temps presté</strong> en minutes</td></tr>
               <tr><td><code>Backup</code></td><td>Sauvegarde des données métier</td><td>JSON gzippé en <code>bytea</code> ; origine hebdomadaire, manuelle ou avant effacement</td></tr>
@@ -580,7 +580,7 @@
         <h2 class="section">Règles métier</h2>
         <p class="section-note">Les quatre décisions qui structurent le comportement de l'application.</p>
 
-        <h3>Trois jours, portés par le groupe</h3>
+        <h3>Les jours de cours, portés par le club</h3>
         <p>
           <code>SessionCalendar</code> remplace <code>SundayCalendar</code>. Le renommage n'est pas
           cosmétique : le jour n'est plus une constante, et toutes les questions de date passent
@@ -599,19 +599,37 @@
           <li><strong>L'appartenance d'un moniteur à un club</strong> — quels jours il encadre. Vide vaut « tous les jours du groupe » : on ne force personne à cocher dans un club qui n'a qu'un jour.</li>
         </ul>
         <p>
-          <code>TrainingDays.isValidTrack</code> porte la règle du club, et elle vaut pour
-          <strong>toute personne</strong> : on est du dimanche, ou de la semaine — mardi, samedi, ou
-          les deux — jamais les deux côtés. Quelqu'un du samedi peut donc aussi encadrer le mardi,
-          mais pas le dimanche. Une seule méthode plutôt qu'une par population : deux copies
-          auraient divergé, et c'est bien la même règle. Elle vit dans le domaine, pas dans un
-          formulaire — un futur écran ne doit pas pouvoir l'oublier.
+          Un quatrième porteur s'y est ajouté, et c'est le plus important :
+          <strong>le club</strong>. Ses jours de cours étaient écrits dans le code — dimanche d'un
+          côté, mardi et samedi de l'autre — ce qui interdisait le jeudi à qui en avait besoin et
+          demandait une recompilation pour en changer. <code>Club.trainingDays</code> porte
+          désormais les jours ouverts, et deux <strong>groupes de jours nommés</strong>
+          (<code>trackAName</code>/<code>trackADays</code>, <code>trackB…</code>) portent la
+          répartition des élèves.
         </p>
         <p>
-          Deux nuances. Un élève <em>doit</em> avoir des jours, sinon il n'apparaît sur aucune
-          feuille et personne ne s'en aperçoit ; un moniteur peut n'en cocher aucun, ce qui vaut
-          « tous les jours du groupe ». Et le <strong>groupe</strong>, lui, n'est pas contraint : un
-          club peut très bien tenir un cours le dimanche et un autre le samedi, avec des gens
-          différents de chaque côté.
+          <code>Club.acceptsForStudent</code> remplace l'ancienne
+          <code>TrainingDays.isValidForStudent</code>. La règle n'est plus une constante mais une
+          donnée : les jours demandés doivent figurer parmi ceux du club, et tenir
+          <strong>entièrement dans un seul groupe</strong> — c'est ce qui empêche un élève du
+          dimanche de venir aussi en semaine. Un club qui ne définit aucun groupe n'impose aucune
+          répartition. La règle vit dans le domaine, pas dans un formulaire : un futur écran ne doit
+          pas pouvoir l'oublier.
+        </p>
+        <p>
+          Elle ne s'applique <strong>ni aux moniteurs ni aux groupes</strong>, et c'est un choix.
+          Un moniteur encadre les jours qu'il veut : il suit les cours, il ne les prend pas. Un
+          groupe peut de même tenir un cours le dimanche et un autre le samedi, avec des élèves
+          différents de chaque côté. Un élève, lui, <em>doit</em> avoir des jours, sinon il
+          n'apparaît sur aucune feuille et personne ne s'en aperçoit ; un moniteur peut n'en cocher
+          aucun, ce qui vaut « tous les jours du groupe ».
+        </p>
+        <p>
+          Les jours d'un groupe sont bornés à ceux de son club à l'enregistrement
+          (<code>ClubService.applyGroup</code>), et un même jour ne peut pas figurer dans les deux
+          groupes de répartition : il ne trancherait rien, et la règle perdrait son sens. La
+          migration <code>V11</code> pose ces colonnes avec, en valeur par défaut, exactement
+          l'ancienne règle codée en dur — les clubs existants ne changent pas de comportement.
         </p>
         <p>
           Le format est une liste en clair, <code>SUNDAY,SATURDAY</code>, dans une colonne de texte.
@@ -710,12 +728,22 @@
           deux chemins d'écriture y passent.
         </p>
         <p>
-          Deux chemins, parce que le moment diffère. Pendant la saisie, le champ vit dans le
-          formulaire du moniteur et <strong>part avec la validation</strong>, comme les statuts —
-          un envoi séparé aurait rechargé la page et emporté la feuille en cours. Une fois l'appel
-          validé, le champ garde son propre envoi immédiat : le temps se connaît souvent après coup,
-          et exiger une réouverture pour l'inscrire ferait revalider tout un appel pour une ligne
-          d'information. L'export CSV des moniteurs porte la colonne « Minutes prestées ».
+          Il y avait deux chemins d'écriture, et c'était l'erreur. Pendant la saisie, le champ
+          partait avec la validation ; une fois l'appel validé, il gardait son propre envoi
+          immédiat, au motif que le temps se connaît souvent après coup. Deux chemins pour une même
+          ligne, et le second plantait dès la deuxième saisie. Le raccourci a été retiré : le temps
+          suit exactement le sort des présences, <code>setMonitorMinutes</code> commence par
+          <code>requireEditable(session)</code>, et un temps manquant sur un appel validé se corrige
+          en le rouvrant. Une règle qu'on peut dire en une phrase se vérifie ; deux chemins qui
+          divergent, non.
+        </p>
+        <p>
+          Deux champs à l'écran, une seule valeur en base : la personne pense en heures et en
+          minutes, le serveur stocke des minutes. La conversion vit dans
+          <code>AttendanceController.enMinutes</code> pour le chemin sans script, et dans
+          <code>app.js</code> pour l'autre. Deux champs vides valent <em>effacer</em>, et non zéro.
+          L'export CSV des moniteurs porte la colonne « Minutes prestées » ; l'extrait de paie,
+          ci-dessous, en fait un usage plus direct.
         </p>
 
         <h3>Un retard est une présence</h3>
@@ -1255,6 +1283,55 @@
           plutôt que de laisser le lecteur le redécouvrir.
         </p>
 
+        <h3>L'extrait de paie, en .xlsx</h3>
+        <p>
+          <code>PayrollExportService</code> sort les présences des moniteurs et le temps presté sur
+          <strong>un mois</strong> ou une <strong>année civile</strong>, sous
+          <code>/admin/prestations</code> — sous <code>/admin</code> et non sous
+          <code>/admin/systeme</code>, réservé au rôle système par la configuration de sécurité : un
+          gérant de club n'y aurait jamais accès. La liste des clubs interrogés est recalculée à
+          chaque téléchargement à partir des droits, si bien qu'un identifiant glissé dans l'adresse
+          ne donne rien de plus que ce que la personne peut déjà voir.
+        </p>
+        <p>
+          Trois onglets, dans l'ordre où on les lit. <strong>Récapitulatif</strong> : une ligne par
+          moniteur et par club — la même personne peut encadrer dans deux clubs, et deux paies en
+          découlent. <strong>Par mois</strong>, sur l'export annuel seulement : les heures ventilées
+          sur douze colonnes. <strong>Détail</strong> : chaque séance, pour justifier un total
+          contesté. Le récapitulatif vient en premier parce que c'est lui qu'on ouvre ; l'inverse
+          ferait défiler trois cents lignes avant d'atteindre le chiffre.
+        </p>
+        <p>
+          Chaque durée paraît deux fois : « 12 h 30 » pour la lecture, et 12,50 en nombre pour la
+          multiplication par un taux horaire. N'écrire que la première obligerait à la ressaisir ;
+          n'écrire que la seconde ferait douter à chaque relecture. Une séance sans temps encodé
+          laisse la cellule <strong>vide</strong>, et non à zéro — l'absence d'information n'est pas
+          un temps nul.
+        </p>
+
+        <h4>Écrire un .xlsx sans bibliothèque</h4>
+        <p>
+          <code>XlsxWriter</code> produit le classeur à la main. Apache POI ferait cela mieux et
+          pèse une douzaine de mégaoctets ; sur un service qui tourne avec 512 Mo, cette dette se
+          paie à chaque démarrage. Un <code>.xlsx</code> n'est qu'une archive zip contenant quatre
+          fichiers XML, et ce qu'il faut ici — du texte, des nombres, des dates, un en-tête en gras,
+          un volet figé et un filtre — tient en deux cents lignes qu'on relit.
+        </p>
+        <p>
+          Les textes sont écrits en clair dans la cellule (<code>inlineStr</code>) plutôt que dans
+          une table de chaînes partagées : le fichier est un peu plus gros, le code beaucoup plus
+          simple. Les dates partent en nombre — Excel compte les jours depuis le
+          <strong>30 décembre 1899</strong>, décalage d'un 29 février 1900 qui n'a jamais existé mais
+          que le format perpétue — avec un format d'affichage, sans quoi elles se trieraient dans le
+          désordre et ne se soustrairaient pas. Les deux premiers remplissages de
+          <code>styles.xml</code>, « aucun » et « gray125 », sont imposés par le format : Excel
+          refuse le fichier s'ils manquent, même inutilisés.
+        </p>
+        <div class="callout">
+          <span class="label">Ce qui est volontairement absent</span>
+          <p>Pas de formules, pas de fusion de cellules, pas de table de chaînes partagées. Le jour où l'un d'eux devient nécessaire, il vaudra mieux prendre POI que d'agrandir <code>XlsxWriter</code> : la limite est là pour être vue, pas contournée.</p>
+        </div>
+
         <h3>La restauration</h3>
         <p>
           <code>RestoreService</code> lit une sauvegarde et <strong>réinsère les lignes absentes</strong>,
@@ -1450,6 +1527,18 @@ mvn spring-boot:run
             <p><code>confirm()</code> peut renvoyer false sans rien afficher — l'utilisateur a désactivé les dialogues, ou l'application tourne installée. Douze formulaires en dépendaient et paraissaient morts. La confirmation vit désormais dans la page, en deux clics, et ne peut plus échouer en silence.</p>
           </div>
           <div>
+            <h4>La règle des jours est une donnée du club, pas une constante</h4>
+            <p>Elle a vécu deux ans dans <code>TrainingDays</code> : dimanche d'un côté, mardi et samedi de l'autre. La première demande qu'elle n'a pas su servir — un club qui donne cours le jeudi — a montré le coût réel : une recompilation pour un fait qui appartient au club. <code>Club.acceptsForStudent</code> lit maintenant deux groupes de jours nommés que le club définit lui-même, et <code>V11</code> les initialise exactement à l'ancienne règle pour que rien ne bouge le jour de la migration.</p>
+          </div>
+          <div>
+            <h4>Un seul chemin d'écriture pour le temps presté</h4>
+            <p>Le temps avait un envoi immédiat en plus de la validation, pour pouvoir le corriger sur un appel figé. Le raccourci était réel, le bogue aussi : la deuxième saisie plantait. Retirer le second chemin a coûté une commodité et rendu la règle vérifiable — le temps se valide comme une présence, et un appel figé se rouvre.</p>
+          </div>
+          <div>
+            <h4>Un écrivain .xlsx de deux cents lignes plutôt qu'Apache POI</h4>
+            <p>Douze mégaoctets de dépendance pour sept colonnes, sur un service qui dispose de 512 Mo. Le format est une archive zip de quatre fichiers XML ; ce qui est écrit à la main est ce qui est utilisé, et rien de plus. La limite est explicite : dès qu'une formule ou une fusion sera nécessaire, il faudra POI.</p>
+          </div>
+          <div>
             <h4>Schéma figé en production, généré en développement</h4>
             <p>Flyway et <code>validate</code> en production pour éviter toute modification implicite ; <code>update</code> en développement pour itérer vite. Le prix à payer est une migration à écrire à chaque changement d'entité.</p>
           </div>
@@ -1471,6 +1560,11 @@ mvn spring-boot:run
           <li>
             <strong>Envoi d'e-mail synchrone.</strong> L'envoi a lieu dans le fil de la requête web. Un
             fournisseur lent ralentit l'utilisateur. Un <code>@Async</code> avec une file simple suffirait.
+          </li>
+          <li>
+            <strong>Erreur 500 à l'ouverture d'une fiche club.</strong> Signalée en test, non reproduite
+            à la lecture du code. Le message d'erreur du serveur est nécessaire pour trancher : sans
+            lui, toute correction serait une conjecture.
           </li>
           <li>
             <strong>Jeu de démonstration daté.</strong> Les groupes d'exemple (« Dauphins », « Bassin »)

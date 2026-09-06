@@ -37,6 +37,96 @@ public class Club {
     private boolean active = true;
 
     /**
+     * Jours ou ce club tient cours. Choisis a la creation, modifiables ensuite.
+     *
+     * <p>C'est ce qui a remplace la liste ecrite en dur : un club qui donne
+     * cours le jeudi n'a plus besoin qu'on recompile pour lui.</p>
+     */
+    @Column(name = "training_days", nullable = false, length = 80)
+    private String trainingDays = TrainingDays.DEFAULT;
+
+    /** Nom du premier groupe de jours, « Dimanche » par exemple. */
+    @Column(name = "track_a_name", length = 60)
+    private String trackAName;
+
+    @Column(name = "track_a_days", length = 80)
+    private String trackADays;
+
+    /** Nom du second groupe, « Semaine » par exemple. */
+    @Column(name = "track_b_name", length = 60)
+    private String trackBName;
+
+    @Column(name = "track_b_days", length = 80)
+    private String trackBDays;
+
+    public java.util.Set<java.time.DayOfWeek> getDays() {
+        return TrainingDays.parse(trainingDays);
+    }
+
+    public void setDays(java.util.Set<java.time.DayOfWeek> jours) {
+        this.trainingDays = TrainingDays.format(jours);
+    }
+
+    public String getDaysLabel() {
+        return TrainingDays.label(getDays());
+    }
+
+    public java.util.Set<java.time.DayOfWeek> getTrackADaysSet() {
+        return TrainingDays.parse(trackADays);
+    }
+
+    public java.util.Set<java.time.DayOfWeek> getTrackBDaysSet() {
+        return TrainingDays.parse(trackBDays);
+    }
+
+    /** Le club impose-t-il une repartition des eleves ? */
+    public boolean hasTracks() {
+        return !getTrackADaysSet().isEmpty() || !getTrackBDaysSet().isEmpty();
+    }
+
+    /**
+     * Les jours demandes pour un eleve sont-ils acceptables dans ce club ?
+     *
+     * <p>Sans groupes definis, tout est permis. Avec des groupes, les jours
+     * doivent tenir <strong>entierement dans un seul</strong> : c'est ce qui
+     * empeche un eleve du dimanche de venir aussi en semaine, sans que la regle
+     * soit ecrite dans le code.</p>
+     */
+    public boolean acceptsForStudent(java.util.Set<java.time.DayOfWeek> jours) {
+        if (jours == null || jours.isEmpty()) {
+            return false;
+        }
+        if (!getDays().containsAll(jours)) {
+            return false;
+        }
+        if (!hasTracks()) {
+            return true;
+        }
+        return TrainingDays.contient(getTrackADaysSet(), jours)
+                || TrainingDays.contient(getTrackBDaysSet(), jours);
+    }
+
+    /** Phrase d'explication quand un choix est refuse. */
+    public String tracksLabel() {
+        if (!hasTracks()) {
+            return "";
+        }
+        StringBuilder texte = new StringBuilder();
+        if (!getTrackADaysSet().isEmpty()) {
+            texte.append(trackAName == null ? "Groupe 1" : trackAName)
+                    .append(" (").append(TrainingDays.label(getTrackADaysSet())).append(")");
+        }
+        if (!getTrackBDaysSet().isEmpty()) {
+            if (texte.length() > 0) {
+                texte.append(" ou ");
+            }
+            texte.append(trackBName == null ? "Groupe 2" : trackBName)
+                    .append(" (").append(TrainingDays.label(getTrackBDaysSet())).append(")");
+        }
+        return texte.toString();
+    }
+
+    /**
      * Surcharge du seuil d'absences consecutives declenchant une alerte.
      * Null : on utilise le parametre systeme defini par le sysadmin.
      */

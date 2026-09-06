@@ -3,33 +3,29 @@
 <body>
 
 <!--
-  Cases à cocher des jours d'entraînement. Un seul fragment pour le groupe,
-  l'élève et le moniteur : les trois posent la même question, et trois copies
-  auraient divergé au premier ajustement.
+  Cases à cocher des jours. Un seul fragment pour le club, le groupe, l'élève et
+  le moniteur : les quatre posent la même question.
 
-  Usage, depuis un formulaire dont l'objet porte un champ « days » :
-  th:replace="~{fragments/jours :: cases('Titre', 'Aide', *{days})}"
-  La liste est passée en paramètre : le fragment ne peut pas deviner le nom de
-  l'objet de formulaire de l'appelant.
+  « disponibles » limite les cases affichées aux jours ouverts par le club — un
+  club du dimanche n'a pas à montrer six cases inutiles. Le club lui-même passe
+  la semaine entière.
+
+  « champ » nomme le paramètre posté : la fiche club affiche trois blocs, et
+  sans ce nom ils écriraient tous dans le même.
+
+  Usage : th:replace="~{fragments/jours :: cases('Titre', 'Aide', *{days}, ${club.days}, 'days')}"
 -->
-<div th:fragment="cases(titre, aide, jours)" class="field">
+<div th:fragment="cases(titre, aide, jours, disponibles, champ)" class="field">
     <label th:text="${titre}">Jours</label>
     <div class="jours-choix">
-        <label class="jour-case">
-            <input type="checkbox" name="days" value="SUNDAY"
-                   th:checked="${#lists.contains(jours, 'SUNDAY')}">
-            <span>Dimanche</span>
+        <label class="jour-case" th:each="j : ${disponibles}">
+            <input type="checkbox" th:name="${champ}" th:value="${j.name()}"
+                   th:checked="${#lists.contains(jours, j.name())}">
+            <span th:text="${#strings.capitalize(T(fr.clubsportif.presences.domain.TrainingDays).label(j))}">Jour</span>
         </label>
-        <label class="jour-case">
-            <input type="checkbox" name="days" value="TUESDAY"
-                   th:checked="${#lists.contains(jours, 'TUESDAY')}">
-            <span>Mardi</span>
-        </label>
-        <label class="jour-case">
-            <input type="checkbox" name="days" value="SATURDAY"
-                   th:checked="${#lists.contains(jours, 'SATURDAY')}">
-            <span>Samedi</span>
-        </label>
+    </div>
+    <div class="empty" th:if="${#lists.isEmpty(disponibles)}">
+        Ce club n'a encore aucun jour de cours. Ajoutez-en sur la fiche du club.
     </div>
     <span class="hint" th:text="${aide}">Aide</span>
 </div>

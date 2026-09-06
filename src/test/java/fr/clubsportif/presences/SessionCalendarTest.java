@@ -1,5 +1,6 @@
 package fr.clubsportif.presences;
 
+import fr.clubsportif.presences.domain.Club;
 import fr.clubsportif.presences.domain.TrainingDays;
 import fr.clubsportif.presences.domain.TrainingGroup;
 import fr.clubsportif.presences.service.SessionCalendar;
@@ -84,14 +85,41 @@ class SessionCalendarTest {
 
     // ------------------------------------------------------------ la regle
 
+    /**
+     * La restriction appartient au club. Ce test decrit le cas reel : un club
+     * qui tient cours dimanche, mardi, jeudi et samedi, coupe en deux groupes.
+     */
     @Test
-    void un_eleve_vient_le_dimanche_ou_en_semaine_jamais_les_deux() {
-        assertTrue(TrainingDays.isValidForStudent(Set.of(DayOfWeek.SUNDAY)));
-        assertTrue(TrainingDays.isValidForStudent(Set.of(DayOfWeek.TUESDAY)));
-        assertTrue(TrainingDays.isValidForStudent(Set.of(DayOfWeek.TUESDAY, DayOfWeek.SATURDAY)));
+    void un_eleve_tient_dans_un_seul_groupe_de_jours_du_club() {
+        Club club = new Club();
+        club.setName("Ciney");
+        club.setDays(Set.of(DayOfWeek.SUNDAY, DayOfWeek.TUESDAY, DayOfWeek.THURSDAY, DayOfWeek.SATURDAY));
+        club.setTrackAName("Dimanche");
+        club.setTrackADays(TrainingDays.format(Set.of(DayOfWeek.SUNDAY)));
+        club.setTrackBName("Semaine");
+        club.setTrackBDays(TrainingDays.format(
+                Set.of(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY, DayOfWeek.SATURDAY)));
 
-        assertFalse(TrainingDays.isValidForStudent(Set.of(DayOfWeek.SUNDAY, DayOfWeek.SATURDAY)));
-        assertFalse(TrainingDays.isValidForStudent(Set.of()));
+        assertTrue(club.acceptsForStudent(Set.of(DayOfWeek.SUNDAY)));
+        assertTrue(club.acceptsForStudent(Set.of(DayOfWeek.THURSDAY)));
+        assertTrue(club.acceptsForStudent(Set.of(DayOfWeek.TUESDAY, DayOfWeek.SATURDAY)));
+
+        // Les deux cotes a la fois : refuse.
+        assertFalse(club.acceptsForStudent(Set.of(DayOfWeek.SUNDAY, DayOfWeek.THURSDAY)));
+        // Un jour que le club ne tient pas : refuse aussi.
+        assertFalse(club.acceptsForStudent(Set.of(DayOfWeek.MONDAY)));
+        assertFalse(club.acceptsForStudent(Set.of()));
+    }
+
+    /** Sans groupes definis, le club n'impose que ses propres jours. */
+    @Test
+    void un_club_sans_groupes_n_impose_aucune_repartition() {
+        Club libre = new Club();
+        libre.setDays(Set.of(DayOfWeek.MONDAY, DayOfWeek.THURSDAY));
+
+        assertFalse(libre.hasTracks());
+        assertTrue(libre.acceptsForStudent(Set.of(DayOfWeek.MONDAY, DayOfWeek.THURSDAY)));
+        assertFalse(libre.acceptsForStudent(Set.of(DayOfWeek.SUNDAY)));
     }
 
     /**
@@ -107,16 +135,16 @@ class SessionCalendarTest {
         assertTrue(trois.trainsOn(DayOfWeek.SUNDAY));
         assertTrue(trois.trainsOn(DayOfWeek.TUESDAY));
         assertTrue(trois.trainsOn(DayOfWeek.SATURDAY));
-        assertEquals("SUNDAY,TUESDAY,SATURDAY", TrainingDays.format(trois.getDays()));
+        assertEquals("TUESDAY,SATURDAY,SUNDAY", TrainingDays.format(trois.getDays()));
     }
 
     @Test
     void la_chaine_stockee_se_relit_dans_l_ordre_du_club() {
-        assertEquals("SUNDAY,SATURDAY",
+        assertEquals("SATURDAY,SUNDAY",
                 TrainingDays.format(Set.of(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)));
         assertEquals(Set.of(DayOfWeek.TUESDAY, DayOfWeek.SATURDAY),
                 TrainingDays.parse("SATURDAY , tuesday"));
-        assertEquals(Set.of(), TrainingDays.parse("MONDAY"));
+        assertEquals(Set.of(DayOfWeek.MONDAY), TrainingDays.parse("MONDAY"));
         assertEquals("mardi et samedi",
                 TrainingDays.label(Set.of(DayOfWeek.SATURDAY, DayOfWeek.TUESDAY)));
     }

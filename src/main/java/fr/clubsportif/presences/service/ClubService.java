@@ -133,6 +133,35 @@ public class ClubService {
         club.setContactEmail(blankToNull(form.getContactEmail()));
         club.setAbsenceThresholdWeeks(form.getAbsenceThresholdWeeks());
         club.setActive(form.isActive());
+
+        // Les jours du club, et sa repartition des eleves. Un club sans jour
+        // n'aurait aucune seance possible : le dimanche reste le repli.
+        var jours = form.daysAsSet();
+        club.setDays(jours.isEmpty() ? java.util.Set.of(java.time.DayOfWeek.SUNDAY) : jours);
+
+        // Les groupes ne peuvent contenir que des jours ouverts par le club, et
+        // ne peuvent pas se chevaucher : un jour dans les deux ne trancherait
+        // rien, et la regle « un eleve dans un seul groupe » perdrait son sens.
+        var a = intersection(form.trackAAsSet(), club.getDays());
+        var b = intersection(form.trackBAsSet(), club.getDays());
+        for (java.time.DayOfWeek jour : a) {
+            if (b.contains(jour)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Le jour « " + fr.clubsportif.presences.domain.TrainingDays.label(jour)
+                                + " » ne peut pas appartenir aux deux groupes.");
+            }
+        }
+        club.setTrackAName(blankToNull(form.getTrackAName()));
+        club.setTrackADays(fr.clubsportif.presences.domain.TrainingDays.format(a));
+        club.setTrackBName(blankToNull(form.getTrackBName()));
+        club.setTrackBDays(fr.clubsportif.presences.domain.TrainingDays.format(b));
+    }
+
+    private java.util.Set<java.time.DayOfWeek> intersection(
+            java.util.Set<java.time.DayOfWeek> choisis, java.util.Set<java.time.DayOfWeek> ouverts) {
+        java.util.Set<java.time.DayOfWeek> retenus = new java.util.LinkedHashSet<>(choisis);
+        retenus.retainAll(ouverts);
+        return retenus;
     }
 
     private void applyGroup(GroupForm form, TrainingGroup group) {
@@ -155,12 +184,17 @@ public class ClubService {
             group.setResponsibleMonitor(responsible);
         }
 
-        // Un groupe sans jour n'a aucune seance : la feuille d'appel n'aurait
-        // pas de date a proposer. Le dimanche reste le defaut du club.
-        var jours = form.daysAsSet();
-        group.setDays(jours.isEmpty()
-                ? java.util.Set.of(java.time.DayOfWeek.SUNDAY)
-                : jours);
+        // Les jours du groupe, bornes a ceux du club : proposer un jeudi a un
+        // groupe dont le club ne tient pas cours le jeudi n'aurait aucun sens.
+        var ouverts = group.getClub() == null ? java.util.Set.<java.time.DayOfWeek>of()
+                : group.getClub().getDays();
+        var jours = intersection(form.daysAsSet(), ouverts);
+        if (jours.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Choisissez au moins un jour d'entrainement parmi ceux du club ("
+                            + fr.clubsportif.presences.domain.TrainingDays.label(ouverts) + ").");
+        }
+        group.setDays(jours);
     }
 
     private String blankToNull(String value) {

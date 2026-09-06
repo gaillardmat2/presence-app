@@ -48,7 +48,7 @@
 
                 <div th:replace="~{fragments/jours :: cases(
                         'Jours d''entraînement',
-                        'Les jours où ce groupe s''entraîne. La feuille d''appel n''existe que ces jours-là.', *{days})}"></div>
+                        'Les jours où ce groupe s''entraîne, pris parmi ceux du club. La feuille d''appel n''existe que ces jours-là.', *{days}, ${club.days}, 'days')}"></div>
 
                 <div class="checkbox">
                     <input type="checkbox" id="active" th:field="*{active}">

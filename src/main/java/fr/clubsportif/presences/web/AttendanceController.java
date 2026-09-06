@@ -154,69 +154,6 @@ public class AttendanceController {
     }
 
     /**
-     * Encodage du temps preste, hors saisie groupee. Ce chemin sert quand la
-     * seance est deja validee : le temps se connait souvent apres coup, et
-     * exiger une reouverture pour l'inscrire ferait revalider tout un appel
-     * pour une ligne d'information. Pendant la saisie, le temps voyage avec le
-     * reste de la feuille.
-     */
-    @PostMapping("/{date}/moniteur/{monitorId}/duree")
-    public String setMonitorDuration(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-                                     @PathVariable Long monitorId,
-                                     @RequestParam(value = "dureeHeures", required = false) String heures,
-                                     @RequestParam(value = "dureeMinutes", required = false) String minutes,
-                                     @RequestParam(value = "groupe", required = false) Long groupId,
-                                     RedirectAttributes redirect) {
-
-        TrainingGroup group = resolveGroup(groupId);
-        TrainingSession session = attendanceService.getOrCreateSession(group, date);
-        Integer total = enMinutes(heures, minutes);
-
-        attendanceService.setMonitorMinutes(session, monitorId, total, currentUser.requireMonitor());
-        redirect.addFlashAttribute("info", total == null
-                ? "Temps preste efface."
-                : "Temps preste enregistre.");
-        return redirectToSheet(date, groupId);
-    }
-
-    /**
-     * Heures et minutes vers des minutes. Deux champs plutot qu'un : « 1 h 30 »
-     * est la facon dont on parle d'une seance, et convertir de tete en 90 est
-     * une occasion de se tromper offerte a chaque saisie.
-     *
-     * Les deux champs vides valent « effacer », et non zero.
-     */
-    private Integer enMinutes(String heures, String minutes) {
-        int h = nombre(heures, "heures");
-        int m = nombre(minutes, "minutes");
-        if (estVide(heures) && estVide(minutes)) {
-            return null;
-        }
-        return h * 60 + m;
-    }
-
-    private boolean estVide(String valeur) {
-        return valeur == null || valeur.isBlank();
-    }
-
-    private int nombre(String valeur, String quoi) {
-        if (estVide(valeur)) {
-            return 0;
-        }
-        try {
-            int n = Integer.parseInt(valeur.trim());
-            if (n < 0) {
-                throw new NumberFormatException();
-            }
-            return n;
-        } catch (NumberFormatException e) {
-            throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.BAD_REQUEST,
-                    "Temps preste illisible : " + quoi + " = " + valeur);
-        }
-    }
-
-    /**
      * Correction d'une ligne sur un appel deja valide, sans le rouvrir. La
      * seance reste validee ; seul un administrateur systeme y a droit.
      */
@@ -291,6 +228,35 @@ public class AttendanceController {
                 ? "Appel valide pour le " + date + "."
                 : "Appel valide pour le " + date + " : " + lignes + " presences enregistrees.");
         return redirectToSheet(date, groupId);
+    }
+
+    /**
+     * Les deux champs a l'ecran en une valeur : le serveur stocke des minutes,
+     * la personne pense en heures et en minutes.
+     *
+     * <p>Deux champs vides valent <em>effacer</em>, et non zero — sans cela, on
+     * ne pourrait jamais revenir sur une saisie erronee. Une valeur illisible
+     * est traitee comme absente plutot que de faire echouer l'appel entier :
+     * la presence, elle, a ete saisie.</p>
+     */
+    private Integer enMinutes(String heures, String minutes) {
+        Integer h = entier(heures);
+        Integer m = entier(minutes);
+        if (h == null && m == null) {
+            return null;
+        }
+        return (h == null ? 0 : h) * 60 + (m == null ? 0 : m);
+    }
+
+    private Integer entier(String valeur) {
+        if (valeur == null || valeur.isBlank()) {
+            return null;
+        }
+        try {
+            return Integer.valueOf(valeur.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     private String redirectToSheet(LocalDate date, Long groupId) {

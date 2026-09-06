@@ -83,6 +83,17 @@ public class DataInitializer implements CommandLineRunner {
         club.setName(demoData ? "AS Montmartre" : "Club a renommer");
         club.setCity(demoData ? "Paris 18e" : null);
         club.setContactEmail(bootstrapEmail);
+
+        // Le premier club part avec les jours et la repartition historiques du
+        // projet. Ce n'est plus une regle, c'est un point de depart : un
+        // administrateur les change sur la fiche du club, y compris pour ouvrir
+        // le jeudi. Un club sans jour n'aurait aucune seance possible, et
+        // l'ecran d'appel s'ouvrirait sur une erreur des le premier demarrage.
+        club.setTrainingDays("SUNDAY,TUESDAY,SATURDAY");
+        club.setTrackAName("Dimanche");
+        club.setTrackADays("SUNDAY");
+        club.setTrackBName("Semaine");
+        club.setTrackBDays("TUESDAY,SATURDAY");
         clubRepository.save(club);
 
         Monitor sysadmin = new Monitor();

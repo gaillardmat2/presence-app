@@ -100,7 +100,7 @@
 
                 <div th:replace="~{fragments/jours :: cases(
                         'Jours encadrés dans ce club',
-                        'Les jours où cette personne encadre ici. Un moniteur peut encadrer les trois jours — la règle « dimanche ou semaine » ne vaut que pour les élèves. Rien de coché vaut « tous les jours du groupe ».', *{days})}"></div>
+                        'Les jours où cette personne encadre ici. Un moniteur peut encadrer tous les jours du club — la répartition des élèves ne le concerne pas. Rien de coché vaut « tous les jours du groupe ».', *{days}, ${club.days}, 'days')}"></div>
 
                 <div class="checkbox">
                     <input type="checkbox" id="statsAllGroups" th:field="*{statsAllGroups}">

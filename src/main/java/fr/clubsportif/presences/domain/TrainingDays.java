@@ -1,7 +1,6 @@
 package fr.clubsportif.presences.domain;
 
 import java.time.DayOfWeek;
-import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -17,26 +16,29 @@ import java.util.Set;
  * un ensemble ferme. La chaine se lit dans un export, se compare a l'oeil dans
  * une sauvegarde, et se restaure sans ceremonie.
  *
- * <h2>La regle du club, et a qui elle s'applique</h2>
- * Un <strong>eleve</strong> vient soit le dimanche, soit en semaine — mardi,
- * samedi, ou les deux. Jamais les deux cotes a la fois. La regle est verifiee
- * ici, {@link #isValidForStudent}, plutot que dans un formulaire : elle
- * appartient au metier, et un futur ecran ne doit pas pouvoir l'oublier.
+ <h2>La restriction appartient au club, plus au code</h2>
+ * La regle etait ecrite ici : dimanche d'un cote, mardi et samedi de l'autre.
+ * Elle interdisait le jeudi a qui en avait besoin, et il fallait recompiler pour
+ * en changer. Chaque club definit desormais ses jours et deux
+ * <strong>groupes de jours nommes</strong> ; un eleve appartient a un seul
+ * groupe. Voir {@code Club.acceptsForStudent}.
  *
  * <p>Elle ne s'applique <strong>ni aux moniteurs ni aux groupes</strong>, et
- * c'est un choix, pas un oubli. Un moniteur peut encadrer les trois jours : il
+ * c'est un choix, pas un oubli. Un moniteur encadre les jours qu'il veut : il
  * suit les cours, il ne les prend pas. Un groupe peut de meme tenir un cours le
  * dimanche et un autre le samedi, avec des eleves differents de chaque cote.
  */
 public final class TrainingDays {
 
-    /** Les seuls jours ouverts. Ailleurs, il n'y a pas de cours. */
-    public static final List<DayOfWeek> ALLOWED =
-            List.of(DayOfWeek.SUNDAY, DayOfWeek.TUESDAY, DayOfWeek.SATURDAY);
-
-    /** Les jours « en semaine », par opposition au dimanche. */
-    public static final Set<DayOfWeek> WEEKDAYS =
-            EnumSet.of(DayOfWeek.TUESDAY, DayOfWeek.SATURDAY);
+    /**
+     * Les jours de la semaine, du lundi au dimanche. Tous sont ouverts : c'est
+     * au club de dire lesquels il utilise. Restreindre ici avait deja coute une
+     * demande — le jeudi — et l'ouverture ne coute rien, un club n'affichant que
+     * ses propres jours.
+     */
+    public static final List<DayOfWeek> ALLOWED = List.of(
+            DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY,
+            DayOfWeek.FRIDAY, DayOfWeek.SATURDAY, DayOfWeek.SUNDAY);
 
     public static final String DEFAULT = DayOfWeek.SUNDAY.name();
 
@@ -75,7 +77,7 @@ public final class TrainingDays {
         return texte.toString();
     }
 
-    /** Dimanche, mardi, samedi — l'ordre de la semaine du club, pas celui d'ISO. */
+    /** Toujours du lundi au dimanche : deux fiches se comparent a l'oeil. */
     public static Set<DayOfWeek> ordonner(Set<DayOfWeek> jours) {
         Set<DayOfWeek> ordonnes = new LinkedHashSet<>();
         for (DayOfWeek jour : ALLOWED) {
@@ -86,22 +88,9 @@ public final class TrainingDays {
         return ordonnes;
     }
 
-    /**
-     * Un eleve vient le dimanche, ou en semaine, jamais les deux. Un ensemble
-     * vide est refuse : un eleve sans jour n'apparaitrait sur aucune feuille, et
-     * personne ne s'en apercevrait.
-     *
-     * <p>Aucun equivalent pour les moniteurs : ils peuvent encadrer les trois
-     * jours. Si cette methode se met un jour a leur etre appliquee, ce sera une
-     * decision, pas une extension naturelle.</p>
-     */
-    public static boolean isValidForStudent(Set<DayOfWeek> jours) {
-        if (jours == null || jours.isEmpty()) {
-            return false;
-        }
-        boolean dimanche = jours.contains(DayOfWeek.SUNDAY);
-        boolean semaine = jours.stream().anyMatch(WEEKDAYS::contains);
-        return dimanche != semaine;
+    /** Tous les jours de {@code sous} figurent-ils dans {@code ensemble} ? */
+    public static boolean contient(Set<DayOfWeek> ensemble, Set<DayOfWeek> sous) {
+        return ensemble != null && sous != null && !sous.isEmpty() && ensemble.containsAll(sous);
     }
 
     /** « dimanche », « mardi et samedi » — pour l'affichage. */
@@ -120,10 +109,13 @@ public final class TrainingDays {
 
     public static String label(DayOfWeek jour) {
         return switch (jour) {
-            case SUNDAY -> "dimanche";
+            case MONDAY -> "lundi";
             case TUESDAY -> "mardi";
+            case WEDNESDAY -> "mercredi";
+            case THURSDAY -> "jeudi";
+            case FRIDAY -> "vendredi";
             case SATURDAY -> "samedi";
-            default -> jour.name().toLowerCase();
+            case SUNDAY -> "dimanche";
         };
     }
 }

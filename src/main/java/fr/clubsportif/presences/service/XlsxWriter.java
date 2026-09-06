@@ -1,0 +1,373 @@
+package fr.clubsportif.presences.service;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+/**
+ * Ecriture d'un classeur .xlsx, sans bibliotheque.
+ *
+ * <h2>Pourquoi pas Apache POI</h2>
+ * POI ferait cela mieux, et pese une douzaine de megaoctets pour une poignee de
+ * colonnes. Un .xlsx n'est qu'une archive zip contenant quatre fichiers XML ; ce
+ * qu'il faut ici — du texte, des nombres, des dates, une ligne d'en-tete en gras
+ * et un filtre — tient en deux cents lignes qu'on relit. La dette d'une
+ * dependance de cette taille, sur un service qui tourne avec 512 Mo, se paie a
+ * chaque demarrage.
+ *
+ * <h2>Ce qui est volontairement absent</h2>
+ * Pas de formules, pas de table de chaines partagees (les textes sont ecrits en
+ * clair dans la cellule : le fichier est un peu plus gros, le code beaucoup plus
+ * simple), pas de fusion de cellules. Le jour ou l'un d'eux devient necessaire,
+ * il vaudra mieux prendre POI que d'agrandir ceci.
+ *
+ * <h2>Les dates</h2>
+ * Excel compte les jours depuis le 30 decembre 1899 — et non le 31, a cause d'un
+ * 29 fevrier 1900 qui n'a jamais existe mais que le format perpetue. Une date
+ * ecrite en texte se trierait dans le desordre et ne se soustrairait pas : elle
+ * part donc en nombre, avec un format d'affichage.
+ */
+public final class XlsxWriter {
+
+    /** Le 30 decembre 1899 : l'origine du calendrier d'Excel. Voir en-tete. */
+    private static final LocalDate ORIGINE = LocalDate.of(1899, 12, 30);
+
+    /** Index dans {@code cellXfs} de styles.xml. L'ordre y est le meme. */
+    public enum Style {
+        NORMAL(0), ENTETE(1), DATE(2), DECIMAL(3), GRAS(4);
+
+        final int index;
+
+        Style(int index) {
+            this.index = index;
+        }
+    }
+
+    /** Une cellule : du texte, ou un nombre, jamais les deux. */
+    public record Cell(String texte, Double nombre, Style style) {
+
+        public static Cell texte(String valeur) {
+            return new Cell(valeur == null ? "" : valeur, null, Style.NORMAL);
+        }
+
+        public static Cell gras(String valeur) {
+            return new Cell(valeur == null ? "" : valeur, null, Style.GRAS);
+        }
+
+        public static Cell entete(String valeur) {
+            return new Cell(valeur == null ? "" : valeur, null, Style.ENTETE);
+        }
+
+        public static Cell nombre(Number valeur) {
+            return valeur == null ? vide() : new Cell(null, valeur.doubleValue(), Style.NORMAL);
+        }
+
+        public static Cell decimal(Number valeur) {
+            return valeur == null ? vide() : new Cell(null, valeur.doubleValue(), Style.DECIMAL);
+        }
+
+        public static Cell date(LocalDate valeur) {
+            if (valeur == null) {
+                return vide();
+            }
+            return new Cell(null,
+                    (double) java.time.temporal.ChronoUnit.DAYS.between(ORIGINE, valeur), Style.DATE);
+        }
+
+        public static Cell vide() {
+            return new Cell("", null, Style.NORMAL);
+        }
+    }
+
+    /** Une feuille du classeur. */
+    public static final class Feuille {
+
+        private final String nom;
+        private final List<List<Cell>> lignes = new ArrayList<>();
+        private int[] largeurs = new int[0];
+        private boolean enteteEnPremiereLigne = true;
+
+        private Feuille(String nom) {
+            this.nom = nom;
+        }
+
+        /**
+         * A appeler quand la premiere ligne n'est pas l'en-tete du tableau : le
+         * volet fige et le filtre automatique s'y accrochent, et sur une feuille
+         * qui commence par un titre ils filtreraient le titre.
+         */
+        public Feuille sansEnteteEnPremiereLigne() {
+            this.enteteEnPremiereLigne = false;
+            return this;
+        }
+
+        /** Largeurs de colonnes, en caracteres. */
+        public Feuille largeurs(int... valeurs) {
+            this.largeurs = valeurs;
+            return this;
+        }
+
+        public Feuille entete(String... colonnes) {
+            List<Cell> ligne = new ArrayList<>();
+            for (String colonne : colonnes) {
+                ligne.add(Cell.entete(colonne));
+            }
+            lignes.add(ligne);
+            return this;
+        }
+
+        public Feuille ligne(Cell... cellules) {
+            lignes.add(List.of(cellules));
+            return this;
+        }
+
+        public Feuille ligneVide() {
+            lignes.add(List.of());
+            return this;
+        }
+
+        public int nombreDeLignes() {
+            return lignes.size();
+        }
+    }
+
+    private final List<Feuille> feuilles = new ArrayList<>();
+
+    /**
+     * Le nom d'onglet est nettoye ici plutot que refuse : un classeur qui
+     * s'ouvre avec un onglet renomme vaut mieux qu'un telechargement en erreur.
+     */
+    public Feuille feuille(String nom) {
+        Feuille feuille = new Feuille(nettoyerNom(nom));
+        feuilles.add(feuille);
+        return feuille;
+    }
+
+    public byte[] enOctets() {
+        try (ByteArrayOutputStream sortie = new ByteArrayOutputStream();
+             ZipOutputStream zip = new ZipOutputStream(sortie)) {
+
+            ecrire(zip, "[Content_Types].xml", contentTypes());
+            ecrire(zip, "_rels/.rels", rels());
+            ecrire(zip, "xl/workbook.xml", workbook());
+            ecrire(zip, "xl/_rels/workbook.xml.rels", workbookRels());
+            ecrire(zip, "xl/styles.xml", styles());
+            for (int i = 0; i < feuilles.size(); i++) {
+                ecrire(zip, "xl/worksheets/sheet" + (i + 1) + ".xml", feuille(feuilles.get(i)));
+            }
+            zip.finish();
+            return sortie.toByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Ecriture du classeur impossible", e);
+        }
+    }
+
+    // ------------------------------------------------------------------ parts
+
+    private String contentTypes() {
+        StringBuilder xml = new StringBuilder();
+        xml.append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>")
+                .append("<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">")
+                .append("<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>")
+                .append("<Default Extension=\"xml\" ContentType=\"application/xml\"/>")
+                .append("<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>")
+                .append("<Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>");
+        for (int i = 0; i < feuilles.size(); i++) {
+            xml.append("<Override PartName=\"/xl/worksheets/sheet").append(i + 1)
+                    .append(".xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>");
+        }
+        return xml.append("</Types>").toString();
+    }
+
+    private String rels() {
+        return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+                + "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/>"
+                + "</Relationships>";
+    }
+
+    private String workbook() {
+        StringBuilder xml = new StringBuilder();
+        xml.append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>")
+                .append("<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" ")
+                .append("xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets>");
+        for (int i = 0; i < feuilles.size(); i++) {
+            xml.append("<sheet name=\"").append(echapper(feuilles.get(i).nom))
+                    .append("\" sheetId=\"").append(i + 1)
+                    .append("\" r:id=\"rId").append(i + 1).append("\"/>");
+        }
+        return xml.append("</sheets></workbook>").toString();
+    }
+
+    private String workbookRels() {
+        StringBuilder xml = new StringBuilder();
+        xml.append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>")
+                .append("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">");
+        for (int i = 0; i < feuilles.size(); i++) {
+            xml.append("<Relationship Id=\"rId").append(i + 1)
+                    .append("\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet")
+                    .append(i + 1).append(".xml\"/>");
+        }
+        xml.append("<Relationship Id=\"rIdStyles\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>");
+        return xml.append("</Relationships>").toString();
+    }
+
+    /**
+     * Les deux premiers remplissages sont imposes par le format : « aucun »,
+     * puis « gray125 ». Excel refuse le fichier s'ils manquent, meme inutilises.
+     */
+    private String styles() {
+        return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                + "<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">"
+                + "<numFmts count=\"2\">"
+                + "<numFmt numFmtId=\"164\" formatCode=\"dd/mm/yyyy\"/>"
+                + "<numFmt numFmtId=\"165\" formatCode=\"0.00\"/>"
+                + "</numFmts>"
+                + "<fonts count=\"2\">"
+                + "<font><sz val=\"11\"/><color theme=\"1\"/><name val=\"Calibri\"/><family val=\"2\"/></font>"
+                + "<font><b/><sz val=\"11\"/><color theme=\"1\"/><name val=\"Calibri\"/><family val=\"2\"/></font>"
+                + "</fonts>"
+                + "<fills count=\"3\">"
+                + "<fill><patternFill patternType=\"none\"/></fill>"
+                + "<fill><patternFill patternType=\"gray125\"/></fill>"
+                + "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFE7EDF5\"/><bgColor indexed=\"64\"/></patternFill></fill>"
+                + "</fills>"
+                + "<borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders>"
+                + "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>"
+                + "<cellXfs count=\"5\">"
+                + "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>"
+                + "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"2\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\"/>"
+                + "<xf numFmtId=\"164\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\"/>"
+                + "<xf numFmtId=\"165\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\"/>"
+                + "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\"/>"
+                + "</cellXfs>"
+                + "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles>"
+                + "</styleSheet>";
+    }
+
+    private String feuille(Feuille feuille) {
+        StringBuilder xml = new StringBuilder();
+        xml.append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>")
+                .append("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">");
+
+        // La ligne d'en-tete reste visible : une paie se lit en descendant, et
+        // sans cela on ne sait plus quelle colonne on regarde.
+        xml.append("<sheetViews><sheetView workbookViewId=\"0\">");
+        if (feuille.enteteEnPremiereLigne) {
+            xml.append("<pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\"/>");
+        }
+        xml.append("</sheetView></sheetViews>");
+
+        if (feuille.largeurs.length > 0) {
+            xml.append("<cols>");
+            for (int i = 0; i < feuille.largeurs.length; i++) {
+                xml.append("<col min=\"").append(i + 1).append("\" max=\"").append(i + 1)
+                        .append("\" width=\"").append(feuille.largeurs[i]).append("\" customWidth=\"1\"/>");
+            }
+            xml.append("</cols>");
+        }
+
+        xml.append("<sheetData>");
+        for (int r = 0; r < feuille.lignes.size(); r++) {
+            List<Cell> ligne = feuille.lignes.get(r);
+            xml.append("<row r=\"").append(r + 1).append("\">");
+            for (int c = 0; c < ligne.size(); c++) {
+                cellule(xml, colonne(c) + (r + 1), ligne.get(c));
+            }
+            xml.append("</row>");
+        }
+        xml.append("</sheetData>");
+
+        int colonnes = 0;
+        for (List<Cell> ligne : feuille.lignes) {
+            colonnes = Math.max(colonnes, ligne.size());
+        }
+        if (feuille.enteteEnPremiereLigne && colonnes > 0 && feuille.lignes.size() > 1) {
+            xml.append("<autoFilter ref=\"A1:").append(colonne(colonnes - 1))
+                    .append(feuille.lignes.size()).append("\"/>");
+        }
+        return xml.append("</worksheet>").toString();
+    }
+
+    private void cellule(StringBuilder xml, String reference, Cell cell) {
+        int style = cell.style().index;
+        if (cell.nombre() != null) {
+            xml.append("<c r=\"").append(reference).append("\" s=\"").append(style).append("\"><v>")
+                    .append(nombre(cell.nombre())).append("</v></c>");
+            return;
+        }
+        if (cell.texte() == null || cell.texte().isEmpty()) {
+            if (style != 0) {
+                xml.append("<c r=\"").append(reference).append("\" s=\"").append(style).append("\"/>");
+            }
+            return;
+        }
+        xml.append("<c r=\"").append(reference).append("\" s=\"").append(style)
+                .append("\" t=\"inlineStr\"><is><t xml:space=\"preserve\">")
+                .append(echapper(cell.texte())).append("</t></is></c>");
+    }
+
+    /** Toujours le point decimal : le XML d'Excel ne connait pas la virgule. */
+    private String nombre(double valeur) {
+        if (valeur == Math.rint(valeur) && !Double.isInfinite(valeur)) {
+            return String.valueOf((long) valeur);
+        }
+        return String.format(java.util.Locale.ROOT, "%.6f", valeur);
+    }
+
+    private static String colonne(int index) {
+        StringBuilder nom = new StringBuilder();
+        int reste = index;
+        while (reste >= 0) {
+            nom.insert(0, (char) ('A' + reste % 26));
+            reste = reste / 26 - 1;
+        }
+        return nom.toString();
+    }
+
+    /**
+     * Les caracteres interdits dans un nom d'onglet, et la limite de trente et
+     * un caracteres, viennent du format lui-meme.
+     */
+    private static String nettoyerNom(String nom) {
+        String propre = (nom == null || nom.isBlank() ? "Feuille" : nom)
+                .replaceAll("[\\[\\]:*?/\\\\]", " ").trim();
+        return propre.length() > 31 ? propre.substring(0, 31) : propre;
+    }
+
+    private static String echapper(String valeur) {
+        StringBuilder texte = new StringBuilder(valeur.length() + 16);
+        for (int i = 0; i < valeur.length(); i++) {
+            char c = valeur.charAt(i);
+            switch (c) {
+                case '&' -> texte.append("&amp;");
+                case '<' -> texte.append("&lt;");
+                case '>' -> texte.append("&gt;");
+                case '"' -> texte.append("&quot;");
+                case '\'' -> texte.append("&apos;");
+                default -> {
+                    // Les caracteres de controle rendent le fichier illisible
+                    // par Excel ; une tabulation dans un motif suffirait.
+                    if (c < 0x20 && c != '\t' && c != '\n' && c != '\r') {
+                        texte.append(' ');
+                    } else {
+                        texte.append(c);
+                    }
+                }
+            }
+        }
+        return texte.toString();
+    }
+
+    private void ecrire(ZipOutputStream zip, String nom, String contenu) throws IOException {
+        zip.putNextEntry(new ZipEntry(nom));
+        zip.write(contenu.getBytes(StandardCharsets.UTF_8));
+        zip.closeEntry();
+    }
+}

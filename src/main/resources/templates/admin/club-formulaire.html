@@ -49,6 +49,55 @@
                     </div>
                 </div>
 
+                <div th:replace="~{fragments/jours :: cases(
+                        'Jours de cours du club',
+                        'Les jours où ce club tient cours. Les groupes et les élèves ne pourront choisir que parmi eux.',
+                        *{days},
+                        ${T(fr.clubsportif.presences.domain.TrainingDays).ALLOWED}, 'days')}"></div>
+
+                <!--
+                  La restriction sur les élèves. Elle vivait dans le code —
+                  dimanche d'un côté, mardi et samedi de l'autre — ce qui
+                  interdisait le jeudi à qui en avait besoin. Chaque club la
+                  définit désormais lui-même.
+                -->
+                <div class="card card-accent" style="margin: 18px 0">
+                    <div class="card-head">Répartition des élèves</div>
+                    <div class="card-body">
+                        <p class="hint" style="margin: 0 0 14px">
+                            Deux groupes de jours, que vous nommez. Un élève appartient à
+                            <strong>un seul</strong> : c'est ce qui empêche un élève du dimanche de
+                            venir aussi en semaine. Laissez les deux vides pour n'imposer aucune
+                            répartition — un élève pourra alors prendre n'importe quel jour du club.
+                        </p>
+
+                        <div class="field">
+                            <label for="trackAName">Nom du premier groupe</label>
+                            <input type="text" id="trackAName" th:field="*{trackAName}"
+                                   placeholder="Dimanche, Week-end…">
+                        </div>
+                        <div th:replace="~{fragments/jours :: cases(
+                                'Jours du premier groupe', '',
+                                *{trackADays},
+                                ${T(fr.clubsportif.presences.domain.TrainingDays).ALLOWED}, 'trackADays')}"></div>
+
+                        <div class="field" style="margin-top: 18px">
+                            <label for="trackBName">Nom du second groupe</label>
+                            <input type="text" id="trackBName" th:field="*{trackBName}"
+                                   placeholder="Semaine, Soirs…">
+                        </div>
+                        <div th:replace="~{fragments/jours :: cases(
+                                'Jours du second groupe', '',
+                                *{trackBDays},
+                                ${T(fr.clubsportif.presences.domain.TrainingDays).ALLOWED}, 'trackBDays')}"></div>
+
+                        <p class="hint" style="margin: 12px 0 0">
+                            Un même jour ne peut pas figurer dans les deux groupes : il ne
+                            trancherait rien, et la règle perdrait son sens.
+                        </p>
+                    </div>
+                </div>
+
                 <div class="checkbox">
                     <input type="checkbox" id="active" th:field="*{active}">
                     <label for="active">Club actif</label>

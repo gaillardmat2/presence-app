@@ -112,7 +112,10 @@
 
                         <div th:replace="~{fragments/jours :: cases(
                                 'Jours de l''élève',
-                                'Le dimanche, ou en semaine — mardi et/ou samedi. Jamais les deux côtés.', *{days})}"></div>
+                                ${group.club.hasTracks()
+                                    ? |Les jours doivent tenir entièrement dans un seul groupe : ${group.club.tracksLabel()}.|
+                                    : |Les jours où cet élève viendra.|},
+                                *{days}, ${group.club.days}, 'days')}"></div>
 
                         <div class="field">
                         <label for="studentEmail">E-mail de l'élève</label>

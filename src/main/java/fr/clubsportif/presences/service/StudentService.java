@@ -120,17 +120,23 @@ public class StudentService {
         student.setNotes(trim(form.getNotes()));
         student.setActive(form.isActive());
 
-        // La regle du club : dimanche, ou en semaine, jamais les deux. Elle est
-        // verifiee ici et non dans le formulaire — c'est une regle metier, et un
-        // futur ecran ne doit pas pouvoir l'oublier.
+        // La restriction appartient au club, pas au code : ses jours, et sa
+        // repartition en deux groupes. Elle est verifiee ici et non dans le
+        // formulaire — c'est une regle metier, et un futur ecran ne doit pas
+        // pouvoir l'oublier.
+        var club = student.getGroup() == null ? null : student.getGroup().getClub();
         var jours = form.daysAsSet();
-        if (jours.isEmpty()) {
-            jours = java.util.Set.of(java.time.DayOfWeek.SUNDAY);
+        if (jours.isEmpty() && club != null) {
+            // Rien de coche : on prend les jours du groupe, faute de mieux.
+            jours = student.getGroup().getDays();
         }
-        if (!fr.clubsportif.presences.domain.TrainingDays.isValidForStudent(jours)) {
+        if (club != null && !club.acceptsForStudent(jours)) {
+            String attendu = club.hasTracks()
+                    ? "Un eleve appartient a un seul groupe de jours : " + club.tracksLabel() + "."
+                    : "Les jours choisis doivent figurer parmi ceux du club ("
+                            + fr.clubsportif.presences.domain.TrainingDays.label(club.getDays()) + ").";
             throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.BAD_REQUEST,
-                    "Un eleve vient le dimanche, ou en semaine (mardi et/ou samedi), jamais les deux.");
+                    org.springframework.http.HttpStatus.BAD_REQUEST, attendu);
         }
         student.setDays(jours);
     }

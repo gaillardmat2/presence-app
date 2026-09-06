@@ -158,29 +158,14 @@
                             class="status-btn wide" th:classappend="${row.absent} ? 'on-absent' : ''">Absent</button>
                 </form>
 
+                <!--
+                  Appel figé : plus rien ne se saisit ici, temps compris. Le
+                  temps presté partait auparavant par son propre envoi immédiat ;
+                  deux chemins d'écriture pour une même ligne, et le second
+                  plantait. Tout passe désormais par le bouton de validation,
+                  comme les présences d'élèves.
+                -->
                 <div class="status-group" th:unless="${sheet.editable}">
-                    <!--
-                      Appel figé : la présence ne se retouche plus ici, mais le
-                      temps presté se connaît souvent après coup. Il garde donc
-                      son propre envoi, immédiat — il n'y a plus de saisie
-                      groupée à perdre.
-                    -->
-                    <form method="post" class="status-group" th:if="${sheet.durationEditable}"
-                          th:action="@{/appel/{d}/moniteur/{m}/duree(d=${date}, m=${row.monitor.id})}">
-                        <input type="hidden" name="groupe" th:if="${param.groupe}" th:value="${param.groupe}">
-                        <span class="duree-group">
-                            <input type="number" name="dureeHeures" class="duree-input"
-                                   min="0" max="12" step="1" placeholder="h"
-                                   th:value="${row.hours}"
-                                   th:attr="aria-label=|Heures prestées par ${row.monitor.fullName}|">
-                            <span class="duree-sep">h</span>
-                            <input type="number" name="dureeMinutes" class="duree-input"
-                                   min="0" max="59" step="5" placeholder="min"
-                                   th:value="${row.remainingMinutes}"
-                                   th:attr="aria-label=|Minutes prestées par ${row.monitor.fullName}|">
-                        </span>
-                        <button class="btn btn-outline btn-sm" type="submit">Enregistrer</button>
-                    </form>
                     <span class="pill pill-accent" th:if="${row.present}">Présent</span>
                     <span class="pill pill-danger" th:if="${row.absent}">Absent</span>
                     <span class="pill pill-muted" th:if="${row.unknown}">Non renseigné</span>
