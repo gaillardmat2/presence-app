@@ -6,6 +6,15 @@
   Cases à cocher des jours. Un seul fragment pour le club, le groupe, l'élève et
   le moniteur : les quatre posent la même question.
 
+  Le fragment ne reçoit plus ni titre ni texte d'aide, et c'est une leçon payée
+  en production. Un appel de fragment sépare ses arguments sur les virgules, et
+  ne traite pas les apostrophes échappées comme le reste du langage : trois
+  phrases d'aide écrites entre les parenthèses — « la feuille d'appel n'existe
+  que ces jours-là », virgule comprise — ont rendu illisibles les fiches élève,
+  groupe et inscription, toutes trois en erreur 500. Le libellé et l'aide se
+  rédigent donc dans la page appelante, en HTML ordinaire, où aucune analyse
+  d'expression n'a lieu. Ne passent ici que des expressions simples.
+
   « disponibles » limite les cases affichées aux jours ouverts par le club — un
   club du dimanche n'a pas à montrer six cases inutiles. Le club lui-même passe
   la semaine entière.
@@ -13,10 +22,14 @@
   « champ » nomme le paramètre posté : la fiche club affiche trois blocs, et
   sans ce nom ils écriraient tous dans le même.
 
-  Usage : th:replace="~{fragments/jours :: cases('Titre', 'Aide', *{days}, ${club.days}, 'days')}"
+  Usage :
+    <div class="field">
+      <label>Jours de l'élève</label>
+      <div th:replace="~{fragments/jours :: cases(*{days}, ${club.days}, 'days')}"></div>
+      <span class="hint" th:text="${club.studentDaysHint}">Aide</span>
+    </div>
 -->
-<div th:fragment="cases(titre, aide, jours, disponibles, champ)" class="field">
-    <label th:text="${titre}">Jours</label>
+<div th:fragment="cases(jours, disponibles, champ)">
     <div class="jours-choix">
         <label class="jour-case" th:each="j : ${disponibles}">
             <input type="checkbox" th:name="${champ}" th:value="${j.name()}"
@@ -27,7 +40,6 @@
     <div class="empty" th:if="${#lists.isEmpty(disponibles)}">
         Ce club n'a encore aucun jour de cours. Ajoutez-en sur la fiche du club.
     </div>
-    <span class="hint" th:text="${aide}">Aide</span>
 </div>
 
 </body>

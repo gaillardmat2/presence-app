@@ -106,6 +106,23 @@ public class Club {
                 || TrainingDays.contient(getTrackBDaysSet(), jours);
     }
 
+    /**
+     * La phrase d'aide sous les cases de jours, sur une fiche eleve.
+     *
+     * <p>Elle est ici et non dans le gabarit, et c'est une lecon payee : ecrite
+     * dans l'appel de fragment, avec un ternaire et deux textes entre barres
+     * verticales, elle ne se laissait pas analyser par Thymeleaf — la fiche
+     * eleve tombait en erreur 500, et rien ne le disait avant la production.
+     * Un appel de fragment ne recoit plus que des expressions simples.</p>
+     */
+    public String getStudentDaysHint() {
+        if (!hasTracks()) {
+            return "Les jours où cet élève vient. Il n'apparaît que sur les feuilles de ces jours-là.";
+        }
+        return "Les jours doivent tenir entièrement dans un seul groupe : " + tracksLabel()
+                + ". L'élève n'apparaît que sur les feuilles de ses jours.";
+    }
+
     /** Phrase d'explication quand un choix est refuse. */
     public String tracksLabel() {
         if (!hasTracks()) {

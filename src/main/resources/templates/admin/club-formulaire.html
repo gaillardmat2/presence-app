@@ -49,11 +49,15 @@
                     </div>
                 </div>
 
-                <div th:replace="~{fragments/jours :: cases(
-                        'Jours de cours du club',
-                        'Les jours où ce club tient cours. Les groupes et les élèves ne pourront choisir que parmi eux.',
-                        *{days},
-                        ${T(fr.clubsportif.presences.domain.TrainingDays).ALLOWED}, 'days')}"></div>
+                <div class="field">
+                    <label>Jours de cours du club</label>
+                    <div th:replace="~{fragments/jours :: cases(*{days},
+                            ${T(fr.clubsportif.presences.domain.TrainingDays).ALLOWED}, 'days')}"></div>
+                    <span class="hint">
+                        Les jours où ce club tient cours. Les groupes et les élèves ne pourront
+                        choisir que parmi eux.
+                    </span>
+                </div>
 
                 <!--
                   La restriction sur les élèves. Elle vivait dans le code —
@@ -76,20 +80,22 @@
                             <input type="text" id="trackAName" th:field="*{trackAName}"
                                    placeholder="Dimanche, Week-end…">
                         </div>
-                        <div th:replace="~{fragments/jours :: cases(
-                                'Jours du premier groupe', '',
-                                *{trackADays},
-                                ${T(fr.clubsportif.presences.domain.TrainingDays).ALLOWED}, 'trackADays')}"></div>
+                        <div class="field">
+                            <label>Jours du premier groupe</label>
+                            <div th:replace="~{fragments/jours :: cases(*{trackADays},
+                                    ${T(fr.clubsportif.presences.domain.TrainingDays).ALLOWED}, 'trackADays')}"></div>
+                        </div>
 
                         <div class="field" style="margin-top: 18px">
                             <label for="trackBName">Nom du second groupe</label>
                             <input type="text" id="trackBName" th:field="*{trackBName}"
                                    placeholder="Semaine, Soirs…">
                         </div>
-                        <div th:replace="~{fragments/jours :: cases(
-                                'Jours du second groupe', '',
-                                *{trackBDays},
-                                ${T(fr.clubsportif.presences.domain.TrainingDays).ALLOWED}, 'trackBDays')}"></div>
+                        <div class="field">
+                            <label>Jours du second groupe</label>
+                            <div th:replace="~{fragments/jours :: cases(*{trackBDays},
+                                    ${T(fr.clubsportif.presences.domain.TrainingDays).ALLOWED}, 'trackBDays')}"></div>
+                        </div>
 
                         <p class="hint" style="margin: 12px 0 0">
                             Un même jour ne peut pas figurer dans les deux groupes : il ne

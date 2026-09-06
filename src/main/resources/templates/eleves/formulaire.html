@@ -110,12 +110,11 @@
                             </span>
                         </div>
 
-                        <div th:replace="~{fragments/jours :: cases(
-                                'Jours de l''élève',
-                                ${group.club.hasTracks()
-                                    ? |Les jours doivent tenir entièrement dans un seul groupe : ${group.club.tracksLabel()}.|
-                                    : |Les jours où cet élève viendra.|},
-                                *{days}, ${group.club.days}, 'days')}"></div>
+                        <div class="field">
+                            <label>Jours de l'élève</label>
+                            <div th:replace="~{fragments/jours :: cases(*{days}, ${group.club.days}, 'days')}"></div>
+                            <span class="hint" th:text="${group.club.studentDaysHint}">Aide</span>
+                        </div>
 
                         <div class="field">
                         <label for="studentEmail">E-mail de l'élève</label>

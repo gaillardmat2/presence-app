@@ -112,12 +112,11 @@
                     </span>
                 </div>
 
-                <div th:replace="~{fragments/jours :: cases(
-                        'Jours de l''élève',
-                        ${club.hasTracks()
-                            ? |Les jours doivent tenir entièrement dans un seul groupe : ${club.tracksLabel()}. L'élève n'apparaît que sur les feuilles de ses jours.|
-                            : |Les jours où cet élève vient. Il n'apparaît que sur les feuilles de ces jours-là.|},
-                        *{days}, ${club.days}, 'days')}"></div>
+                <div class="field">
+                    <label>Jours de l'élève</label>
+                    <div th:replace="~{fragments/jours :: cases(*{days}, ${club.days}, 'days')}"></div>
+                    <span class="hint" th:text="${club.studentDaysHint}">Aide</span>
+                </div>
 
                 <div class="checkbox">
                     <input type="checkbox" id="active" th:field="*{active}">

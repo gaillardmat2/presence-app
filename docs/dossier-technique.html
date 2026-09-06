@@ -1545,6 +1545,10 @@ mvn spring-boot:run
             <p>Douze mégaoctets de dépendance pour sept colonnes, sur un service qui dispose de 512 Mo. Le format est une archive zip de quatre fichiers XML ; ce qui est écrit à la main est ce qui est utilisé, et rien de plus. La limite est explicite : dès qu'une formule ou une fusion sera nécessaire, il faudra POI.</p>
           </div>
           <div>
+            <h4>Un appel de fragment ne reçoit que des expressions simples</h4>
+            <p>Le fragment des jours prenait son titre et sa phrase d'aide en arguments. Thymeleaf sépare les arguments d'un appel de fragment sur les virgules et n'y traite pas les apostrophes échappées comme ailleurs dans le langage : « la feuille d'appel n'existe que ces jours-là », virgule comprise, a rendu illisibles trois gabarits d'un coup — fiche élève, fiche groupe, inscription — toutes en erreur 500, et rien ne le signalait avant la production. Le libellé et l'aide se rédigent désormais dans la page appelante, en HTML ordinaire ; seules des expressions simples passent entre les parenthèses. Un texte destiné à varier vit en Java (<code>Club.getStudentDaysHint()</code>), pas dans une expression conditionnelle imbriquée.</p>
+          </div>
+          <div>
             <h4>Schéma figé en production, généré en développement</h4>
             <p>Flyway et <code>validate</code> en production pour éviter toute modification implicite ; <code>update</code> en développement pour itérer vite. Le prix à payer est une migration à écrire à chaque changement d'entité.</p>
           </div>
