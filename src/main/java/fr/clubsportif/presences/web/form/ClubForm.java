@@ -37,6 +37,21 @@ public class ClubForm {
     private String trackBName;
     private java.util.List<String> trackBDays = new java.util.ArrayList<>();
 
+    /**
+     * Les sept jours proposes sur la fiche club — lui seul les voit tous, les
+     * autres ecrans se limitent aux jours ouverts par le club.
+     *
+     * <p>C'est une propriete du formulaire et non un {@code T(TrainingDays)} dans
+     * le gabarit, et c'est une lecon payee en production : les arguments d'un
+     * appel de fragment sont evalues dans un contexte restreint par Spring
+     * Security, ou l'acces aux classes statiques est interdit. La fiche club
+     * repondait 500 — « access to static classes is forbidden » — la ou la meme
+     * expression passe sans probleme dans un {@code th:text} ordinaire.</p>
+     */
+    public java.util.List<java.time.DayOfWeek> getAllDays() {
+        return fr.clubsportif.presences.domain.TrainingDays.ALLOWED;
+    }
+
     public java.util.Set<java.time.DayOfWeek> daysAsSet() {
         return enJours(days);
     }

@@ -127,10 +127,27 @@ public class AccessGuard {
         return principal != null && principal.isResponsibleForGroup(groupId);
     }
 
-    public void requireGroupResponsible(Long groupId) {
-        if (!isResponsibleFor(groupId)) {
+    /**
+     * Retoucher la fiche d'un eleve depuis les ecrans moniteur.
+     *
+     * <p>Le moniteur responsable du groupe, et l'administrateur du club — qui
+     * peut deja le faire depuis l'administration. Leur refuser le bouton ici
+     * n'ajoutait aucune securite : cela obligeait seulement a ressortir de
+     * l'ecran ou l'on avait l'eleve sous les yeux pour aller chercher la meme
+     * fiche ailleurs.</p>
+     */
+    public boolean canEditStudentRecord(Long groupId) {
+        if (groupId == null) {
+            return false;
+        }
+        return isResponsibleFor(groupId) || canAccessClub(clubIdOf(groupId));
+    }
+
+    public void requireEditStudentRecord(Long groupId) {
+        if (!canEditStudentRecord(groupId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Seul le moniteur responsable du groupe peut modifier une fiche eleve");
+                    "Seuls le moniteur responsable du groupe ou un administrateur du club "
+                            + "peuvent modifier une fiche eleve");
         }
     }
 

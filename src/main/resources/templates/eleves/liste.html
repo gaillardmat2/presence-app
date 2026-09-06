@@ -36,7 +36,7 @@
                       th:text="${student.guardianName}">Responsable</span>
             </div>
 
-            <a class="btn btn-outline btn-sm" th:if="${me.groupResponsible}"
+            <a class="btn btn-outline btn-sm" th:if="${peutModifier}"
                th:href="@{'/eleves/' + ${student.id} + '/modifier'}">Modifier</a>
         </div>
 

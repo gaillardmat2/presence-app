@@ -34,7 +34,7 @@
         <label class="jour-case" th:each="j : ${disponibles}">
             <input type="checkbox" th:name="${champ}" th:value="${j.name()}"
                    th:checked="${#lists.contains(jours, j.name())}">
-            <span th:text="${#strings.capitalize(T(fr.clubsportif.presences.domain.TrainingDays).label(j))}">Jour</span>
+            <span th:text="${#strings.capitalize(libellesJours.get(j))}">Jour</span>
         </label>
     </div>
     <div class="empty" th:if="${#lists.isEmpty(disponibles)}">

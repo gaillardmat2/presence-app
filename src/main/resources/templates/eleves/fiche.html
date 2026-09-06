@@ -31,9 +31,9 @@
             </div>
         </div>
         <div class="row-inline">
-            <a class="btn btn-accent" th:if="${me.groupResponsible}"
+            <a class="btn btn-accent" th:if="${peutModifier}"
                th:href="@{'/eleves/' + ${student.id} + '/modifier'}">Modifier la fiche</a>
-            <form method="post" th:if="${me.groupResponsible and student.hasPhoto()}"
+            <form method="post" th:if="${peutModifier and student.hasPhoto()}"
                   th:action="@{/eleves/{id}/photo/supprimer(id=${student.id})}"
                   data-confirmer="Retirer la photo de cet élève ?">
                 <button class="btn btn-ghost" type="submit">Retirer la photo</button>
@@ -111,11 +111,11 @@
                 </p>
             </div>
 
-            <a class="btn btn-outline" th:if="${me.groupResponsible and !student.contactComplete}"
+            <a class="btn btn-outline" th:if="${peutModifier and !student.contactComplete}"
                th:href="@{'/eleves/' + ${student.id} + '/modifier'}">Compléter les coordonnées</a>
-            <p class="hint" th:if="${!me.groupResponsible and !student.contactComplete}">
-                Coordonnées incomplètes : signalez-le au moniteur responsable du groupe,
-                seul habilité à modifier la fiche.
+            <p class="hint" th:if="${!peutModifier and !student.contactComplete}">
+                Coordonnées incomplètes : signalez-le au moniteur responsable du groupe
+                ou à un administrateur du club, seuls habilités à modifier la fiche.
             </p>
         </div>
     </div>

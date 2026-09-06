@@ -51,8 +51,7 @@
 
                 <div class="field">
                     <label>Jours de cours du club</label>
-                    <div th:replace="~{fragments/jours :: cases(*{days},
-                            ${T(fr.clubsportif.presences.domain.TrainingDays).ALLOWED}, 'days')}"></div>
+                    <div th:replace="~{fragments/jours :: cases(*{days}, ${clubForm.allDays}, 'days')}"></div>
                     <span class="hint">
                         Les jours où ce club tient cours. Les groupes et les élèves ne pourront
                         choisir que parmi eux.
@@ -82,8 +81,7 @@
                         </div>
                         <div class="field">
                             <label>Jours du premier groupe</label>
-                            <div th:replace="~{fragments/jours :: cases(*{trackADays},
-                                    ${T(fr.clubsportif.presences.domain.TrainingDays).ALLOWED}, 'trackADays')}"></div>
+                            <div th:replace="~{fragments/jours :: cases(*{trackADays}, ${clubForm.allDays}, 'trackADays')}"></div>
                         </div>
 
                         <div class="field" style="margin-top: 18px">
@@ -93,8 +91,7 @@
                         </div>
                         <div class="field">
                             <label>Jours du second groupe</label>
-                            <div th:replace="~{fragments/jours :: cases(*{trackBDays},
-                                    ${T(fr.clubsportif.presences.domain.TrainingDays).ALLOWED}, 'trackBDays')}"></div>
+                            <div th:replace="~{fragments/jours :: cases(*{trackBDays}, ${clubForm.allDays}, 'trackBDays')}"></div>
                         </div>
 
                         <p class="hint" style="margin: 12px 0 0">

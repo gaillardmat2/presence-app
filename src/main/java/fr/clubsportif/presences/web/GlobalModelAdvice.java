@@ -56,6 +56,26 @@ public class GlobalModelAdvice {
         return ASSET_VERSION;
     }
 
+    /**
+     * Les jours de la semaine en francais, pour le fragment des cases a cocher.
+     *
+     * <p>Le fragment appelait {@code T(TrainingDays).label(j)}. C'est licite
+     * dans un {@code th:text} ordinaire, mais la fiche club vient de tomber en
+     * 500 pour un {@code T(...)} place, lui, dans un argument de fragment — ou
+     * l'acces aux classes statiques est interdit. Plutot que de garder dans le
+     * meme fichier une construction dont la validite depend du contexte
+     * d'evaluation, la table arrive par le modele : elle marche partout, et la
+     * question ne se repose plus.</p>
+     */
+    @ModelAttribute("libellesJours")
+    public java.util.Map<java.time.DayOfWeek, String> libellesJours() {
+        java.util.Map<java.time.DayOfWeek, String> libelles = new java.util.LinkedHashMap<>();
+        for (java.time.DayOfWeek jour : fr.clubsportif.presences.domain.TrainingDays.ALLOWED) {
+            libelles.put(jour, fr.clubsportif.presences.domain.TrainingDays.label(jour));
+        }
+        return libelles;
+    }
+
     @ModelAttribute
     public void addCommonAttributes(Model model, HttpServletRequest request) {
         Optional<MonitorPrincipal> principal = currentUser.principal();

@@ -62,6 +62,8 @@ public class StudentController {
         Monitor monitor = requireGroupMonitor();
         model.addAttribute("group", monitor.getGroup());
         model.addAttribute("students", studentService.ofGroup(monitor.getGroup()));
+        model.addAttribute("peutModifier", monitor.getGroup() != null
+                && guard.canEditStudentRecord(monitor.getGroup().getId()));
         return "eleves/liste";
     }
 
@@ -104,6 +106,10 @@ public class StudentController {
         Student student = studentService.require(id);
         model.addAttribute("student", student);
         model.addAttribute("history", attendanceService.history(student, 12));
+        // Le bouton « Modifier la fiche » suit ce droit-la, et non le seul
+        // statut de responsable : un administrateur du club a le meme.
+        model.addAttribute("peutModifier",
+                guard.canEditStudentRecord(student.getGroup().getId()));
         return "eleves/fiche";
     }
 
@@ -111,9 +117,9 @@ public class StudentController {
     public String editForm(@PathVariable Long id, Model model) {
         guard.requireStudentAccess(id);
         Student student = studentService.require(id);
-        // Reserve au moniteur responsable : les autres inscrivent et retirent,
-        // mais ne retouchent pas une fiche existante.
-        guard.requireGroupResponsible(student.getGroup().getId());
+        // Le responsable du groupe, ou un administrateur du club : les autres
+        // moniteurs inscrivent et retirent, mais ne retouchent pas une fiche.
+        guard.requireEditStudentRecord(student.getGroup().getId());
         model.addAttribute("studentForm", StudentForm.of(student));
         model.addAttribute("student", student);
         model.addAttribute("group", student.getGroup());
@@ -130,7 +136,7 @@ public class StudentController {
                        RedirectAttributes redirect) {
         guard.requireStudentAccess(id);
         Student student = studentService.require(id);
-        guard.requireGroupResponsible(student.getGroup().getId());
+        guard.requireEditStudentRecord(student.getGroup().getId());
 
         // Le groupe d'accueil vient du formulaire ; sa legitimite est verifiee
         // par AccessGuard.requireGroupAssignment lors de l'enregistrement.
@@ -195,7 +201,7 @@ public class StudentController {
     public String removePhoto(@PathVariable Long id, RedirectAttributes redirect) {
         guard.requireStudentAccess(id);
         Student student = studentService.require(id);
-        guard.requireGroupResponsible(student.getGroup().getId());
+        guard.requireEditStudentRecord(student.getGroup().getId());
         if (student.hasPhoto()) {
             photoService.delete(student);
             redirect.addFlashAttribute("info", "Photo retiree.");
