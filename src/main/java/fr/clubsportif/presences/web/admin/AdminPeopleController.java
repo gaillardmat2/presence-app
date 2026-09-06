@@ -225,7 +225,10 @@ public class AdminPeopleController {
             binding.rejectValue("groupId", "required", "Le groupe est obligatoire");
         }
         if (binding.hasErrors()) {
-            Club club = support.prepare(model, null);
+            // Le club du groupe choisi, et non le club affiche : sur une fiche
+            // ouverte dans le second club d'un gerant, reafficher le premier
+            // aurait propose les mauvais groupes et les mauvais jours.
+            Club club = support.prepare(model, clubDuGroupe(form.getGroupId()));
             model.addAttribute("groups", clubService.groupsOf(club));
             return "admin/eleve-formulaire";
         }
@@ -248,7 +251,9 @@ public class AdminPeopleController {
                         "La fiche est enregistree, mais la photo a ete refusee : " + ex.getMessage());
             }
         }
-        return "redirect:/admin/eleves";
+        // On revient sur le club de l'eleve : rester sur celui d'avant donnerait
+        // l'impression que l'enregistrement n'a rien fait.
+        return "redirect:/admin/eleves?club=" + student.getGroup().getClub().getId();
     }
 
     @PostMapping("/eleves/{id}/supprimer")
@@ -263,6 +268,18 @@ public class AdminPeopleController {
         studentService.deactivate(id);
         redirect.addFlashAttribute("info", "Eleve desactive : son historique est conserve.");
         return "redirect:/admin/eleves";
+    }
+
+    /** Le club du groupe, pour reouvrir un formulaire sur le bon club. */
+    private Long clubDuGroupe(Long groupId) {
+        if (groupId == null) {
+            return null;
+        }
+        try {
+            return clubService.requireGroup(groupId).getClub().getId();
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     /** Un administrateur de club ne peut pas creer de sysadmin. */

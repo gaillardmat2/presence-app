@@ -30,7 +30,18 @@ public class AccessGuard {
         this.studentRepository = studentRepository;
     }
 
-    /** Acces en lecture et en pointage sur un groupe. */
+    /**
+     * Acces en lecture et en pointage sur un groupe.
+     *
+     * <p>La question posee est « qu'est-ce que cette personne peut faire
+     * <em>dans le club de ce groupe</em> ». Elle etait posee autrement — « ce
+     * groupe est-il dans mon club en cours » — et cela avait une consequence
+     * qu'on a decouverte a l'usage : qui encadre dans deux clubs ne pouvait
+     * inscrire un eleve que dans celui qui etait selectionne, l'autre repondant
+     * 403 sans rien expliquer. Le club en cours decide de ce qu'on <em>voit</em>
+     * a l'ouverture d'un ecran ; il ne decide plus de ce qu'on a le droit de
+     * faire.</p>
+     */
     public boolean canAccessGroup(Long groupId) {
         if (groupId == null) {
             return false;
@@ -42,16 +53,22 @@ public class AccessGuard {
         if (principal.isSysadmin()) {
             return true;
         }
-        TrainingGroup group = groupRepository.findById(groupId).orElse(null);
-        if (group == null) {
+        Long clubId = clubIdOf(groupId);
+        if (clubId == null) {
             return false;
         }
-        Club club = group.getClub();
-        boolean sameClub = club != null && club.getId().equals(principal.getClubId());
-        if (principal.isAdmin()) {
-            return sameClub;
+        MonitorPrincipal.ClubAccess acces = principal.accessIn(clubId);
+        if (acces == null) {
+            return false;
         }
-        return sameClub && groupId.equals(principal.getGroupId());
+        return acces.isAdmin() || groupId.equals(acces.groupId());
+    }
+
+    /** Le club d'un groupe, ou null si le groupe n'existe pas. */
+    private Long clubIdOf(Long groupId) {
+        TrainingGroup group = groupId == null ? null : groupRepository.findById(groupId).orElse(null);
+        Club club = group == null ? null : group.getClub();
+        return club == null ? null : club.getId();
     }
 
     /** Meme regle, mais leve une 403 au lieu de renvoyer false. */
@@ -72,13 +89,17 @@ public class AccessGuard {
         }
     }
 
-    /** Un administrateur de club ne sort pas de son club, un sysadmin oui. */
+    /**
+     * Un administrateur de club ne sort pas de <em>ses</em> clubs, un sysadmin
+     * oui. Le pluriel est le correctif : la meme personne peut administrer deux
+     * clubs, et le club affiche a l'ecran n'a pas a lui retirer l'autre.
+     */
     public boolean canAccessClub(Long clubId) {
         MonitorPrincipal principal = currentUser.principal().orElse(null);
         if (principal == null || clubId == null) {
             return false;
         }
-        return principal.isSysadmin() || clubId.equals(principal.getClubId());
+        return principal.isAdminIn(clubId);
     }
 
     public void requireClubAccess(Long clubId) {
@@ -103,10 +124,7 @@ public class AccessGuard {
      */
     public boolean isResponsibleFor(Long groupId) {
         MonitorPrincipal principal = currentUser.principal().orElse(null);
-        return principal != null
-                && groupId != null
-                && groupId.equals(principal.getGroupId())
-                && principal.isGroupResponsible();
+        return principal != null && principal.isResponsibleForGroup(groupId);
     }
 
     public void requireGroupResponsible(Long groupId) {
@@ -127,10 +145,13 @@ public class AccessGuard {
             return;
         }
         MonitorPrincipal principal = currentUser.principal().orElse(null);
-        if (principal != null && principal.isGroupResponsible() && targetGroupId != null) {
-            TrainingGroup target = groupRepository.findById(targetGroupId).orElse(null);
-            Club club = target == null ? null : target.getClub();
-            if (club != null && club.getId().equals(principal.getClubId())) {
+        if (principal != null && targetGroupId != null) {
+            // Responsable d'un groupe : il peut transferer vers un autre groupe
+            // du meme club — celui du groupe d'accueil, et non celui qui se
+            // trouve affiche a l'ecran.
+            Long clubId = clubIdOf(targetGroupId);
+            MonitorPrincipal.ClubAccess acces = principal.accessIn(clubId);
+            if (acces != null && acces.groupResponsible()) {
                 return;
             }
         }
@@ -154,15 +175,11 @@ public class AccessGuard {
         if (principal == null || groupId == null) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Statistiques inaccessibles");
         }
-        if (groupId.equals(principal.getGroupId())) {
+        if (principal.encadre(groupId)) {
             return;
         }
-        if (principal.canSeeAllStatistics()) {
-            TrainingGroup group = groupRepository.findById(groupId).orElse(null);
-            Club club = group == null ? null : group.getClub();
-            if (club != null && (principal.isSysadmin() || club.getId().equals(principal.getClubId()))) {
-                return;
-            }
+        if (principal.canSeeAllStatisticsIn(clubIdOf(groupId))) {
+            return;
         }
         throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                 "Les statistiques de ce groupe ne vous sont pas accessibles");
@@ -174,9 +191,9 @@ public class AccessGuard {
      */
     public void requireOwnGroup(Long groupId) {
         MonitorPrincipal principal = currentUser.principal().orElse(null);
-        if (principal == null || groupId == null || !groupId.equals(principal.getGroupId())) {
+        if (principal == null || !principal.encadre(groupId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Hors de l'administration, vous n'agissez que sur votre propre groupe");
+                    "Hors de l'administration, vous n'agissez que sur vos propres groupes");
         }
     }
 
@@ -204,7 +221,7 @@ public class AccessGuard {
         if (principal == null || !canAccessGroup(groupId)) {
             return false;
         }
-        return principal.isAdmin() || isResponsibleFor(groupId);
+        return principal.isAdminIn(clubIdOf(groupId)) || isResponsibleFor(groupId);
     }
 
     public void requireRecordDuration(Long groupId) {
@@ -220,7 +237,7 @@ public class AccessGuard {
         if (principal == null || !canAccessGroup(groupId)) {
             return false;
         }
-        return principal.isAdmin() || isResponsibleFor(groupId);
+        return principal.isAdminIn(clubIdOf(groupId)) || isResponsibleFor(groupId);
     }
 
     public void requireReopen(Long groupId) {

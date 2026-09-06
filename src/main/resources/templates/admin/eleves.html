@@ -17,6 +17,13 @@
         <a class="btn btn-accent" th:href="@{/admin/eleves/nouveau(club=${club.id})}">Ajouter un élève</a>
     </div>
 
+    <!--
+      Sélecteur de club. Il manquait ici, et c'est précisément l'écran où on
+      inscrit les élèves : qui administre deux clubs n'avait aucun moyen visible
+      de passer de l'un à l'autre depuis cette page.
+    -->
+    <form th:replace="~{fragments/adminnav :: clubpicker('/admin/eleves')}"></form>
+
     <form method="get" th:action="@{/admin/eleves}" style="margin-bottom: 16px">
         <input type="hidden" name="club" th:value="${club.id}">
         <div class="field" style="max-width: 320px; margin: 0">

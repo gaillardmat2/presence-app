@@ -156,8 +156,11 @@ public class AdminController {
         // Un administrateur qui encadre aussi peut se placer lui-meme, sans se
         // chercher dans les listes ci-dessus. Inutile s'il y est deja.
         Monitor moi = currentUser.requireMonitor();
-        model.addAttribute("peutSAjouter", moi.isAdmin()
-                && (moi.getGroup() == null || !moi.getGroup().getId().equals(group.getId())));
+        var membership = moi.membershipIn(group.getClub());
+        var groupeIci = membership == null ? null : membership.getGroup();
+        model.addAttribute("peutSAjouter",
+                guard.canAccessClub(group.getClub().getId())
+                        && (groupeIci == null || !groupeIci.getId().equals(group.getId())));
         return "admin/groupe-formulaire";
     }
 

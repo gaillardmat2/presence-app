@@ -35,13 +35,26 @@ public class MonitorPrincipal implements UserDetails {
     private final Long photoVersion;
 
     /**
-     * Clubs auxquels le moniteur appartient, pour le selecteur de la barre du
-     * haut. Le club en cours est {@link #clubId} ; les autres sont a un clic.
+     * Ce que le moniteur peut faire, <strong>club par club</strong>.
+     *
+     * <p>Ce n'est pas seulement la liste du selecteur : c'est la source des
+     * droits. Les champs {@link #clubId}, {@link #groupId} et {@link #role}
+     * ci-dessus decrivent le club <em>en cours</em>, et servent a l'affichage.
+     * Les faire servir aussi aux droits avait une consequence qu'on a decouverte
+     * a l'usage : quelqu'un qui encadre dans deux clubs ne pouvait rien faire
+     * dans l'autre — inscrire un eleve dans le second club echouait en 403 tant
+     * que le selecteur n'avait pas bascule. Les droits se lisent donc ici, dans
+     * l'appartenance au club concerne.</p>
      */
-    private final List<ClubOption> clubs;
+    private final List<ClubAccess> clubs;
 
-    /** Une entree du selecteur de club. */
-    public record ClubOption(Long id, String name) {
+    /**
+     * Une appartenance, telle que la session la retient : le club, et ce que la
+     * personne y peut. Les accesseurs {@code getId()} et {@code getName()}
+     * existent pour le selecteur de la barre du haut.
+     */
+    public record ClubAccess(Long id, String name, Role role, Long groupId,
+                             boolean groupResponsible, boolean statsAllGroups) {
 
         public Long getId() {
             return id;
@@ -49,6 +62,10 @@ public class MonitorPrincipal implements UserDetails {
 
         public String getName() {
             return name;
+        }
+
+        public boolean isAdmin() {
+            return role != null && role.isAdmin();
         }
     }
 
@@ -70,28 +87,143 @@ public class MonitorPrincipal implements UserDetails {
                 ? null
                 : monitor.getPhotoUpdatedAt().toEpochMilli();
 
-        List<ClubOption> options = new ArrayList<>();
+        List<ClubAccess> acces = new ArrayList<>();
         for (ClubMembership membership : monitor.getMemberships()) {
             if (membership.getClub() != null) {
-                options.add(new ClubOption(membership.getClub().getId(), membership.getClub().getName()));
+                acces.add(new ClubAccess(
+                        membership.getClub().getId(),
+                        membership.getClub().getName(),
+                        membership.getRole(),
+                        membership.getGroup() == null ? null : membership.getGroup().getId(),
+                        membership.isGroupResponsible(),
+                        membership.isStatsAllGroups()));
             }
         }
-        options.sort(Comparator.comparing(ClubOption::name, Comparator.nullsLast(String::compareToIgnoreCase)));
-        this.clubs = List.copyOf(options);
+        acces.sort(Comparator.comparing(ClubAccess::name, Comparator.nullsLast(String::compareToIgnoreCase)));
+        this.clubs = List.copyOf(acces);
     }
 
+    /**
+     * Les autorites decrivent ce que la personne peut <em>atteindre</em>, pas ce
+     * qu'elle peut faire : administratrice dans un seul de ses clubs, elle doit
+     * pouvoir ouvrir l'administration sans avoir a deviner qu'il faut d'abord
+     * basculer de club. C'est {@code AccessGuard} qui tranche ensuite, club par
+     * club. Les faire dependre du club en cours revenait a retirer le menu a
+     * quelqu'un qui y avait droit ailleurs.
+     */
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
+        Role plusHaut = highestRole();
         List<GrantedAuthority> authorities = new ArrayList<>();
-        authorities.add(new SimpleGrantedAuthority(role.authority()));
-        // Un sysadmin dispose aussi des droits d'administration de club.
-        if (role == Role.SYSADMIN) {
+        authorities.add(new SimpleGrantedAuthority(plusHaut.authority()));
+        if (plusHaut == Role.SYSADMIN) {
             authorities.add(new SimpleGrantedAuthority(Role.CLUB_ADMIN.authority()));
         }
-        if (role != Role.MONITOR) {
+        if (plusHaut != Role.MONITOR) {
             authorities.add(new SimpleGrantedAuthority(Role.MONITOR.authority()));
         }
         return authorities;
+    }
+
+    /** Le role le plus etendu, tous clubs confondus. */
+    private Role highestRole() {
+        if (role == Role.SYSADMIN) {
+            return Role.SYSADMIN;
+        }
+        Role plusHaut = role == null ? Role.MONITOR : role;
+        for (ClubAccess acces : clubs) {
+            if (acces.isAdmin() && !plusHaut.isAdmin()) {
+                plusHaut = acces.role();
+            }
+        }
+        return plusHaut;
+    }
+
+    // ------------------------------------------------- droits, club par club
+
+    /** L'appartenance a ce club, ou null si la personne n'y est pas. */
+    public ClubAccess accessIn(Long clubId) {
+        if (clubId == null) {
+            return null;
+        }
+        for (ClubAccess acces : clubs) {
+            if (clubId.equals(acces.id())) {
+                return acces;
+            }
+        }
+        return null;
+    }
+
+    public boolean belongsTo(Long clubId) {
+        return accessIn(clubId) != null;
+    }
+
+    /** Administrateur <em>de ce club</em> — le sysadmin l'est partout. */
+    public boolean isAdminIn(Long clubId) {
+        if (isSysadmin()) {
+            return true;
+        }
+        ClubAccess acces = accessIn(clubId);
+        return acces != null && acces.isAdmin();
+    }
+
+    /** Administrateur quelque part : sert a proposer le menu, pas a autoriser. */
+    public boolean isAdminSomewhere() {
+        if (isSysadmin()) {
+            return true;
+        }
+        for (ClubAccess acces : clubs) {
+            if (acces.isAdmin()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Ce groupe est-il l'un de ceux que la personne encadre, tous clubs confondus ? */
+    public boolean encadre(Long groupId) {
+        if (groupId == null) {
+            return false;
+        }
+        for (ClubAccess acces : clubs) {
+            if (groupId.equals(acces.groupId())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Responsable de ce groupe precis, dans le club ou il se trouve. */
+    public boolean isResponsibleForGroup(Long groupId) {
+        if (groupId == null) {
+            return false;
+        }
+        for (ClubAccess acces : clubs) {
+            if (groupId.equals(acces.groupId()) && acces.groupResponsible()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Statistiques de tous les groupes de ce club : par le role, ou par designation. */
+    public boolean canSeeAllStatisticsIn(Long clubId) {
+        if (isSysadmin()) {
+            return true;
+        }
+        ClubAccess acces = accessIn(clubId);
+        return acces != null && (acces.isAdmin() || acces.statsAllGroups());
+    }
+
+    /** Les clubs que la personne administre. Vide pour un moniteur ordinaire. */
+    public List<ClubAccess> administeredClubs() {
+        List<ClubAccess> administres = new ArrayList<>();
+        for (ClubAccess acces : clubs) {
+            if (isSysadmin() || acces.isAdmin()) {
+                administres.add(acces);
+            }
+        }
+        return administres;
     }
 
     @Override
@@ -176,11 +308,23 @@ public class MonitorPrincipal implements UserDetails {
         return statsAllGroups;
     }
 
-    /** Statistiques de tous les groupes : par le role, ou par designation. */
+    /**
+     * Statistiques de tous les groupes, dans au moins un club. Sert a proposer
+     * l'ecran ; la portee reelle se decide club par club, plus haut.
+     */
     public boolean canSeeAllStatistics() {
-        return isAdmin() || statsAllGroups;
+        if (isAdminSomewhere() || statsAllGroups) {
+            return true;
+        }
+        for (ClubAccess acces : clubs) {
+            if (acces.statsAllGroups()) {
+                return true;
+            }
+        }
+        return false;
     }
 
+    /** Administrateur dans le club en cours. Pour les droits, voir {@link #isAdminIn}. */
     public boolean isAdmin() {
         return role != null && role.isAdmin();
     }
@@ -189,7 +333,7 @@ public class MonitorPrincipal implements UserDetails {
         return role == Role.SYSADMIN;
     }
 
-    public List<ClubOption> getClubs() {
+    public List<ClubAccess> getClubs() {
         return clubs;
     }
 

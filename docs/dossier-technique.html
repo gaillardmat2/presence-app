@@ -807,9 +807,15 @@
           <code>monitor.active_club_id</code>. Les accesseurs dérivés <code>getClub()</code>,
           <code>getGroup()</code>, <code>getRole()</code> et <code>isStatsAllGroups()</code> lisent
           cette appartenance-là. C'est ce qui a permis de changer le modèle sans réécrire les cent
-          quarante endroits qui les appellent : <code>AccessGuard</code>, les contrôleurs et les
-          gabarits continuent de demander « le club du moniteur », et obtiennent celui en cours.
+          quarante endroits qui les appellent : les contrôleurs et les gabarits continuent de
+          demander « le club du moniteur », et obtiennent celui en cours.
         </p>
+        <div class="callout attention">
+          <span class="label">Ce qui ne devait pas en dépendre : les droits</span>
+          <p><code>AccessGuard</code> lisait lui aussi le club en cours, et c'était l'erreur. La question qu'il posait était « ce groupe est-il dans mon club affiché », au lieu de « qu'est-ce que cette personne peut faire dans le club de ce groupe ». Conséquence découverte à l'usage : qui encadre dans deux clubs ne pouvait inscrire un élève que dans celui qui était sélectionné — l'autre répondait 403, sans rien expliquer, et rien à l'écran ne suggérait qu'il fallait d'abord basculer.</p>
+          <p><code>MonitorPrincipal</code> retient désormais une <code>ClubAccess</code> par appartenance : le club, le rôle, le groupe, la responsabilité, l'accès aux statistiques. <code>AccessGuard</code> résout le club du groupe visé, y lit l'appartenance, et tranche là. Les autorités Spring, elles, prennent le <strong>rôle le plus étendu</strong> tous clubs confondus : elles disent ce que la personne peut <em>atteindre</em>, le garde dit ce qu'elle peut <em>faire</em>. Les faire dépendre du club affiché retirait le menu d'administration à quelqu'un qui y avait droit un club plus loin.</p>
+          <p><code>MultiClubAccessTest</code> verrouille le cas. C'est une régression qu'on ne voit qu'en production : elle n'atteint que les comptes à deux clubs.</p>
+        </div>
         <p>
           Le choix est stocké en base et non en session, parce que
           <code>AccountChangeFilter</code> recharge le compte par identifiant, sans accès à la
@@ -822,7 +828,7 @@
 
         <h3>Deux rôles de nature différente</h3>
         <ul class="plain">
-          <li><strong>Administrateur du club</strong> — porté par l'appartenance. La même personne peut administrer un club et n'être que monitrice dans un autre. Les droits en vigueur sont ceux du club actif : pour administrer l'autre club, elle bascule d'abord.</li>
+          <li><strong>Administrateur du club</strong> — porté par l'appartenance. La même personne peut administrer un club et n'être que monitrice dans un autre. Les droits sont ceux de l'appartenance concernée, et non du club affiché : elle administre son club même quand l'autre est à l'écran, et n'administre jamais celui où elle n'est que monitrice.</li>
           <li><strong>Administrateur système</strong> — porté par le compte (<code>monitor.sysadmin</code>), car il ne concerne aucun club en particulier. Leur nombre est plafonné à <code>MonitorService.SYSADMIN_LIMIT</code>, soit <strong>6</strong> : c'est une décision de sécurité, pas une contrainte technique.</li>
         </ul>
         <p>
