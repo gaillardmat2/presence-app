@@ -125,12 +125,26 @@
                         Absence déclarée à l'avance
                     </span>
                     <span class="roster-note danger" th:if="${row.reason != null}" th:text="${row.reason}">motif</span>
+                    <!-- Le temps déjà encodé se lit toujours, même sans le droit de l'écrire. -->
+                    <span class="roster-note" th:if="${!#strings.isEmpty(row.durationLabel)}"
+                          th:text="|Temps presté : ${row.durationLabel}|">Temps</span>
                 </div>
 
                 <form method="post" th:action="@{'/appel/' + ${date} + '/moniteur/' + ${row.monitor.id}}"
                       class="status-group" th:if="${sheet.editable}"
                       th:attr="data-appel='moniteur', data-cible=${row.monitor.id}">
                     <input type="hidden" name="groupe" th:if="${param.groupe}" th:value="${param.groupe}">
+                    <!--
+                      Le temps voyage dans le même formulaire que la présence :
+                      il part donc avec la validation, comme le reste de la
+                      feuille. Un champ à part aurait rechargé la page et
+                      emporté la saisie en cours.
+                    -->
+                    <input type="number" name="duree" class="duree-input"
+                           th:if="${sheet.durationEditable}"
+                           min="0" max="720" step="15" placeholder="min"
+                           th:value="${row.minutes}"
+                           th:attr="aria-label=|Temps presté par ${row.monitor.fullName}, en minutes|">
                     <button type="submit" name="statut" value="PRESENT"
                             class="status-btn wide" th:classappend="${row.present} ? 'on-present' : ''">Présent</button>
                     <button type="submit" name="statut" value="ABSENT"
@@ -138,6 +152,21 @@
                 </form>
 
                 <div class="status-group" th:unless="${sheet.editable}">
+                    <!--
+                      Appel figé : la présence ne se retouche plus ici, mais le
+                      temps presté se connaît souvent après coup. Il garde donc
+                      son propre envoi, immédiat — il n'y a plus de saisie
+                      groupée à perdre.
+                    -->
+                    <form method="post" class="status-group" th:if="${sheet.durationEditable}"
+                          th:action="@{/appel/{d}/moniteur/{m}/duree(d=${date}, m=${row.monitor.id})}">
+                        <input type="hidden" name="groupe" th:if="${param.groupe}" th:value="${param.groupe}">
+                        <input type="number" name="duree" class="duree-input"
+                               min="0" max="720" step="15" placeholder="min"
+                               th:value="${row.minutes}"
+                               th:attr="aria-label=|Temps presté par ${row.monitor.fullName}, en minutes|">
+                        <button class="btn btn-outline btn-sm" type="submit">Enregistrer</button>
+                    </form>
                     <span class="pill pill-accent" th:if="${row.present}">Présent</span>
                     <span class="pill pill-danger" th:if="${row.absent}">Absent</span>
                     <span class="pill pill-muted" th:if="${row.unknown}">Non renseigné</span>

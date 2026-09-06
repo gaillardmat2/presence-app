@@ -504,6 +504,32 @@
           besoin ne le valait pas.
         </p>
 
+        <h3>Le temps presté</h3>
+        <p>
+          <code>monitor_attendance.minutes</code> porte le temps qu'un moniteur a passé auprès de son
+          groupe sur une séance. En <strong>minutes</strong> et non en heures décimales : une séance
+          dure une heure et demie, et personne ne veut saisir « 1,5 ». La colonne reste
+          <strong>nulle</strong> tant que rien n'est encodé — l'absence d'information se distingue
+          ainsi d'un temps nul, qui voudrait dire « venu pour rien ». Un champ vidé efface donc la
+          valeur, ce qui est la seule façon de revenir sur une saisie erronée.
+        </p>
+        <p>
+          <code>AccessGuard.canRecordDuration</code> ouvre le droit à l'administrateur système, à
+          l'administrateur du club et au <strong>moniteur responsable du groupe</strong>. La règle
+          coïncide aujourd'hui avec celle de la réouverture, mais porte son propre nom : ce sont deux
+          décisions distinctes, et faire évoluer l'une ne doit pas déplacer l'autre en silence.
+          Le contrôle vit dans <code>AttendanceService</code>, pas dans le contrôleur, pour que les
+          deux chemins d'écriture y passent.
+        </p>
+        <p>
+          Deux chemins, parce que le moment diffère. Pendant la saisie, le champ vit dans le
+          formulaire du moniteur et <strong>part avec la validation</strong>, comme les statuts —
+          un envoi séparé aurait rechargé la page et emporté la feuille en cours. Une fois l'appel
+          validé, le champ garde son propre envoi immédiat : le temps se connaît souvent après coup,
+          et exiger une réouverture pour l'inscrire ferait revalider tout un appel pour une ligne
+          d'information. L'export CSV des moniteurs porte la colonne « Minutes prestées ».
+        </p>
+
         <h3>Un retard est une présence</h3>
         <p>
           <code>AttendanceStatus</code> porte un booléen <code>countsAsPresent</code> :

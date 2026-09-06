@@ -49,4 +49,25 @@ public class MonitorAttendance {
 
     @Column(name = "recorded_at", nullable = false)
     private Instant recordedAt = Instant.now();
+
+    /**
+     * Temps preste aupres du groupe, en minutes. Nul tant que rien n'a ete
+     * encode : l'absence d'information n'est pas un temps nul, qui voudrait
+     * dire « venu pour rien ».
+     */
+    @Column(name = "minutes")
+    private Integer minutes;
+
+    /** « 1 h 30 », pour l'affichage. Vide si rien n'est encode. */
+    public String getDurationLabel() {
+        if (minutes == null || minutes <= 0) {
+            return "";
+        }
+        int heures = minutes / 60;
+        int reste = minutes % 60;
+        if (heures == 0) {
+            return reste + " min";
+        }
+        return reste == 0 ? heures + " h" : heures + " h " + String.format("%02d", reste);
+    }
 }

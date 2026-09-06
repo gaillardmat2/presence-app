@@ -191,6 +191,30 @@ public class AccessGuard {
      * La regle se compose de deux verifications deja existantes : l'acces au
      * groupe donne la portee, le role ou la responsabilite donnent le droit.
      */
+    /**
+     * Encoder le temps preste par un moniteur : l'administrateur systeme,
+     * l'administrateur du club, et le moniteur responsable du groupe.
+     *
+     * <p>La regle coincide aujourd'hui avec celle de la reouverture, mais elle
+     * porte son propre nom : ce sont deux decisions distinctes, et faire evoluer
+     * l'une ne doit pas deplacer l'autre en silence.</p>
+     */
+    public boolean canRecordDuration(Long groupId) {
+        MonitorPrincipal principal = currentUser.principal().orElse(null);
+        if (principal == null || !canAccessGroup(groupId)) {
+            return false;
+        }
+        return principal.isAdmin() || isResponsibleFor(groupId);
+    }
+
+    public void requireRecordDuration(Long groupId) {
+        if (!canRecordDuration(groupId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Seul un administrateur ou le moniteur responsable du groupe "
+                            + "peut encoder un temps preste");
+        }
+    }
+
     public boolean canReopen(Long groupId) {
         MonitorPrincipal principal = currentUser.principal().orElse(null);
         if (principal == null || !canAccessGroup(groupId)) {

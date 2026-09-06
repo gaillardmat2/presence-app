@@ -74,12 +74,13 @@ public class AttendanceExportService {
     public String monitors(int year) {
         StringBuilder csv = new StringBuilder(BOM);
         entete(csv, "Club", "Groupe", "Date", "Seance", "Nom", "Prenom",
-                "Statut", "Motif", "Declare a l'avance");
+                "Statut", "Motif", "Declare a l'avance", "Minutes prestees");
 
         jdbc.query("""
                 select c.name as club, g.name as groupe, s.session_date as seance_date, s.status as seance,
                        m.last_name as nom, m.first_name as prenom,
-                       a.status as statut, a.reason as motif, a.declared_in_advance as avance
+                       a.status as statut, a.reason as motif, a.declared_in_advance as avance,
+                       a.minutes as minutes
                   from monitor_attendance a
                   join training_session s on s.id = a.session_id
                   join training_group g on g.id = s.group_id
@@ -99,7 +100,8 @@ public class AttendanceExportService {
                                 rs.getString("prenom"),
                                 rs.getString("statut"),
                                 rs.getString("motif"),
-                                rs.getBoolean("avance") ? "oui" : "non");
+                                rs.getBoolean("avance") ? "oui" : "non",
+                                rs.getObject("minutes") == null ? "" : rs.getString("minutes"));
                     }
                     return null;
                 },

@@ -135,6 +135,31 @@ public class AttendanceController {
     }
 
     /**
+     * Encodage du temps preste, hors saisie groupee. Ce chemin sert quand la
+     * seance est deja validee : le temps se connait souvent apres coup, et
+     * exiger une reouverture pour l'inscrire ferait revalider tout un appel
+     * pour une ligne d'information. Pendant la saisie, le temps voyage avec le
+     * reste de la feuille.
+     */
+    @PostMapping("/{date}/moniteur/{monitorId}/duree")
+    public String setMonitorDuration(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                                     @PathVariable Long monitorId,
+                                     @RequestParam(value = "duree", required = false) String duree,
+                                     @RequestParam(value = "groupe", required = false) Long groupId,
+                                     RedirectAttributes redirect) {
+
+        TrainingGroup group = resolveGroup(groupId);
+        TrainingSession session = attendanceService.getOrCreateSession(group, date);
+        Integer minutes = (duree == null || duree.isBlank()) ? null : Integer.valueOf(duree.trim());
+
+        attendanceService.setMonitorMinutes(session, monitorId, minutes, currentUser.requireMonitor());
+        redirect.addFlashAttribute("info", minutes == null
+                ? "Temps preste efface."
+                : "Temps preste enregistre.");
+        return redirectToSheet(date, groupId);
+    }
+
+    /**
      * Correction d'une ligne sur un appel deja valide, sans le rouvrir. La
      * seance reste validee ; seul un administrateur systeme y a droit.
      */

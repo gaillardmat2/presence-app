@@ -17,7 +17,9 @@ public record AttendanceSheet(
         /** Appel valide, mais un administrateur systeme peut corriger une ligne. */
         boolean correctable,
         /** L'utilisateur peut rendre la saisie aux moniteurs du groupe. */
-        boolean reopenable
+        boolean reopenable,
+        /** L'utilisateur peut encoder le temps preste par un moniteur. */
+        boolean durationEditable
 ) {
 
     /** Les boutons de statut s'affichent dans les deux cas, l'action differe. */
@@ -45,7 +47,8 @@ public record AttendanceSheet(
     }
 
     public record MonitorRow(Monitor monitor, MonitorPresence status, String reason,
-                             boolean responsible, boolean declaredInAdvance) {
+                             boolean responsible, boolean declaredInAdvance,
+                             Integer minutes, String durationLabel) {
 
         public boolean isPresent() {
             return status == MonitorPresence.PRESENT;

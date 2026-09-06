@@ -517,6 +517,17 @@ select {
 }
 .password-toggle:hover { color: var(--text); border-color: var(--accent); }
 
+/* Temps presté, saisi dans la ligne du moniteur : assez large pour trois
+   chiffres, pas plus, pour ne pas pousser les boutons de statut hors écran. */
+.duree-input {
+    width: 68px;
+    min-height: 44px;
+    padding: 0 8px;
+    text-align: center;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+}
+
 /* Question posée par une action sensible, entre les deux clics. */
 .confirm-note {
     display: block;

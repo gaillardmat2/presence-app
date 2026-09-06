@@ -176,8 +176,19 @@
         }
 
         lignes.forEach(function (ligne) {
-            var cle = ligne.getAttribute('data-appel') + '_' + ligne.getAttribute('data-cible');
+            var cible = ligne.getAttribute('data-cible');
+            var cle = ligne.getAttribute('data-appel') + '_' + cible;
             var boutons = ligne.querySelectorAll('button[name=statut]');
+
+            // Le temps presté part avec la validation, comme les statuts : il
+            // vit dans le même formulaire, et n'a donc pas à recharger la page.
+            var duree = ligne.querySelector('input[name=duree]');
+            if (duree) {
+                duree.addEventListener('input', function () {
+                    choix['duree_' + cible] = duree.value;
+                    annoncer();
+                });
+            }
 
             boutons.forEach(function (bouton) {
                 bouton.type = 'button';

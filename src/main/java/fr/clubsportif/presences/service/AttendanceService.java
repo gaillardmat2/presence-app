@@ -117,7 +117,9 @@ public class AttendanceService {
                     record == null ? MonitorPresence.UNKNOWN : record.getStatus(),
                     record == null ? null : record.getReason(),
                     monitor.getId().equals(responsibleId),
-                    record != null && record.isDeclaredInAdvance()));
+                    record != null && record.isDeclaredInAdvance(),
+                    record == null ? null : record.getMinutes(),
+                    record == null ? "" : record.getDurationLabel()));
         }
 
         boolean editable = session.getStatus() != SessionStatus.VALIDATED
@@ -129,7 +131,8 @@ public class AttendanceService {
                 && guard.canCorrect(group.getId());
 
         return new AttendanceSheet(session, group, date, studentRows, monitorRows,
-                editable, correctable, guard.canReopen(group.getId()));
+                editable, correctable, guard.canReopen(group.getId()),
+                guard.canRecordDuration(group.getId()));
     }
 
     // ---------------------------------------------------------------- saisie
@@ -215,10 +218,53 @@ public class AttendanceService {
         setMonitorStatus(session, monitor.getId(), status, reason, monitor, inAdvance);
     }
 
+    /**
+     * Encode le temps preste par un moniteur sur cette seance.
+     *
+     * <p>Independant de l'etat de la seance : le temps se connait souvent apres
+     * coup, et exiger une reouverture pour l'inscrire ferait revalider tout un
+     * appel pour une ligne d'information. Le droit est verifie ici plutot que
+     * dans le controleur, pour que tous les chemins d'appel y passent.</p>
+     *
+     * <p>Une valeur nulle ou negative efface le temps : c'est la seule facon de
+     * revenir sur une saisie erronee, et elle doit exister.</p>
+     */
+    @Transactional
+    public void setMonitorMinutes(TrainingSession session, Long monitorId, Integer minutes, Monitor author) {
+        guard.requireRecordDuration(session.getGroup().getId());
+
+        Monitor monitor = monitorRepository.findById(monitorId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Moniteur introuvable"));
+        if (monitor.getGroup() == null || !monitor.getGroup().getId().equals(session.getGroup().getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Ce moniteur n'appartient pas au groupe");
+        }
+        if (minutes != null && minutes > MINUTES_MAX) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Un temps de " + minutes + " minutes n'est pas plausible pour une seance");
+        }
+
+        MonitorAttendance record = monitorAttendanceRepository.findBySessionAndMonitor(session, monitor)
+                .orElseGet(() -> {
+                    MonitorAttendance created = new MonitorAttendance();
+                    created.setSession(session);
+                    created.setMonitor(monitor);
+                    created.setStatus(MonitorPresence.UNKNOWN);
+                    created.setRecordedBy(author);
+                    created.setRecordedAt(Instant.now());
+                    return created;
+                });
+        record.setMinutes(minutes == null || minutes <= 0 ? null : minutes);
+        monitorAttendanceRepository.save(record);
+    }
+
+    /** Douze heures : au-dela, c'est une faute de frappe, pas un stage. */
+    private static final int MINUTES_MAX = 720;
+
     // -------------------------------------------------------- saisie groupee
 
     private static final String PREFIXE_ELEVE = "eleve_";
     private static final String PREFIXE_MONITEUR = "moniteur_";
+    private static final String PREFIXE_DUREE = "duree_";
 
     /**
      * Ecriture de toute la feuille en un envoi, a la validation.
@@ -239,6 +285,7 @@ public class AttendanceService {
                           Monitor author, boolean inAdvance) {
         requireEditable(session);
         int lignes = 0;
+        Map<Long, Integer> temps = new HashMap<>();
 
         for (Map.Entry<String, String> saisie : saisies.entrySet()) {
             String cle = saisie.getKey();
@@ -246,13 +293,36 @@ public class AttendanceService {
                 setStudentStatus(session, identifiant(cle, PREFIXE_ELEVE),
                         statutEleve(saisie.getValue()), null, author);
                 lignes++;
+            } else if (cle.startsWith(PREFIXE_DUREE)) {
+                // Les temps voyagent dans le meme envoi que les presences ; ils
+                // n'ont de sens qu'une fois la ligne du moniteur ecrite, d'ou
+                // le second passage plus bas.
+                temps.put(identifiant(cle, PREFIXE_DUREE), minutes(saisie.getValue()));
             } else if (cle.startsWith(PREFIXE_MONITEUR)) {
                 setMonitorStatus(session, identifiant(cle, PREFIXE_MONITEUR),
                         statutMoniteur(saisie.getValue()), null, author, inAdvance);
                 lignes++;
             }
         }
+
+        for (Map.Entry<Long, Integer> saisie : temps.entrySet()) {
+            setMonitorMinutes(session, saisie.getKey(), saisie.getValue(), author);
+            lignes++;
+        }
         return lignes;
+    }
+
+    /** Vide vaut « effacer », et non zero. */
+    private Integer minutes(String valeur) {
+        if (valeur == null || valeur.isBlank()) {
+            return null;
+        }
+        try {
+            return Integer.valueOf(valeur.trim());
+        } catch (NumberFormatException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Temps preste illisible : " + valeur);
+        }
     }
 
     private Long identifiant(String cle, String prefixe) {
