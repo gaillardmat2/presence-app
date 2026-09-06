@@ -158,7 +158,12 @@ public class AlertService {
             return;
         }
 
+        // Seules les seances des jours de l'eleve comptent. Un eleve du mardi
+        // n'apparait pas sur la feuille du dimanche : compter ces seances-la le
+        // ferait passer pour absent chaque semaine, et l'alerte tomberait sans
+        // qu'il ait manque quoi que ce soit.
         List<TrainingSession> considered = sessionRepository.findByGroupOrderByDateDesc(group).stream()
+                .filter(session -> student.trainsOn(session.getDate().getDayOfWeek()))
                 .filter(session -> session.getStatus() == SessionStatus.VALIDATED)
                 .filter(session -> !session.getDate().isAfter(upTo))
                 .limit(threshold)

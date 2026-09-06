@@ -182,12 +182,23 @@
 
             // Le temps presté part avec la validation, comme les statuts : il
             // vit dans le même formulaire, et n'a donc pas à recharger la page.
-            var duree = ligne.querySelector('input[name=duree]');
-            if (duree) {
-                duree.addEventListener('input', function () {
-                    choix['duree_' + cible] = duree.value;
+            // Deux champs à l'écran, une seule valeur envoyée : le serveur
+            // stocke des minutes, l'utilisateur pense en heures et minutes.
+            var heures = ligne.querySelector('input[name=dureeHeures]');
+            var minutes = ligne.querySelector('input[name=dureeMinutes]');
+            if (heures && minutes) {
+                var noterTemps = function () {
+                    if (heures.value === '' && minutes.value === '') {
+                        delete choix['duree_' + cible];
+                    } else {
+                        choix['duree_' + cible] =
+                            String((parseInt(heures.value, 10) || 0) * 60
+                                + (parseInt(minutes.value, 10) || 0));
+                    }
                     annoncer();
-                });
+                };
+                heures.addEventListener('input', noterTemps);
+                minutes.addEventListener('input', noterTemps);
             }
 
             boutons.forEach(function (bouton) {

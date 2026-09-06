@@ -8,7 +8,7 @@ import fr.clubsportif.presences.service.AttendanceService;
 import fr.clubsportif.presences.service.GroupActivityService;
 import fr.clubsportif.presences.service.ClubService;
 import fr.clubsportif.presences.service.MonitorService;
-import fr.clubsportif.presences.service.SundayCalendar;
+import fr.clubsportif.presences.service.SessionCalendar;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -31,7 +31,7 @@ public class AttendanceController {
     private final ClubService clubService;
     private final CurrentUser currentUser;
     private final AccessGuard guard;
-    private final SundayCalendar calendar;
+    private final SessionCalendar calendar;
     private final AccountJournal journal;
     private final MonitorService monitorService;
     private final GroupActivityService activityService;
@@ -40,7 +40,7 @@ public class AttendanceController {
                                 ClubService clubService,
                                 CurrentUser currentUser,
                                 AccessGuard guard,
-                                SundayCalendar calendar,
+                                SessionCalendar calendar,
                                 AccountJournal journal,
                                 MonitorService monitorService,
                                 GroupActivityService activityService) {
@@ -55,13 +55,20 @@ public class AttendanceController {
     }
 
     /**
-     * Sans date, on ouvre sur le dimanche de la semaine en cours : c'est la
-     * seance vers laquelle le club se dirige. Les semaines passees restent a un
-     * clic, par les fleches de la feuille.
+     * Sans date, on ouvre sur la <strong>prochaine seance du groupe</strong>,
+     * aujourd'hui compris. Le repere etait « le dimanche de la semaine en
+     * cours » ; parler de semaine n'a plus de sens quand un groupe s'entraine
+     * le mardi et le samedi.
      */
     @GetMapping
     public String current(@RequestParam(value = "groupe", required = false) Long groupId) {
-        LocalDate date = calendar.sundayOfWeek(LocalDate.now());
+        TrainingGroup group = resolveGroup(groupId);
+        LocalDate date = calendar.currentOrNext(group, LocalDate.now());
+        if (date == null) {
+            throw new NoTrainingDayException(
+                    "Le groupe " + group.getName() + " n'a aucun jour d'entrainement : "
+                            + "un administrateur doit en choisir au moins un sur la fiche du groupe.");
+        }
         String suffix = groupId == null ? "" : "?groupe=" + groupId;
         return "redirect:/appel/" + date + suffix;
     }
@@ -77,16 +84,18 @@ public class AttendanceController {
         // Reperes de navigation. Sans eux, une feuille consultee trois semaines
         // en arriere ressemble trait pour trait a celle du jour, et c'est ainsi
         // qu'on saisit un appel sur la mauvaise date.
-        LocalDate thisWeek = calendar.sundayOfWeek(LocalDate.now());
+        LocalDate aujourdhui = LocalDate.now();
+        LocalDate prochaine = calendar.currentOrNext(group, aujourdhui);
 
         model.addAttribute("sheet", sheet);
         model.addAttribute("date", date);
-        model.addAttribute("previousDate", calendar.previousSunday(date));
-        model.addAttribute("nextDate", calendar.nextSunday(date));
-        model.addAttribute("thisWeekDate", thisWeek);
-        model.addAttribute("isThisWeek", date.equals(thisWeek));
-        model.addAttribute("weekGap", ChronoUnit.WEEKS.between(thisWeek, date));
-        model.addAttribute("isFuture", date.isAfter(LocalDate.now()));
+        model.addAttribute("previousDate", calendar.previous(group, date));
+        model.addAttribute("nextDate", calendar.next(group, date));
+        model.addAttribute("nextSessionDate", prochaine);
+        model.addAttribute("isNextSession", date.equals(prochaine));
+        model.addAttribute("dayGap", ChronoUnit.DAYS.between(aujourdhui, date));
+        model.addAttribute("isFuture", date.isAfter(aujourdhui));
+        model.addAttribute("isToday", date.equals(aujourdhui));
         model.addAttribute("statuses", AttendanceStatus.values());
         model.addAttribute("empreinte", activityService.stamp(group.getId(), date));
         return "appel";
@@ -124,13 +133,23 @@ public class AttendanceController {
                              @PathVariable Long monitorId,
                              @RequestParam("statut") MonitorPresence status,
                              @RequestParam(value = "motif", required = false) String reason,
+                             @RequestParam(value = "dureeHeures", required = false) String heures,
+                             @RequestParam(value = "dureeMinutes", required = false) String minutes,
                              @RequestParam(value = "groupe", required = false) Long groupId,
                              RedirectAttributes redirect) {
 
         TrainingGroup group = resolveGroup(groupId);
         TrainingSession session = attendanceService.getOrCreateSession(group, date);
+        Monitor auteur = currentUser.requireMonitor();
         attendanceService.setMonitorStatus(session, monitorId, status, reason,
-                currentUser.requireMonitor(), date.isAfter(LocalDate.now()));
+                auteur, date.isAfter(LocalDate.now()));
+
+        // Sans JavaScript, le temps voyage avec le bouton de statut : les champs
+        // ne sont rendus qu'a ceux qui ont le droit de les remplir, et le
+        // service revalide ce droit de toute facon.
+        if (heures != null || minutes != null) {
+            attendanceService.setMonitorMinutes(session, monitorId, enMinutes(heures, minutes), auteur);
+        }
         return redirectToSheet(date, groupId);
     }
 
@@ -144,19 +163,57 @@ public class AttendanceController {
     @PostMapping("/{date}/moniteur/{monitorId}/duree")
     public String setMonitorDuration(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                                      @PathVariable Long monitorId,
-                                     @RequestParam(value = "duree", required = false) String duree,
+                                     @RequestParam(value = "dureeHeures", required = false) String heures,
+                                     @RequestParam(value = "dureeMinutes", required = false) String minutes,
                                      @RequestParam(value = "groupe", required = false) Long groupId,
                                      RedirectAttributes redirect) {
 
         TrainingGroup group = resolveGroup(groupId);
         TrainingSession session = attendanceService.getOrCreateSession(group, date);
-        Integer minutes = (duree == null || duree.isBlank()) ? null : Integer.valueOf(duree.trim());
+        Integer total = enMinutes(heures, minutes);
 
-        attendanceService.setMonitorMinutes(session, monitorId, minutes, currentUser.requireMonitor());
-        redirect.addFlashAttribute("info", minutes == null
+        attendanceService.setMonitorMinutes(session, monitorId, total, currentUser.requireMonitor());
+        redirect.addFlashAttribute("info", total == null
                 ? "Temps preste efface."
                 : "Temps preste enregistre.");
         return redirectToSheet(date, groupId);
+    }
+
+    /**
+     * Heures et minutes vers des minutes. Deux champs plutot qu'un : « 1 h 30 »
+     * est la facon dont on parle d'une seance, et convertir de tete en 90 est
+     * une occasion de se tromper offerte a chaque saisie.
+     *
+     * Les deux champs vides valent « effacer », et non zero.
+     */
+    private Integer enMinutes(String heures, String minutes) {
+        int h = nombre(heures, "heures");
+        int m = nombre(minutes, "minutes");
+        if (estVide(heures) && estVide(minutes)) {
+            return null;
+        }
+        return h * 60 + m;
+    }
+
+    private boolean estVide(String valeur) {
+        return valeur == null || valeur.isBlank();
+    }
+
+    private int nombre(String valeur, String quoi) {
+        if (estVide(valeur)) {
+            return 0;
+        }
+        try {
+            int n = Integer.parseInt(valeur.trim());
+            if (n < 0) {
+                throw new NumberFormatException();
+            }
+            return n;
+        } catch (NumberFormatException e) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "Temps preste illisible : " + quoi + " = " + valeur);
+        }
     }
 
     /**

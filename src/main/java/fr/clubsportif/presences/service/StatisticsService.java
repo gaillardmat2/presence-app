@@ -60,14 +60,14 @@ public class StatisticsService {
     private final MonitorAttendanceRepository monitorAttendanceRepository;
     private final TrainingGroupRepository groupRepository;
     private final StudentRepository studentRepository;
-    private final SundayCalendar calendar;
+    private final SessionCalendar calendar;
 
     public StatisticsService(TrainingSessionRepository sessionRepository,
                              StudentAttendanceRepository attendanceRepository,
                              MonitorAttendanceRepository monitorAttendanceRepository,
                              TrainingGroupRepository groupRepository,
                              StudentRepository studentRepository,
-                             SundayCalendar calendar) {
+                             SessionCalendar calendar) {
         this.sessionRepository = sessionRepository;
         this.attendanceRepository = attendanceRepository;
         this.monitorAttendanceRepository = monitorAttendanceRepository;
@@ -171,7 +171,9 @@ public class StatisticsService {
     @Transactional(readOnly = true)
     public GroupStatistics forGroup(TrainingGroup group, int weeks) {
         int bounded = boundWeeks(weeks);
-        LocalDate to = calendar.mostRecentSunday(LocalDate.now());
+        // Borne haute : aujourd'hui. La fenetre reste exprimee en semaines quel
+        // que soit le nombre de jours d'entrainement du groupe.
+        LocalDate to = LocalDate.now();
         LocalDate from = to.minusWeeks(bounded - 1L);
 
         List<TrainingSession> sessions = sessionRepository

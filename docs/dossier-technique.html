@@ -409,42 +409,44 @@
         <h2 class="section">Règles métier</h2>
         <p class="section-note">Les quatre décisions qui structurent le comportement de l'application.</p>
 
-        <h3>Le dimanche, et rien d'autre</h3>
+        <h3>Trois jours, portés par le groupe</h3>
         <p>
-          <code>SundayCalendar</code> expose <code>isSessionDay</code>, <code>sundayOfWeek</code>,
-          <code>mostRecentSunday</code>, <code>nextSunday</code>, <code>previousSunday</code>,
-          <code>lastSundays</code> et <code>upcomingSundays</code>. Aucun contrôleur ne calcule de
-          date lui-même. Passer à plusieurs créneaux revient à généraliser cette classe et à porter
-          le jour sur le groupe.
+          <code>SessionCalendar</code> remplace <code>SundayCalendar</code>. Le renommage n'est pas
+          cosmétique : le jour n'est plus une constante, et toutes les questions de date passent
+          désormais par un <strong>groupe</strong>. « Quelle est la prochaine séance » n'a plus de
+          réponse dans l'absolu. Garder l'ancien nom aurait reproduit le piège de
+          <code>currentSunday</code> — un nom qui ment survit aux relectures et se paye des mois
+          plus tard ; le renommage force le compilateur à montrer chaque appelant.
+        </p>
+        <p>
+          Les jours sont portés à <strong>trois endroits</strong>, parce qu'ils répondent à trois
+          questions différentes :
+        </p>
+        <ul class="plain">
+          <li><strong>Le groupe</strong> — quels jours il s'entraîne. Sans jour, il n'a aucune séance : <code>NoTrainingDayException</code> renvoie vers sa fiche plutôt que d'afficher une erreur.</li>
+          <li><strong>L'élève</strong> — quand il vient. La règle du club, <code>TrainingDays.isValidForStudent</code> : le dimanche, <em>ou</em> en semaine (mardi et/ou samedi), jamais les deux. Elle vit dans le domaine, pas dans un formulaire.</li>
+          <li><strong>L'appartenance d'un moniteur à un club</strong> — quels jours il encadre. Vide vaut « tous les jours du groupe » : on ne force personne à cocher dans un club qui n'a qu'un jour.</li>
+        </ul>
+        <p>
+          Le format est une liste en clair, <code>SUNDAY,SATURDAY</code>, dans une colonne de texte.
+          Une table de liaison serait plus canonique, mais ajouterait trois jointures à chaque
+          lecture pour au plus trois valeurs prises dans un ensemble fermé ; la chaîne se lit dans un
+          export et se restaure sans cérémonie.
         </p>
 
         <div class="callout attention">
-          <span class="label">Deux dimanches, à ne pas confondre</span>
-          <p>La semaine belge va du lundi au dimanche. Le dimanche <strong>de la semaine en cours</strong> (<code>sundayOfWeek</code>) est donc celui qui vient ; le dernier dimanche <strong>révolu</strong> (<code>mostRecentSunday</code>) appartient déjà à la semaine précédente. Un vendredi, les deux sont à une semaine d'écart.</p>
-          <p>La feuille d'appel s'ouvre sur le premier : c'est la séance vers laquelle le club se dirige. Les statistiques et les historiques bornent sur le second : ils ne doivent pas compter une séance qui n'a pas eu lieu. Une méthode unique nommée <code>currentSunday</code> couvrait les deux usages avec la sémantique du second, et ouvrait l'appel sur la semaine passée — d'où les deux noms explicites.</p>
+          <span class="label">Deux pièges, et ce qui les désamorce</span>
+          <p><strong>La boucle infinie.</strong> Chercher « la prochaine séance » se fait jour par jour. Un groupe sans jour ferait tourner la recherche sans fin : chaque parcours est donc borné à deux ans, et rend une réponse vide plutôt qu'un blocage. <code>SessionCalendarTest</code> verrouille ce cas.</p>
+          <p><strong>L'alerte injuste.</strong> <code>AlertService</code> comptait « les N dernières séances validées du groupe ». Un élève du mardi n'apparaît pas sur la feuille du dimanche : ces séances-là le faisaient passer pour absent chaque semaine, et l'alerte serait tombée sans qu'il ait manqué quoi que ce soit. Les séances considérées sont désormais filtrées sur <em>ses</em> jours — de même pour son historique dans le registre.</p>
         </div>
 
-        <h3>Rouvrir un appel, corriger une ligne</h3>
         <p>
-          Un appel validé est figé. Deux sorties existent, volontairement distinctes :
-        </p>
-        <ul class="plain">
-          <li>
-            <strong>La réouverture</strong> (<code>AccessGuard.canReopen</code>) rend la saisie au groupe.
-            Y ont droit un administrateur système, un administrateur du club concerné, et le moniteur
-            responsable du groupe. La séance repasse en saisie et devra être revalidée.
-          </li>
-          <li>
-            <strong>La correction ponctuelle</strong> (<code>AccessGuard.canCorrect</code>) change le statut
-            d'un seul élève <em>sans</em> rouvrir : la séance reste validée et personne n'a à reprendre
-            quoi que ce soit. Réservée à l'administrateur système.
-          </li>
-        </ul>
-        <p>
-          Rouvrir écrit dans le journal de compte de <strong>tous les moniteurs du groupe</strong>, pas
-          seulement de l'auteur. C'est le point de la fonctionnalité : un appel rouvert que personne ne
-          sait rouvert ne serait jamais repris. La correction, elle, ne notifie que son auteur — elle
-          ne demande d'action à personne.
+          La migration <code>V9</code> pose la colonne avec <strong>SUNDAY comme valeur par
+          défaut</strong>, et c'est délibérément un défaut et non un simple remplissage : la
+          restauration refuse les colonnes obligatoires sans défaut, et les sauvegardes prises avant
+          cette migration restent donc restaurables. L'existant passe à trois jours sans rien
+          changer à son comportement — tout est au dimanche jusqu'à ce qu'un administrateur en
+          décide autrement.
         </p>
 
         <h3>La feuille part en un seul envoi</h3>

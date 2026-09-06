@@ -12,7 +12,7 @@
         <div>
             <div class="overline" th:text="${group.name}">Groupe</div>
             <h1>Ma présence</h1>
-            <div class="subtitle">Les séances ont lieu le dimanche. Indiquez à l'avance celles que vous ne
+            <div class="subtitle">Vos prochaines séances<span th:if="${joursLabel != null}" th:text="| — vous encadrez le ${joursLabel}|"></span>. Indiquez à l'avance celles que vous ne
                 pourrez pas assurer.</div>
         </div>
     </div>

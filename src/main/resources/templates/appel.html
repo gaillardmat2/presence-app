@@ -19,26 +19,27 @@
                 <span th:if="${sheet.group.location != null}" th:text="| · ${sheet.group.location}|"></span>
             </div>
             <!--
-              Situer la feuille dans le temps. Deux semaines d'ecart ne se
-              lisent pas sur une date seule, et c'est ainsi qu'on saisit un
-              appel au mauvais dimanche.
+              Situer la feuille dans le temps. Un groupe peut s'entraîner trois
+              fois par semaine : une date seule ne dit plus rien, et c'est ainsi
+              qu'on saisit un appel sur la mauvaise séance.
             -->
             <div class="row-inline" style="margin-top: 6px">
-                <span class="pill pill-accent" th:if="${isThisWeek}"
-                      th:text="${isFuture} ? 'Semaine en cours · à venir' : 'Semaine en cours'">Semaine en cours</span>
-                <span class="pill pill-muted" th:if="${weekGap &lt; 0}"
-                      th:text="${weekGap == -1} ? 'Semaine passée' : |Il y a ${weekGap * -1} semaines|">Semaine passée</span>
-                <span class="pill pill-warn" th:if="${weekGap &gt; 0}"
-                      th:text="${weekGap == 1} ? 'Semaine prochaine' : |Dans ${weekGap} semaines|">Semaine prochaine</span>
+                <span class="pill pill-accent" th:if="${isToday}">Aujourd'hui</span>
+                <span class="pill pill-accent" th:if="${isNextSession and !isToday}">Prochaine séance</span>
+                <span class="pill pill-muted" th:if="${dayGap &lt; 0}"
+                      th:text="${dayGap == -1} ? 'Hier' : |Il y a ${dayGap * -1} jours|">Séance passée</span>
+                <span class="pill pill-warn" th:if="${dayGap &gt; 0 and !isNextSession}"
+                      th:text="${dayGap == 1} ? 'Demain' : |Dans ${dayGap} jours|">À venir</span>
+                <span class="pill pill-muted" th:text="|Groupe : ${sheet.group.daysLabel}|">Jours</span>
             </div>
         </div>
         <div class="row-inline">
-            <a class="btn btn-outline btn-sm"
-               th:href="@{'/appel/' + ${previousDate}(groupe=${param.groupe})}">Dimanche précédent</a>
-            <a class="btn btn-accent btn-sm" th:unless="${isThisWeek}"
-               th:href="@{'/appel/' + ${thisWeekDate}(groupe=${param.groupe})}">Cette semaine</a>
-            <a class="btn btn-outline btn-sm"
-               th:href="@{'/appel/' + ${nextDate}(groupe=${param.groupe})}">Suivant</a>
+            <a class="btn btn-outline btn-sm" th:if="${previousDate != null}"
+               th:href="@{'/appel/' + ${previousDate}(groupe=${param.groupe})}">Séance précédente</a>
+            <a class="btn btn-accent btn-sm" th:if="${!isNextSession and nextSessionDate != null}"
+               th:href="@{'/appel/' + ${nextSessionDate}(groupe=${param.groupe})}">Prochaine séance</a>
+            <a class="btn btn-outline btn-sm" th:if="${nextDate != null}"
+               th:href="@{'/appel/' + ${nextDate}(groupe=${param.groupe})}">Suivante</a>
         </div>
     </div>
 
@@ -140,11 +141,17 @@
                       feuille. Un champ à part aurait rechargé la page et
                       emporté la saisie en cours.
                     -->
-                    <input type="number" name="duree" class="duree-input"
-                           th:if="${sheet.durationEditable}"
-                           min="0" max="720" step="15" placeholder="min"
-                           th:value="${row.minutes}"
-                           th:attr="aria-label=|Temps presté par ${row.monitor.fullName}, en minutes|">
+                    <span class="duree-group" th:if="${sheet.durationEditable}">
+                        <input type="number" name="dureeHeures" class="duree-input"
+                               min="0" max="12" step="1" placeholder="h"
+                               th:value="${row.hours}"
+                               th:attr="aria-label=|Heures prestées par ${row.monitor.fullName}|">
+                        <span class="duree-sep">h</span>
+                        <input type="number" name="dureeMinutes" class="duree-input"
+                               min="0" max="59" step="5" placeholder="min"
+                               th:value="${row.remainingMinutes}"
+                               th:attr="aria-label=|Minutes prestées par ${row.monitor.fullName}|">
+                    </span>
                     <button type="submit" name="statut" value="PRESENT"
                             class="status-btn wide" th:classappend="${row.present} ? 'on-present' : ''">Présent</button>
                     <button type="submit" name="statut" value="ABSENT"
@@ -161,10 +168,17 @@
                     <form method="post" class="status-group" th:if="${sheet.durationEditable}"
                           th:action="@{/appel/{d}/moniteur/{m}/duree(d=${date}, m=${row.monitor.id})}">
                         <input type="hidden" name="groupe" th:if="${param.groupe}" th:value="${param.groupe}">
-                        <input type="number" name="duree" class="duree-input"
-                               min="0" max="720" step="15" placeholder="min"
-                               th:value="${row.minutes}"
-                               th:attr="aria-label=|Temps presté par ${row.monitor.fullName}, en minutes|">
+                        <span class="duree-group">
+                            <input type="number" name="dureeHeures" class="duree-input"
+                                   min="0" max="12" step="1" placeholder="h"
+                                   th:value="${row.hours}"
+                                   th:attr="aria-label=|Heures prestées par ${row.monitor.fullName}|">
+                            <span class="duree-sep">h</span>
+                            <input type="number" name="dureeMinutes" class="duree-input"
+                                   min="0" max="59" step="5" placeholder="min"
+                                   th:value="${row.remainingMinutes}"
+                                   th:attr="aria-label=|Minutes prestées par ${row.monitor.fullName}|">
+                        </span>
                         <button class="btn btn-outline btn-sm" type="submit">Enregistrer</button>
                     </form>
                     <span class="pill pill-accent" th:if="${row.present}">Présent</span>

@@ -46,6 +46,29 @@ public class MonitorForm {
     private boolean sendInvitation = true;
 
     /**
+     * Jours d'entrainement coches. Une liste de noms de {@link java.time.DayOfWeek},
+     * telle que la rend un groupe de cases a cocher.
+     */
+    private java.util.List<String> days = new java.util.ArrayList<>();
+
+    public java.util.Set<java.time.DayOfWeek> daysAsSet() {
+        java.util.Set<java.time.DayOfWeek> jours = new java.util.LinkedHashSet<>();
+        for (String nom : days) {
+            for (java.time.DayOfWeek jour : fr.clubsportif.presences.domain.TrainingDays.ALLOWED) {
+                if (jour.name().equals(nom)) {
+                    jours.add(jour);
+                }
+            }
+        }
+        return jours;
+    }
+
+    public boolean hasDay(String nom) {
+        return days.contains(nom);
+    }
+
+
+    /**
      * Formulaire d'edition dans un club donne. Role, groupe et acces aux
      * statistiques sont ceux de <strong>cette appartenance</strong> : le meme
      * moniteur peut etre administrateur ici et simple moniteur ailleurs.
@@ -65,6 +88,11 @@ public class MonitorForm {
         form.setEnabled(monitor.isEnabled());
         form.setStatsAllGroups(membership != null && membership.isStatsAllGroups());
         form.setSendInvitation(false);
+        var membership = club == null ? null : monitor.membershipIn(club);
+        if (membership != null) {
+            form.setDays(new java.util.ArrayList<>(
+                    membership.getDays().stream().map(Enum::name).toList()));
+        }
         return form;
     }
 }

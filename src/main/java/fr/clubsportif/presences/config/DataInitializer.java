@@ -3,7 +3,7 @@ package fr.clubsportif.presences.config;
 import fr.clubsportif.presences.domain.*;
 import fr.clubsportif.presences.repository.*;
 import fr.clubsportif.presences.service.SettingsService;
-import fr.clubsportif.presences.service.SundayCalendar;
+import fr.clubsportif.presences.service.SessionCalendar;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -37,7 +37,7 @@ public class DataInitializer implements CommandLineRunner {
     private final AlertRecipientRepository recipientRepository;
     private final SettingsService settingsService;
     private final PasswordEncoder passwordEncoder;
-    private final SundayCalendar calendar;
+    private final SessionCalendar calendar;
 
     @Value("${presences.demo-data:false}")
     private boolean demoData;
@@ -57,7 +57,7 @@ public class DataInitializer implements CommandLineRunner {
                            AlertRecipientRepository recipientRepository,
                            SettingsService settingsService,
                            PasswordEncoder passwordEncoder,
-                           SundayCalendar calendar) {
+                           SessionCalendar calendar) {
         this.clubRepository = clubRepository;
         this.groupRepository = groupRepository;
         this.monitorRepository = monitorRepository;
@@ -139,8 +139,8 @@ public class DataInitializer implements CommandLineRunner {
 
         // Trois dimanches valides : Amir absent partout, ce qui declenche une alerte
         // au premier recalcul. Les autres eleves sont presents.
-        List<LocalDate> sundays = calendar.lastSundays(LocalDate.now(), 3);
-        for (LocalDate date : sundays) {
+        List<LocalDate> seances = calendar.lastSessions(dauphins, LocalDate.now(), 3);
+        for (LocalDate date : seances) {
             TrainingSession session = new TrainingSession();
             session.setGroup(dauphins);
             session.setDate(date);

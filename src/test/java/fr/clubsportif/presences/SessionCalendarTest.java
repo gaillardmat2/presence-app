@@ -1,0 +1,107 @@
+package fr.clubsportif.presences;
+
+import fr.clubsportif.presences.domain.TrainingDays;
+import fr.clubsportif.presences.domain.TrainingGroup;
+import fr.clubsportif.presences.service.SessionCalendar;
+import org.junit.jupiter.api.Test;
+
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * Le calendrier decide desormais du jour a partir du groupe. Ses reponses se
+ * verifient sans base ni contexte Spring : un groupe, des jours, des dates.
+ */
+class SessionCalendarTest {
+
+    private final SessionCalendar calendar = new SessionCalendar();
+
+    private TrainingGroup groupe(DayOfWeek... jours) {
+        TrainingGroup group = new TrainingGroup();
+        group.setName("Test");
+        group.setDays(Set.of(jours));
+        return group;
+    }
+
+    @Test
+    void la_prochaine_seance_inclut_aujourd_hui() {
+        TrainingGroup dimanche = groupe(DayOfWeek.SUNDAY);
+        LocalDate leDimanche = LocalDate.of(2026, 9, 6);
+
+        assertEquals(leDimanche, calendar.currentOrNext(dimanche, leDimanche));
+        assertEquals(leDimanche, calendar.currentOrNext(dimanche, LocalDate.of(2026, 9, 2)));
+    }
+
+    @Test
+    void un_groupe_du_mardi_et_du_samedi_alterne() {
+        TrainingGroup semaine = groupe(DayOfWeek.TUESDAY, DayOfWeek.SATURDAY);
+        LocalDate mercredi = LocalDate.of(2026, 9, 9);
+
+        assertEquals(LocalDate.of(2026, 9, 12), calendar.currentOrNext(semaine, mercredi));  // samedi
+        assertEquals(LocalDate.of(2026, 9, 8), calendar.previous(semaine, mercredi));        // mardi
+        assertEquals(LocalDate.of(2026, 9, 12), calendar.next(semaine, mercredi));
+    }
+
+    @Test
+    void les_dernieres_seances_vont_de_la_plus_recente_a_la_plus_ancienne() {
+        TrainingGroup semaine = groupe(DayOfWeek.TUESDAY, DayOfWeek.SATURDAY);
+        List<LocalDate> dates = calendar.lastSessions(semaine, LocalDate.of(2026, 9, 12), 3);
+
+        assertEquals(List.of(
+                LocalDate.of(2026, 9, 12),   // samedi
+                LocalDate.of(2026, 9, 8),    // mardi
+                LocalDate.of(2026, 9, 5)),   // samedi precedent
+                dates);
+    }
+
+    /**
+     * Le piege du parcours jour par jour : sans borne, un groupe sans jour
+     * ferait tourner la recherche sans fin. La reponse doit etre vide, pas un
+     * blocage.
+     */
+    @Test
+    void un_groupe_sans_jour_ne_bloque_pas() {
+        TrainingGroup vide = new TrainingGroup();
+        vide.setDays(Set.of());
+
+        assertNull(calendar.currentOrNext(vide, LocalDate.of(2026, 9, 9)));
+        assertNull(calendar.next(vide, LocalDate.of(2026, 9, 9)));
+        assertTrue(calendar.lastSessions(vide, LocalDate.of(2026, 9, 9), 5).isEmpty());
+    }
+
+    @Test
+    void les_seances_d_un_moniteur_se_limitent_a_ses_jours() {
+        TrainingGroup trois = groupe(DayOfWeek.SUNDAY, DayOfWeek.TUESDAY, DayOfWeek.SATURDAY);
+        List<LocalDate> dates = calendar.upcomingSessions(
+                trois, Set.of(DayOfWeek.SATURDAY), LocalDate.of(2026, 9, 7), 2);
+
+        assertEquals(List.of(LocalDate.of(2026, 9, 12), LocalDate.of(2026, 9, 19)), dates);
+    }
+
+    // ------------------------------------------------------------ la regle
+
+    @Test
+    void un_eleve_vient_le_dimanche_ou_en_semaine_jamais_les_deux() {
+        assertTrue(TrainingDays.isValidForStudent(Set.of(DayOfWeek.SUNDAY)));
+        assertTrue(TrainingDays.isValidForStudent(Set.of(DayOfWeek.TUESDAY)));
+        assertTrue(TrainingDays.isValidForStudent(Set.of(DayOfWeek.TUESDAY, DayOfWeek.SATURDAY)));
+
+        assertFalse(TrainingDays.isValidForStudent(Set.of(DayOfWeek.SUNDAY, DayOfWeek.SATURDAY)));
+        assertFalse(TrainingDays.isValidForStudent(Set.of()));
+    }
+
+    @Test
+    void la_chaine_stockee_se_relit_dans_l_ordre_du_club() {
+        assertEquals("SUNDAY,SATURDAY",
+                TrainingDays.format(Set.of(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)));
+        assertEquals(Set.of(DayOfWeek.TUESDAY, DayOfWeek.SATURDAY),
+                TrainingDays.parse("SATURDAY , tuesday"));
+        assertEquals(Set.of(), TrainingDays.parse("MONDAY"));
+        assertEquals("mardi et samedi",
+                TrainingDays.label(Set.of(DayOfWeek.SATURDAY, DayOfWeek.TUESDAY)));
+    }
+}

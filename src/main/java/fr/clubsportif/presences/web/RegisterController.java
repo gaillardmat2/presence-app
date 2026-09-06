@@ -52,7 +52,7 @@ public class RegisterController {
         }
 
         model.addAttribute("group", group);
-        model.addAttribute("dates", attendanceService.registerDates(bounded));
+        model.addAttribute("dates", attendanceService.registerDates(group, bounded));
         model.addAttribute("rows", attendanceService.groupRegister(group, bounded));
         model.addAttribute("weeks", bounded);
         return "registre";

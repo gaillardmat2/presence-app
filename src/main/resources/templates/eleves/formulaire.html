@@ -84,7 +84,11 @@
                         <label for="studentPhone">Téléphone de l'élève</label>
                         <input type="tel" id="studentPhone" th:field="*{studentPhone}">
                     </div>
-                    <div class="field">
+                    <div th:replace="~{fragments/jours :: cases(
+                                'Jours de l''élève',
+                                'Le dimanche, ou en semaine — mardi et/ou samedi. Jamais les deux côtés.', *{days})}"></div>
+
+                        <div class="field">
                         <label for="studentEmail">E-mail de l'élève</label>
                         <input type="email" id="studentEmail" th:field="*{studentEmail}">
                         <span class="field-error" th:if="${#fields.hasErrors('studentEmail')}"

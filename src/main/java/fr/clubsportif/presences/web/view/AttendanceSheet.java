@@ -50,6 +50,16 @@ public record AttendanceSheet(
                              boolean responsible, boolean declaredInAdvance,
                              Integer minutes, String durationLabel) {
 
+        /** Part en heures pleines du temps encode, pour le champ « h ». */
+        public Integer getHours() {
+            return minutes == null ? null : minutes / 60;
+        }
+
+        /** Reste en minutes, pour le champ « min ». */
+        public Integer getRemainingMinutes() {
+            return minutes == null ? null : minutes % 60;
+        }
+
         public boolean isPresent() {
             return status == MonitorPresence.PRESENT;
         }

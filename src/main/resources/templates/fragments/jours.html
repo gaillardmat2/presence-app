@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+  Cases à cocher des jours d'entraînement. Un seul fragment pour le groupe,
+  l'élève et le moniteur : les trois posent la même question, et trois copies
+  auraient divergé au premier ajustement.
+
+  Usage, depuis un formulaire dont l'objet porte un champ « days » :
+  th:replace="~{fragments/jours :: cases('Titre', 'Aide', *{days})}"
+  La liste est passée en paramètre : le fragment ne peut pas deviner le nom de
+  l'objet de formulaire de l'appelant.
+-->
+<div th:fragment="cases(titre, aide, jours)" class="field">
+    <label th:text="${titre}">Jours</label>
+    <div class="jours-choix">
+        <label class="jour-case">
+            <input type="checkbox" name="days" value="SUNDAY"
+                   th:checked="${#lists.contains(jours, 'SUNDAY')}">
+            <span>Dimanche</span>
+        </label>
+        <label class="jour-case">
+            <input type="checkbox" name="days" value="TUESDAY"
+                   th:checked="${#lists.contains(jours, 'TUESDAY')}">
+            <span>Mardi</span>
+        </label>
+        <label class="jour-case">
+            <input type="checkbox" name="days" value="SATURDAY"
+                   th:checked="${#lists.contains(jours, 'SATURDAY')}">
+            <span>Samedi</span>
+        </label>
+    </div>
+    <span class="hint" th:text="${aide}">Aide</span>
+</div>
+
+</body>
+</html>

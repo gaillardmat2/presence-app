@@ -91,6 +91,10 @@
                     </div>
                 </div>
 
+                <div th:replace="~{fragments/jours :: cases(
+                        'Jours de l''élève',
+                        'Le dimanche, ou en semaine — mardi et/ou samedi. Jamais les deux côtés : c''est la règle du club, et l''élève n''apparaît que sur les feuilles de ses jours.', *{days})}"></div>
+
                 <div class="checkbox">
                     <input type="checkbox" id="active" th:field="*{active}">
                     <label for="active">Élève actif dans le groupe</label>

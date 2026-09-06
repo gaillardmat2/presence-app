@@ -7,7 +7,7 @@ import fr.clubsportif.presences.repository.MonitorAttendanceRepository;
 import fr.clubsportif.presences.security.CurrentUser;
 import fr.clubsportif.presences.service.AccountJournal;
 import fr.clubsportif.presences.service.AttendanceService;
-import fr.clubsportif.presences.service.SundayCalendar;
+import fr.clubsportif.presences.service.SessionCalendar;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -28,18 +28,23 @@ import java.util.Map;
 @RequestMapping("/ma-presence")
 public class AvailabilityController {
 
-    private static final int WEEKS_AHEAD = 8;
+    /**
+     * Nombre de seances proposees a la declaration. Compte en seances et non en
+     * semaines : un groupe du mardi et du samedi en tient deux par semaine, et
+     * huit semaines lui feraient seize lignes a remplir.
+     */
+    private static final int SESSIONS_AHEAD = 8;
 
     private final AttendanceService attendanceService;
     private final MonitorAttendanceRepository monitorAttendanceRepository;
     private final CurrentUser currentUser;
-    private final SundayCalendar calendar;
+    private final SessionCalendar calendar;
     private final AccountJournal journal;
 
     public AvailabilityController(AttendanceService attendanceService,
                                   MonitorAttendanceRepository monitorAttendanceRepository,
                                   CurrentUser currentUser,
-                                  SundayCalendar calendar,
+                                  SessionCalendar calendar,
                                   AccountJournal journal) {
         this.attendanceService = attendanceService;
         this.monitorAttendanceRepository = monitorAttendanceRepository;
@@ -56,12 +61,19 @@ public class AvailabilityController {
                     "Vous n'etes rattache a aucun groupe : vous ne pouvez pas encore declarer vos presences.");
         }
 
-        List<LocalDate> dates = calendar.upcomingSundays(LocalDate.now(), WEEKS_AHEAD);
+        // Les prochaines seances du groupe, restreintes aux jours ou ce
+        // moniteur encadre : lui proposer un dimanche alors qu'il ne vient que
+        // le mardi reviendrait a lui demander une reponse qui n'existe pas.
+        List<LocalDate> dates = calendar.upcomingSessions(
+                monitor.getGroup(), joursDuMoniteur(monitor), LocalDate.now(), SESSIONS_AHEAD);
+
         Map<LocalDate, MonitorAttendance> byDate = new HashMap<>();
-        for (MonitorAttendance record : monitorAttendanceRepository
-                .findByMonitorAndSession_DateBetweenOrderBySession_DateAsc(
-                        monitor, dates.get(0), dates.get(dates.size() - 1))) {
-            byDate.put(record.getSession().getDate(), record);
+        if (!dates.isEmpty()) {
+            for (MonitorAttendance record : monitorAttendanceRepository
+                    .findByMonitorAndSession_DateBetweenOrderBySession_DateAsc(
+                            monitor, dates.get(0), dates.get(dates.size() - 1))) {
+                byDate.put(record.getSession().getDate(), record);
+            }
         }
 
         List<Row> rows = new ArrayList<>();
@@ -74,7 +86,20 @@ public class AvailabilityController {
 
         model.addAttribute("rows", rows);
         model.addAttribute("group", monitor.getGroup());
+        model.addAttribute("joursLabel",
+                fr.clubsportif.presences.domain.TrainingDays.label(joursDuMoniteur(monitor)));
         return "ma-presence";
+    }
+
+    /**
+     * Les jours ou ce moniteur encadre dans son club actif. A defaut de
+     * declaration, tous les jours du groupe : mieux vaut proposer trop que de
+     * laisser un ecran vide a quelqu'un qui vient bel et bien.
+     */
+    private java.util.Set<java.time.DayOfWeek> joursDuMoniteur(Monitor monitor) {
+        var membership = monitor.activeMembership();
+        var jours = membership == null ? java.util.Set.<java.time.DayOfWeek>of() : membership.getDays();
+        return jours.isEmpty() ? monitor.getGroup().getDays() : jours;
     }
 
     @PostMapping

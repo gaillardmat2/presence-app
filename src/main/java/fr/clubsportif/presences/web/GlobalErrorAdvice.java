@@ -68,6 +68,17 @@ public class GlobalErrorAdvice {
         return "redirect:/admin/clubs";
     }
 
+    /**
+     * Un groupe sans jour d'entrainement : la feuille d'appel n'a aucune date a
+     * proposer. On renvoie vers la liste des groupes, avec la phrase qui dit
+     * quoi corriger.
+     */
+    @ExceptionHandler(NoTrainingDayException.class)
+    public String handleNoTrainingDay(NoTrainingDayException exception, RedirectAttributes redirect) {
+        redirect.addFlashAttribute("error", exception.getMessage());
+        return "redirect:/admin/groupes";
+    }
+
     private void copy(Map<String, ?> flash, Model model, String cle) {
         Object valeur = flash.get(cle);
         if (valeur != null) {

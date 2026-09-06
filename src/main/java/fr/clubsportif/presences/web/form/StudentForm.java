@@ -42,6 +42,29 @@ public class StudentForm {
 
     private boolean active = true;
 
+    /**
+     * Jours d'entrainement coches. Une liste de noms de {@link java.time.DayOfWeek},
+     * telle que la rend un groupe de cases a cocher.
+     */
+    private java.util.List<String> days = new java.util.ArrayList<>();
+
+    public java.util.Set<java.time.DayOfWeek> daysAsSet() {
+        java.util.Set<java.time.DayOfWeek> jours = new java.util.LinkedHashSet<>();
+        for (String nom : days) {
+            for (java.time.DayOfWeek jour : fr.clubsportif.presences.domain.TrainingDays.ALLOWED) {
+                if (jour.name().equals(nom)) {
+                    jours.add(jour);
+                }
+            }
+        }
+        return jours;
+    }
+
+    public boolean hasDay(String nom) {
+        return days.contains(nom);
+    }
+
+
     public static StudentForm of(Student student) {
         StudentForm form = new StudentForm();
         form.setId(student.getId());
@@ -56,6 +79,8 @@ public class StudentForm {
         form.setGuardianEmail(student.getGuardianEmail());
         form.setNotes(student.getNotes());
         form.setActive(student.isActive());
+        form.setDays(new java.util.ArrayList<>(
+                student.getDays().stream().map(Enum::name).toList()));
         return form;
     }
 }

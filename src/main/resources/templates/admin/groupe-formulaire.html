@@ -38,13 +38,17 @@
                     <div class="field">
                         <label for="startTime">Heure de début</label>
                         <input type="time" id="startTime" th:field="*{startTime}">
-                        <span class="hint">Les séances ont lieu le dimanche.</span>
+                        <span class="hint">Même horaire pour tous les jours d'entraînement du groupe.</span>
                     </div>
                     <div class="field">
                         <label for="endTime">Heure de fin</label>
                         <input type="time" id="endTime" th:field="*{endTime}">
                     </div>
                 </div>
+
+                <div th:replace="~{fragments/jours :: cases(
+                        'Jours d''entraînement',
+                        'Les jours où ce groupe s''entraîne. La feuille d''appel n''existe que ces jours-là.', *{days})}"></div>
 
                 <div class="checkbox">
                     <input type="checkbox" id="active" th:field="*{active}">

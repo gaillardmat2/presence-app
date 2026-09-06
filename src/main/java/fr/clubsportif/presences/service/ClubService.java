@@ -154,6 +154,13 @@ public class ClubService {
             }
             group.setResponsibleMonitor(responsible);
         }
+
+        // Un groupe sans jour n'a aucune seance : la feuille d'appel n'aurait
+        // pas de date a proposer. Le dimanche reste le defaut du club.
+        var jours = form.daysAsSet();
+        group.setDays(jours.isEmpty()
+                ? java.util.Set.of(java.time.DayOfWeek.SUNDAY)
+                : jours);
     }
 
     private String blankToNull(String value) {

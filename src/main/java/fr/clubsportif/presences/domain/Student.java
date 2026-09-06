@@ -58,6 +58,32 @@ public class Student {
     @Column(length = 500)
     private String notes;
 
+    /**
+     * Jours d'entrainement, en clair : « SUNDAY,SATURDAY ». Voir
+     * {@link fr.clubsportif.presences.domain.TrainingDays} pour le format et la
+     * regle qui s'y attache.
+     */
+    @Column(name = "training_days", nullable = false, length = 60)
+    private String trainingDays = TrainingDays.DEFAULT;
+
+    public java.util.Set<java.time.DayOfWeek> getDays() {
+        return TrainingDays.parse(trainingDays);
+    }
+
+    public void setDays(java.util.Set<java.time.DayOfWeek> jours) {
+        this.trainingDays = TrainingDays.format(jours);
+    }
+
+    /** « dimanche », « mardi et samedi ». */
+    public String getDaysLabel() {
+        return TrainingDays.label(getDays());
+    }
+
+    public boolean trainsOn(java.time.DayOfWeek jour) {
+        return getDays().contains(jour);
+    }
+
+
     @Column(nullable = false)
     private boolean active = true;
 

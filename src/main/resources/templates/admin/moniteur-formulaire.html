@@ -98,6 +98,10 @@
                     <label for="enabled">Compte actif</label>
                 </div>
 
+                <div th:replace="~{fragments/jours :: cases(
+                        'Jours encadrés dans ce club',
+                        'Les jours où cette personne encadre ici. Rien de coché vaut « tous les jours du groupe » — inutile de cocher pour un club qui n''en a qu''un.', *{days})}"></div>
+
                 <div class="checkbox">
                     <input type="checkbox" id="statsAllGroups" th:field="*{statsAllGroups}">
                     <label for="statsAllGroups">

@@ -27,7 +27,7 @@ public class AttendanceService {
     private final MonitorAttendanceRepository monitorAttendanceRepository;
     private final StudentRepository studentRepository;
     private final MonitorRepository monitorRepository;
-    private final SundayCalendar calendar;
+    private final SessionCalendar calendar;
     private final AlertService alertService;
     private final AccessGuard guard;
 
@@ -36,7 +36,7 @@ public class AttendanceService {
                              MonitorAttendanceRepository monitorAttendanceRepository,
                              StudentRepository studentRepository,
                              MonitorRepository monitorRepository,
-                             SundayCalendar calendar,
+                             SessionCalendar calendar,
                              AlertService alertService,
                              AccessGuard guard) {
         this.sessionRepository = sessionRepository;
@@ -53,9 +53,11 @@ public class AttendanceService {
 
     @Transactional
     public TrainingSession getOrCreateSession(TrainingGroup group, LocalDate date) {
-        if (!calendar.isSessionDay(date)) {
+        if (!calendar.isSessionDay(group, date)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Les seances ont lieu le dimanche : " + date + " n'en est pas un");
+                    "Le groupe " + group.getName() + " ne s'entraine pas le "
+                            + TrainingDays.label(date.getDayOfWeek())
+                            + " : " + date + " n'est pas un jour de seance");
         }
         return sessionRepository.findByGroupAndDate(group, date).orElseGet(() -> {
             TrainingSession session = new TrainingSession();
@@ -87,7 +89,14 @@ public class AttendanceService {
     public AttendanceSheet sheet(TrainingGroup group, LocalDate date) {
         TrainingSession session = getOrCreateSession(group, date);
 
-        List<Student> students = studentRepository.findByGroupAndActiveTrueOrderByLastNameAscFirstNameAsc(group);
+        // La feuille d'un mardi ne liste que les eleves du mardi. C'est la
+        // regle du club — un eleve vient le dimanche, ou en semaine, jamais les
+        // deux — et la faire respecter par la composition de la liste vaut
+        // mieux que par un refus a la saisie.
+        List<Student> students = studentRepository
+                .findByGroupAndActiveTrueOrderByLastNameAscFirstNameAsc(group).stream()
+                .filter(eleve -> eleve.trainsOn(date.getDayOfWeek()))
+                .toList();
         Map<Long, StudentAttendance> byStudent = new HashMap<>();
         for (StudentAttendance record : studentAttendanceRepository.findBySession(session)) {
             byStudent.put(record.getStudent().getId(), record);
@@ -102,7 +111,13 @@ public class AttendanceService {
                     record == null ? null : record.getComment()));
         }
 
-        List<Monitor> monitors = monitorRepository.findByGroupOrderByLastNameAscFirstNameAsc(group);
+        // Meme principe pour les moniteurs : celui qui encadre le mardi n'a
+        // rien a faire sur la feuille du dimanche. Sans declaration, on le
+        // garde — mieux vaut une ligne de trop qu'un moniteur absent de la
+        // feuille alors qu'il est sur le tapis.
+        List<Monitor> monitors = monitorRepository.findByGroupOrderByLastNameAscFirstNameAsc(group).stream()
+                .filter(m -> encadreCeJour(m, group, date))
+                .toList();
         Map<Long, MonitorAttendance> byMonitor = new HashMap<>();
         for (MonitorAttendance record : monitorAttendanceRepository.findBySession(session)) {
             byMonitor.put(record.getMonitor().getId(), record);
@@ -133,6 +148,16 @@ public class AttendanceService {
         return new AttendanceSheet(session, group, date, studentRows, monitorRows,
                 editable, correctable, guard.canReopen(group.getId()),
                 guard.canRecordDuration(group.getId()));
+    }
+
+    /** Ce moniteur encadre-t-il ce jour-la, dans ce club ? */
+    private boolean encadreCeJour(Monitor monitor, TrainingGroup group, LocalDate date) {
+        ClubMembership membership = monitor.membershipIn(group.getClub());
+        if (membership == null) {
+            return true;
+        }
+        var jours = membership.getDays();
+        return jours.isEmpty() || jours.contains(date.getDayOfWeek());
     }
 
     // ---------------------------------------------------------------- saisie
@@ -418,7 +443,7 @@ public class AttendanceService {
 
     // -------------------------------------------------------------- registre
 
-    /** Historique d'un eleve sur les {@code weeks} derniers dimanches. */
+    /** Historique d'un eleve sur ses {@code weeks} dernieres seances. */
     @Transactional(readOnly = true)
     public StudentHistory history(Student student, int weeks) {
         Map<LocalDate, AttendanceStatus> byDate = new HashMap<>();
@@ -426,13 +451,16 @@ public class AttendanceService {
             byDate.put(record.getSession().getDate(), record.getStatus());
         }
         List<StudentHistory.Entry> entries = new ArrayList<>();
-        for (LocalDate date : calendar.lastSundays(LocalDate.now(), weeks)) {
+        // Les dates de l'eleve, pas celles du groupe : un eleve du mardi n'a
+        // rien a montrer sur une colonne de dimanche, et l'y afficher vide le
+        // ferait passer pour absent.
+        for (LocalDate date : datesDeLEleve(student, weeks)) {
             entries.add(new StudentHistory.Entry(date, byDate.get(date)));
         }
         return new StudentHistory(student, entries);
     }
 
-    /** Registre du groupe : une ligne par eleve sur les memes dimanches. */
+    /** Registre du groupe : une ligne par eleve sur les memes dates. */
     @Transactional(readOnly = true)
     public List<StudentHistory> groupRegister(TrainingGroup group, int weeks) {
         List<StudentHistory> rows = new ArrayList<>();
@@ -443,7 +471,26 @@ public class AttendanceService {
     }
 
     @Transactional(readOnly = true)
-    public List<LocalDate> registerDates(int weeks) {
-        return calendar.lastSundays(LocalDate.now(), weeks);
+    public List<LocalDate> registerDates(TrainingGroup group, int weeks) {
+        return calendar.lastSessions(group, LocalDate.now(), weeks);
+    }
+
+    /**
+     * Les dernieres dates ou cet eleve etait attendu. Un eleve ne vient pas
+     * forcement tous les jours de son groupe : l'historique se lit sur ses
+     * jours a lui, sans quoi les jours ou il n'etait pas attendu le feraient
+     * passer pour absent.
+     */
+    private List<LocalDate> datesDeLEleve(Student student, int count) {
+        List<LocalDate> dates = new ArrayList<>();
+        for (LocalDate date : calendar.lastSessions(student.getGroup(), LocalDate.now(), count * 3)) {
+            if (student.trainsOn(date.getDayOfWeek())) {
+                dates.add(date);
+            }
+            if (dates.size() == count) {
+                break;
+            }
+        }
+        return dates;
     }
 }

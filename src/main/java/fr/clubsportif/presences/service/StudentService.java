@@ -119,6 +119,20 @@ public class StudentService {
         student.setGuardianEmail(trim(form.getGuardianEmail()));
         student.setNotes(trim(form.getNotes()));
         student.setActive(form.isActive());
+
+        // La regle du club : dimanche, ou en semaine, jamais les deux. Elle est
+        // verifiee ici et non dans le formulaire — c'est une regle metier, et un
+        // futur ecran ne doit pas pouvoir l'oublier.
+        var jours = form.daysAsSet();
+        if (jours.isEmpty()) {
+            jours = java.util.Set.of(java.time.DayOfWeek.SUNDAY);
+        }
+        if (!fr.clubsportif.presences.domain.TrainingDays.isValidForStudent(jours)) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "Un eleve vient le dimanche, ou en semaine (mardi et/ou samedi), jamais les deux.");
+        }
+        student.setDays(jours);
     }
 
     private String trim(String value) {
