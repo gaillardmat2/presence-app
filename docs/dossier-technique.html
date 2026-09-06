@@ -336,7 +336,7 @@
         <div class="layers">
           <div><code>domain/</code><p>Entités JPA et énumérations. Les règles qui appartiennent à une donnée vivent ici : <code>Student.isContactComplete()</code>, <code>AttendanceStatus.isCountsAsPresent()</code>.</p></div>
           <div><code>repository/</code><p>Interfaces Spring Data, une par entité.</p></div>
-          <div><code>service/</code><p>Règles métier : <code>AttendanceService</code>, <code>AlertService</code>, <code>AccountService</code>, <code>SundayCalendar</code>, <code>SettingsService</code>, <code>MailService</code>, <code>AccountJournal</code>.</p></div>
+          <div><code>service/</code><p>Règles métier : <code>AttendanceService</code>, <code>AlertService</code>, <code>AccountService</code>, <code>SessionCalendar</code>, <code>SettingsService</code>, <code>BackupService</code>, <code>RestoreService</code>, <code>DeletionService</code>, <code>MailService</code>, <code>AccountJournal</code>.</p></div>
           <div><code>security/</code><p><code>AccessGuard</code> centralise <em>toutes</em> les règles d'accès, <code>CurrentUser</code> expose le moniteur connecté.</p></div>
           <div><code>web/</code><p>Contrôleurs moniteur : appel, élèves, alertes, registre, disponibilités.</p></div>
           <div><code>web/admin/</code><p>Contrôleurs d'administration, tous sous <code>/admin</code>.</p></div>
@@ -345,7 +345,7 @@
 
         <div class="callout">
           <span class="label">Deux points d'entrée à connaître</span>
-          <p><code>SundayCalendar</code> est le <strong>seul endroit</strong> qui décide du jour des séances. <code>AccessGuard</code> est le seul endroit qui décide qui voit quoi. Toute évolution sur ces deux sujets passe par ces classes, pas par les contrôleurs.</p>
+          <p><code>SessionCalendar</code> est le <strong>seul endroit</strong> qui répond aux questions de date, et il les pose toujours à partir d'un groupe : le jour n'est plus une constante. <code>AccessGuard</code> est le seul endroit qui décide qui voit quoi. Toute évolution sur ces deux sujets passe par ces classes, pas par les contrôleurs.</p>
         </div>
       </section>
 
@@ -358,13 +358,14 @@
             <thead><tr><th scope="col">Entité</th><th scope="col">Rôle</th><th scope="col">Relations notables</th></tr></thead>
             <tbody>
               <tr><td><code>Club</code></td><td>Sous-club de l'organisation</td><td>Peut surcharger le seuil d'alerte</td></tr>
-              <tr><td><code>TrainingGroup</code></td><td>Groupe d'entraînement</td><td>Appartient à un club, désigne un <strong>moniteur responsable</strong></td></tr>
+              <tr><td><code>TrainingGroup</code></td><td>Groupe d'entraînement</td><td>Appartient à un club, désigne un <strong>moniteur responsable</strong>, porte ses <strong>jours d'entraînement</strong></td></tr>
               <tr><td><code>Monitor</code></td><td>Compte connectable — la personne</td><td>Identité et identifiants ; indicateur <code>sysadmin</code></td></tr>
-              <tr><td><code>ClubMembership</code></td><td>Appartenance à un club</td><td>Moniteur × club, unique ; porte le rôle, le groupe et l'accès aux statistiques</td></tr>
-              <tr><td><code>Student</code></td><td>Élève</td><td>Un groupe ; coordonnées élève <em>et</em> responsable</td></tr>
+              <tr><td><code>ClubMembership</code></td><td>Appartenance à un club</td><td>Moniteur × club, unique ; porte le rôle, le groupe, l'accès aux statistiques et les <strong>jours encadrés</strong></td></tr>
+              <tr><td><code>Student</code></td><td>Élève</td><td>Un groupe ; coordonnées élève <em>et</em> responsable ; ses <strong>jours</strong> — dimanche <em>ou</em> semaine</td></tr>
               <tr><td><code>TrainingSession</code></td><td>Séance d'un dimanche</td><td>Un groupe, une date, un statut</td></tr>
               <tr><td><code>StudentAttendance</code></td><td>Présence d'un élève</td><td>Séance × élève × statut</td></tr>
-              <tr><td><code>MonitorAttendance</code></td><td>Présence d'un moniteur</td><td>Sert aussi aux déclarations à l'avance</td></tr>
+              <tr><td><code>MonitorAttendance</code></td><td>Présence d'un moniteur</td><td>Sert aussi aux déclarations à l'avance ; porte le <strong>temps presté</strong> en minutes</td></tr>
+              <tr><td><code>Backup</code></td><td>Sauvegarde des données métier</td><td>JSON gzippé en <code>bytea</code> ; origine hebdomadaire, manuelle ou avant effacement</td></tr>
               <tr><td><code>Alert</code></td><td>Alerte levée</td><td>Type, élève ou moniteur concerné, état</td></tr>
               <tr><td><code>AlertRecipient</code></td><td>Destinataire e-mail</td><td>Défini par club</td></tr>
               <tr><td><code>InvitationToken</code></td><td>Lien d'activation</td><td>Rattaché à un moniteur</td></tr>
@@ -378,7 +379,8 @@
 
         <div class="callout attention">
           <span class="label">Migrations</span>
-          <p>En production, le schéma vient de <code>db/migration/V1__schema.sql</code> et Hibernate se contente de le <strong>valider</strong> (<code>ddl-auto: validate</code>). Toute modification d'entité doit donc s'accompagner d'une nouvelle migration, sinon le démarrage échoue. <code>V2__photo_de_profil.sql</code> ajoute <code>monitor.photo_updated_at</code> et la table <code>monitor_photo</code> ; <code>V3__statistiques_tous_groupes.sql</code> ajoute <code>monitor.stats_all_groups</code> ; <code>V4__journal_de_compte.sql</code> crée la table <code>account_event</code> ; <code>V5__notifications_vues.sql</code> ajoute <code>monitor.notifications_seen_at</code> ; <code>V6__clubs_multiples.sql</code> sort le rattachement de <code>monitor</code> pour le porter dans <code>club_membership</code> ; <code>V7__sauvegardes.sql</code> cree la table <code>backup</code>.</p>
+          <p>En production, le schéma vient de <code>db/migration/V1__schema.sql</code> et Hibernate se contente de le <strong>valider</strong> (<code>ddl-auto: validate</code>). Toute modification d'entité doit donc s'accompagner d'une nouvelle migration, sinon le démarrage échoue. <code>V2__photo_de_profil.sql</code> ajoute <code>monitor.photo_updated_at</code> et la table <code>monitor_photo</code> ; <code>V3__statistiques_tous_groupes.sql</code> ajoute <code>monitor.stats_all_groups</code> ; <code>V4__journal_de_compte.sql</code> crée la table <code>account_event</code> ; <code>V5__notifications_vues.sql</code> ajoute <code>monitor.notifications_seen_at</code> ; <code>V6__clubs_multiples.sql</code> sort le rattachement de <code>monitor</code> pour le porter dans <code>club_membership</code> ; <code>V7__sauvegardes.sql</code> crée la table <code>backup</code> ; <code>V8__temps_preste.sql</code> ajoute <code>monitor_attendance.minutes</code> ; <code>V9__jours_d_entrainement.sql</code> ajoute <code>training_days</code> sur <code>training_group</code>, <code>student</code> et <code>club_membership</code>.</p>
+          <p>Une règle apprise en chemin : une colonne obligatoire s'ajoute <strong>avec une valeur par défaut</strong>. Sans défaut, la restauration d'une sauvegarde prise avant la migration devient impossible — c'est exactement le cas que <code>RestoreService</code> refuse.</p>
         </div>
 
         <h3>Stockage des photos de profil</h3>
@@ -1252,8 +1254,16 @@ mvn spring-boot:run
             <p>L'alternative — remplacer les lignes existantes par celles de la sauvegarde — permettrait d'annuler une modification erronée, mais détruirait tout travail postérieur à la sauvegarde. Une restauration qui ne peut rien perdre est acceptable sans confirmation lourde ; l'inverse ne l'est pas. Le prix est qu'une fiche modifiée par erreur ne se répare pas par ce chemin, ce que l'écran dit noir sur blanc.</p>
           </div>
           <div>
-            <h4>Deux noms de dimanche plutôt qu'un</h4>
-            <p>Une méthode <code>currentSunday</code> unique servait à la fois la feuille d'appel et les statistiques, avec la sémantique des secondes. L'appel s'ouvrait donc sur la semaine passée. Séparer <code>sundayOfWeek</code> de <code>mostRecentSunday</code> coûte une méthode et rend la confusion impossible à écrire.</p>
+            <h4>Un nom qui ment coûte plus cher qu'un renommage</h4>
+            <p>Une méthode <code>currentSunday</code> unique servait à la fois la feuille d'appel et les statistiques, avec la sémantique des secondes : l'appel s'ouvrait sur la semaine passée. La séparer en deux noms explicites a réglé le symptôme. Le passage à trois jours a rejoué la même scène en plus grand, et la leçon a été appliquée d'emblée : <code>SundayCalendar</code> est devenu <code>SessionCalendar</code> plutôt que de garder un nom devenu faux, et le compilateur a montré chaque appelant.</p>
+          </div>
+          <div>
+            <h4>Les jours en clair dans une colonne, pas dans une table</h4>
+            <p>Une table de liaison pour au plus trois valeurs prises dans un ensemble fermé aurait ajouté trois jointures à chaque lecture. La chaîne <code>SUNDAY,SATURDAY</code> se lit dans un export, se compare à l'œil dans une sauvegarde, et se restaure sans cérémonie. Le prix est qu'aucune contrainte de base ne garde le contenu : c'est <code>TrainingDays</code> qui le fait.</p>
+          </div>
+          <div>
+            <h4>Aucune action destructrice ne dépend d'une boîte de dialogue</h4>
+            <p><code>confirm()</code> peut renvoyer false sans rien afficher — l'utilisateur a désactivé les dialogues, ou l'application tourne installée. Douze formulaires en dépendaient et paraissaient morts. La confirmation vit désormais dans la page, en deux clics, et ne peut plus échouer en silence.</p>
           </div>
           <div>
             <h4>Schéma figé en production, généré en développement</h4>
@@ -1286,10 +1296,11 @@ mvn spring-boot:run
 
         <h3>Évolutions naturelles</h3>
         <ul class="plain">
-          <li>Plusieurs créneaux par semaine : généraliser <code>SundayCalendar</code> et porter le jour sur <code>TrainingGroup</code>.</li>
           <li>Un moniteur dans plusieurs groupes <em>du même club</em> : aujourd'hui <code>ClubMembership</code> en porte un seul, par choix. Il faudrait passer le groupe en relation multiple sur l'adhésion, et ajuster <code>AccessGuard</code>.</li>
           <li>Notifications poussées sur téléphone, en complément de la pop-up et de l'e-mail.</li>
-          <li>Effacement d'une période (année, mois, semaine) adossé aux sauvegardes, puis copie de la sauvegarde par e-mail pour sortir du panier unique qu'est la base.</li>
+          <li><strong>Copie de la sauvegarde par e-mail.</strong> C'est la seule exposition qui reste : les sauvegardes vivent dans la base qu'elles protègent. Contre un effacement accidentel elles fonctionnent ; contre la perte de la base, non.</li>
+          <li>Une date de modification sur <code>student</code>, pour que l'empreinte d'activité voie aussi la retouche d'une fiche — elle ne voit aujourd'hui que les présences, l'état de la séance et l'arrivée ou le départ d'un élève.</li>
+          <li>Un créneau horaire par jour : <code>TrainingGroup</code> ne porte qu'une heure de début et de fin, communes à tous ses jours.</li>
         </ul>
       </section>
 

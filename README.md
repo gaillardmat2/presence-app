@@ -26,11 +26,14 @@ présences des élèves et des moniteurs, club par club et groupe par groupe.
 | E-mail aux personnes définies dans l'admin | `domain/AlertRecipient`, `MailService.sendRepeatedAbsenceAlert` |
 | Chaque moniteur ne voit que sa partie de l'application | `security/AccessGuard`, `config/SecurityConfig` |
 | Interface d'administration avec les 4 opérations CRUD | `web/admin/*`, `/admin/**` |
-| Un moniteur n'est que dans un seul groupe | `Monitor.group` (relation simple) + `MonitorService.apply` |
+| Un moniteur appartient à plusieurs clubs, un seul groupe par club | `ClubMembership` (unique par moniteur × club) + `MonitorService.applyMembership` |
 | Menu déroulant des moniteurs encore assignables comme administrateurs | `/admin/administrateurs`, `MonitorService.assignableAdmins` |
 | Seuls les moniteurs se connectent, via un lien d'inscription envoyé par l'admin | `AccountService.invite`, `/inscription/{token}` |
 | Mot de passe oublié | `/mot-de-passe-oublie`, `/reinitialisation/{token}` |
-| Les cours ont lieu le dimanche | `service/SundayCalendar` — **le seul endroit à changer** pour d'autres jours |
+| Les cours ont lieu le dimanche, le mardi et/ou le samedi | `domain/TrainingDays` pour la règle, `service/SessionCalendar` — **le seul endroit qui répond aux questions de date**, toujours à partir d'un groupe |
+| Un élève vient le dimanche *ou* en semaine, jamais les deux | `TrainingDays.isValidForStudent`, vérifié dans `StudentService` |
+| Temps presté par un moniteur sur une séance | `MonitorAttendance.minutes`, droit par `AccessGuard.canRecordDuration` |
+| Export CSV, sauvegardes, restauration, effacement, remise à zéro | `/admin/systeme/**`, `BackupService` `RestoreService` `DeletionService` |
 
 Trois rôles : `MONITOR` (son groupe), `CLUB_ADMIN` (tout son club, via l'admin),
 `SYSADMIN` (tous les clubs et les paramètres système).
@@ -60,7 +63,7 @@ Comptes de démonstration, mot de passe `ChangezMoi2026!` :
 | `karim@exemple.fr` | moniteur, responsable du groupe Dauphins 3 |
 | `thomas@exemple.fr` | moniteur |
 
-Le jeu de démonstration contient trois dimanches validés où **Amir Kessai** est
+Le jeu de démonstration contient trois séances validées où **Amir Kessai** est
 absent et sans coordonnées : connectez-vous en `karim@exemple.fr` puis lancez
 *Administration → Système → Recalculer les alertes* pour voir la pop-up de
 demande de coordonnées.
@@ -149,9 +152,12 @@ migration `V2__…sql`.**
 
 ## Points ouverts, assumés
 
-- Les séances sont hebdomadaires et dominicales. Passer à plusieurs créneaux
-  demande de changer `SundayCalendar` et d'ajouter le jour au groupe.
-- Un appel validé ne peut être rouvert que par un administrateur.
+- Un groupe n'a qu'un seul horaire, commun à tous ses jours d'entraînement.
+- Un appel validé se rouvre par un administrateur ou le moniteur responsable du
+  groupe ; un administrateur système peut corriger une ligne sans rouvrir.
+- Les sauvegardes vivent dans la base qu'elles protègent : contre un effacement
+  accidentel elles fonctionnent, contre la perte de la base non. La copie par
+  e-mail reste à faire.
 - Un retard compte comme une présence dans le calcul des absences répétées ;
   une absence excusée compte comme une absence. Voir `AttendanceStatus`.
 - Les notifications sont in-app (cloche + pop-up) et par e-mail. Pas de push

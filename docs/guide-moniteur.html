@@ -452,7 +452,7 @@
     <p class="eyebrow">Aiki Jutsu Ciney &middot; Application Présences</p>
     <h1>Guide du moniteur</h1>
     <p class="standfirst">
-      Relever les présences du cours du dimanche, tenir à jour les coordonnées des élèves
+      Relever les présences des cours, tenir à jour les coordonnées des élèves
       et suivre les absences répétées, depuis un téléphone ou un ordinateur.
     </p>
     <dl class="facts">
@@ -465,8 +465,8 @@
         <dd>Prototype de test</dd>
       </div>
       <div>
-        <dt>Jour des séances</dt>
-        <dd>Dimanche uniquement</dd>
+        <dt>Jours des séances</dt>
+        <dd>Dimanche, mardi, samedi</dd>
       </div>
     </dl>
   </header>
@@ -622,7 +622,7 @@
         <p class="section-note">Écran <code>Appel</code>. La feuille contient les élèves <em>et</em> les moniteurs du groupe.</p>
 
         <ol class="steps">
-          <li><p>Ouvrez <strong>Appel</strong>. L'application propose le <strong>dimanche de la semaine en cours</strong> — celui qui vient, ou aujourd'hui si l'on est dimanche. Une pastille sous le titre du groupe rappelle où vous en êtes : <em>Semaine en cours</em>, <em>Semaine passée</em>, <em>Il y a 3 semaines</em>. Les flèches <strong>Dimanche précédent</strong> et <strong>Suivant</strong> font défiler les semaines, et le bouton <strong>Cette semaine</strong> vous ramène d'un coup.</p></li>
+          <li><p>Ouvrez <strong>Appel</strong>. L'application propose la <strong>prochaine séance du groupe</strong> — aujourd'hui si c'est un jour de cours. Des pastilles sous le titre rappellent où vous en êtes : <em>Aujourd'hui</em>, <em>Prochaine séance</em>, <em>Hier</em>, <em>Dans 3 jours</em>, ainsi que les jours du groupe. Les flèches <strong>Séance précédente</strong> et <strong>Suivante</strong> font défiler ses séances, et le bouton <strong>Prochaine séance</strong> vous ramène d'un coup.</p></li>
           <li><p>Pour chaque élève, touchez le statut qui convient. La page ne recharge pas et rien ne part encore : les compteurs du haut suivent votre saisie, c'est tout.</p></li>
           <li><p>Faites de même pour les moniteurs présents sur le tapis, vous compris.</p></li>
           <li><p>Touchez <strong>Valider l'appel</strong>. C'est cette validation qui <strong>enregistre toute la feuille d'un coup</strong>, puis déclenche le calcul des absences répétées.</p></li>
@@ -757,7 +757,8 @@
         <p class="section-note">Écran <code>Ma présence</code>. À remplir <em>à l'avance</em>, pour que le club puisse s'organiser.</p>
 
         <p>
-          L'écran liste les <strong>8 prochains dimanches</strong>. Pour chacun, indiquez si vous serez présent
+          L'écran liste vos <strong>8 prochaines séances</strong> — celles des jours où vous encadrez, et
+          d'elles seules. Pour chacune, indiquez si vous serez présent
           ou absent, et ajoutez un motif si vous le souhaitez.
         </p>
         <p>
@@ -941,7 +942,7 @@
         <h2 class="section">Consulter le registre</h2>
         <p class="section-note">Écran <code>Registre</code>. Une vue d'ensemble du groupe, semaine par semaine.</p>
         <p>
-          Le registre affiche une ligne par élève et une colonne par dimanche, sur les
+          Le registre affiche une ligne par élève et une colonne par séance du groupe, sur les
           <strong>10 dernières semaines</strong> par défaut. Vous pouvez élargir la fenêtre jusqu'à 26 semaines
           ou la réduire à 4. C'est la vue à ouvrir avant une réunion de comité, ou pour repérer un
           décrochage progressif qui n'a pas encore déclenché d'alerte.
@@ -1121,6 +1122,7 @@
         <ul class="plain">
           <li>Les séances ont lieu le <strong>dimanche, le mardi ou le samedi</strong>. Aucun autre jour n'est proposé.</li>
           <li>Un moniteur peut appartenir à plusieurs clubs, mais à <strong>un seul groupe par club</strong>.</li>
+          <li>Un groupe n'a qu'<strong>un seul horaire</strong>, commun à tous ses jours d'entraînement.</li>
           <li>Seuls les moniteurs se connectent. Les élèves et les familles n'ont pas d'accès.</li>
           <li>Les notifications sont <strong>dans l'application et par e-mail</strong>. Pas de notification poussée sur le téléphone.</li>
           <li>La saisie hors ligne n'est pas enregistrée : il faut du réseau pour valider un appel.</li>

@@ -16,7 +16,7 @@ et mise en production.
 Ces pages décrivent le comportement réel de l'application. Trois changements
 imposent de les relire :
 
-- une **règle métier** qui bouge — jour des séances (`SundayCalendar`), seuil
+- une **règle métier** qui bouge — jours des séances (`SessionCalendar`, `TrainingDays`), seuil
   d'alerte, sens d'un statut de présence (`AttendanceStatus`) ;
 - une **règle d'accès** qui bouge — `AccessGuard`, rôles, URL protégées ;
 - une **variable d'environnement** ajoutée, renommée ou supprimée.

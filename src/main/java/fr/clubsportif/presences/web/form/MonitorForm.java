@@ -88,7 +88,9 @@ public class MonitorForm {
         form.setEnabled(monitor.isEnabled());
         form.setStatsAllGroups(membership != null && membership.isStatsAllGroups());
         form.setSendInvitation(false);
-        var membership = club == null ? null : monitor.membershipIn(club);
+
+        // Les jours ou cette personne encadre dans ce club-ci. L'appartenance
+        // est deja chargee plus haut : la relire serait une requete de plus.
         if (membership != null) {
             form.setDays(new java.util.ArrayList<>(
                     membership.getDays().stream().map(Enum::name).toList()));
