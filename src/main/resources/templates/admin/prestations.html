@@ -25,9 +25,11 @@
             <p class="hint" style="margin: 0">
                 Trois onglets. <strong>Récapitulatif</strong> : une ligne par moniteur, avec le
                 nombre de séances et le total d'heures — c'est celui qui sert à la paie.
-                <strong>Détail</strong> : chaque séance, pour justifier un total contesté.
-                Sur l'export annuel, un onglet <strong>Par mois</strong> ventile les heures
-                sur les douze mois.
+                <strong>Par jour</strong>, sur l'export mensuel : une colonne par séance du mois,
+                pour lire les heures de chacun date par date et les confronter au calendrier.
+                Sur l'export annuel, cet onglet devient <strong>Par mois</strong> et ventile les
+                heures sur les douze mois. <strong>Détail</strong> : chaque séance, pour justifier
+                un total contesté.
             </p>
             <p class="hint" style="margin: 10px 0 0">
                 Chaque total est écrit deux fois : « 12 h 30 » pour la lecture, et 12,50 en
@@ -44,11 +46,9 @@
                     <div class="field">
                         <label for="mois">Mois</label>
                         <select id="mois" name="mois">
-                            <option th:each="m : ${moisPossibles}" th:value="${m}"
-                                    th:selected="${m.toString() == moisChoisi}"
-                                    th:text="${#strings.capitalize(
-                                        m.month.getDisplayName(T(java.time.format.TextStyle).FULL,
-                                        T(java.util.Locale).FRENCH)) + ' ' + m.year}">Mois</option>
+                            <option th:each="m : ${moisPossibles}" th:value="${m.valeur}"
+                                    th:selected="${m.valeur == moisChoisi}"
+                                    th:text="${m.libelle}">Mois</option>
                         </select>
                     </div>
                     <div class="field" th:if="${plusieursClubs}">

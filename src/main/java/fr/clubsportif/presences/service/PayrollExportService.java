@@ -65,18 +65,26 @@ public class PayrollExportService {
 
     // ------------------------------------------------------------- entree
 
+    /**
+     * Comment le temps est ventile en colonnes. Un mois se lit seance par
+     * seance — c'est ainsi qu'on verifie une paie contre un calendrier ; une
+     * annee se lit mois par mois, trois cent soixante-cinq colonnes n'etant pas
+     * un tableau mais un mur.
+     */
+    private enum Ventilation { JOUR, MOIS }
+
     /** Un mois, du premier au dernier jour. */
     @Transactional(readOnly = true)
     public byte[] mois(List<Club> clubs, YearMonth mois) {
         return classeur(clubs, mois.atDay(1), mois.atEndOfMonth(),
-                "Prestations de " + libelle(mois), false);
+                "Prestations de " + libelle(mois), Ventilation.JOUR);
     }
 
     /** Une annee civile, du 1er janvier au 31 decembre. */
     @Transactional(readOnly = true)
     public byte[] annee(List<Club> clubs, int annee) {
         return classeur(clubs, LocalDate.of(annee, 1, 1), LocalDate.of(annee, 12, 31),
-                "Prestations " + annee, true);
+                "Prestations " + annee, Ventilation.MOIS);
     }
 
     public String nomDeFichier(YearMonth mois) {
@@ -90,18 +98,117 @@ public class PayrollExportService {
     // ------------------------------------------------------------ classeur
 
     private byte[] classeur(List<Club> clubs, LocalDate debut, LocalDate fin,
-                            String titre, boolean parMois) {
+                            String titre, Ventilation ventilation) {
 
         List<Ligne> lignes = lire(clubs, debut, fin);
         XlsxWriter classeur = new XlsxWriter();
 
         recapitulatif(classeur, lignes, titre, debut, fin);
-        if (parMois) {
+        if (ventilation == Ventilation.MOIS) {
             parMois(classeur, lignes, debut.getYear());
+        } else {
+            parJour(classeur, lignes);
         }
         detail(classeur, lignes);
 
         return classeur.enOctets();
+    }
+
+    /**
+     * Une colonne par seance du mois, une ligne par moniteur.
+     *
+     * <p>C'est la feuille qu'on pose a cote d'un calendrier : « Matthys, le
+     * 22/10 deux heures trente, le 29/10 deux heures trente ». Les durees y sont
+     * ecrites <strong>en clair</strong> et non en nombre, parce qu'on les lit une
+     * a une plutot qu'on ne les additionne — le total de la ligne, lui, est un
+     * nombre, et c'est lui qu'on multiplie par un taux.</p>
+     *
+     * <p>Seules les dates ou quelque chose a ete saisi font une colonne. Etaler
+     * les trente et un jours du mois donnerait un tableau au quart plein pour un
+     * club qui s'entraine le dimanche.</p>
+     */
+    private void parJour(XlsxWriter classeur, List<Ligne> lignes) {
+        List<LocalDate> dates = lignes.stream()
+                .map(Ligne::date)
+                .distinct()
+                .sorted()
+                .toList();
+
+        int[] largeurs = new int[dates.size() + 4];
+        largeurs[0] = 24;
+        largeurs[1] = 24;
+        for (int i = 0; i < dates.size(); i++) {
+            largeurs[i + 2] = 11;
+        }
+        largeurs[largeurs.length - 2] = 14;
+        largeurs[largeurs.length - 1] = 12;
+
+        XlsxWriter.Feuille feuille = classeur.feuille("Par jour").largeurs(largeurs);
+
+        List<String> colonnes = new ArrayList<>(List.of("Club", "Moniteur"));
+        for (LocalDate date : dates) {
+            colonnes.add(jourCourt(date));
+        }
+        colonnes.add("Temps presté");
+        colonnes.add("En heures");
+        feuille.entete(colonnes.toArray(new String[0]));
+
+        Map<List<String>, Map<LocalDate, Integer>> parMoniteur = new LinkedHashMap<>();
+        Map<List<String>, Ligne> reperes = new LinkedHashMap<>();
+        for (Ligne ligne : lignes) {
+            List<String> cle = cle(ligne);
+            reperes.putIfAbsent(cle, ligne);
+            Map<LocalDate, Integer> jours = parMoniteur.computeIfAbsent(cle, c -> new LinkedHashMap<>());
+            if (ligne.minutes() != null) {
+                jours.merge(ligne.date(), ligne.minutes(), Integer::sum);
+            }
+        }
+
+        for (Map.Entry<List<String>, Map<LocalDate, Integer>> entree : parMoniteur.entrySet()) {
+            Ligne repere = reperes.get(entree.getKey());
+            List<Cell> cellules = new ArrayList<>();
+            cellules.add(Cell.texte(repere.club()));
+            cellules.add(Cell.texte(repere.moniteur()));
+            int total = 0;
+            for (LocalDate date : dates) {
+                Integer minutes = entree.getValue().get(date);
+                total += minutes == null ? 0 : minutes;
+                cellules.add(minutes == null ? Cell.vide() : Cell.texte(duree(minutes)));
+            }
+            cellules.add(Cell.texte(duree(total)));
+            cellules.add(Cell.decimal(enHeures(total)));
+            feuille.ligne(cellules.toArray(new Cell[0]));
+        }
+
+        if (parMoniteur.isEmpty()) {
+            feuille.ligne(Cell.texte("Aucune présence de moniteur sur cette période."));
+            return;
+        }
+
+        // Total par seance : ce que le club a payé ce jour-là, tous moniteurs
+        // confondus. C'est la lecture verticale, et elle vaut la ligne.
+        List<Cell> totaux = new ArrayList<>();
+        totaux.add(Cell.gras("Total"));
+        totaux.add(Cell.vide());
+        int general = 0;
+        for (LocalDate date : dates) {
+            int somme = 0;
+            for (Map<LocalDate, Integer> jours : parMoniteur.values()) {
+                Integer minutes = jours.get(date);
+                somme += minutes == null ? 0 : minutes;
+            }
+            general += somme;
+            totaux.add(somme == 0 ? Cell.vide() : Cell.gras(duree(somme)));
+        }
+        totaux.add(Cell.gras(duree(general)));
+        totaux.add(Cell.decimal(enHeures(general)));
+        feuille.ligne(totaux.toArray(new Cell[0]));
+    }
+
+    /** « dim. 22/10 » : le jour de la semaine évite de compter sur ses doigts. */
+    private static String jourCourt(LocalDate date) {
+        String jour = date.getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.FRENCH);
+        return jour + " " + String.format("%02d/%02d", date.getDayOfMonth(), date.getMonthValue());
     }
 
     /**

@@ -55,9 +55,15 @@ public class AdminPayrollController {
 
         // Les douze derniers mois : la paie se fait sur le mois ecoule, parfois
         // sur celui d'avant quand un encodage tarde.
-        List<YearMonth> mois = new ArrayList<>();
+        //
+        // Le libelle est calcule ici et non dans le gabarit. Un T(TextStyle)
+        // dans une expression a deja coute une erreur 500 sur la fiche club, et
+        // cet ecran-la n'a encore jamais ete rendu en production : autant ne pas
+        // l'apprendre de la meme facon.
+        List<Option> mois = new ArrayList<>();
         for (int i = 0; i < 12; i++) {
-            mois.add(moisEnCours.minusMonths(i));
+            YearMonth m = moisEnCours.minusMonths(i);
+            mois.add(new Option(m.toString(), libelle(m)));
         }
 
         List<Integer> annees = new ArrayList<>();
@@ -106,6 +112,26 @@ public class AdminPayrollController {
             }
         }
         return visibles;
+    }
+
+    /** Une entree de liste deroulante : la valeur postee, et ce qu'on lit. */
+    public record Option(String valeur, String libelle) {
+
+        public String getValeur() {
+            return valeur;
+        }
+
+        public String getLibelle() {
+            return libelle;
+        }
+    }
+
+    /** « Octobre 2026 ». */
+    private String libelle(YearMonth mois) {
+        String nom = mois.getMonth().getDisplayName(
+                java.time.format.TextStyle.FULL, java.util.Locale.FRENCH);
+        return nom.substring(0, 1).toUpperCase(java.util.Locale.FRENCH)
+                + nom.substring(1) + " " + mois.getYear();
     }
 
     private YearMonth lireMois(String valeur) {
