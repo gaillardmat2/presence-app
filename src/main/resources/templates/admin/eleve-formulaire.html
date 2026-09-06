@@ -16,7 +16,8 @@
         </div>
     </div>
 
-    <form method="post" th:action="@{/admin/eleves}" th:object="${studentForm}">
+    <form method="post" th:action="@{/admin/eleves}" th:object="${studentForm}"
+          enctype="multipart/form-data">
         <input type="hidden" th:field="*{id}">
 
         <div class="card" style="margin-bottom: 16px">
@@ -89,6 +90,26 @@
                         <label for="notes">Notes</label>
                         <textarea id="notes" th:field="*{notes}"></textarea>
                     </div>
+                </div>
+
+                <div class="field">
+                    <label for="photo">Photo de l'élève</label>
+                    <div class="photo-editor" th:if="${student != null}">
+                        <span class="photo-preview" style="width: 64px; height: 64px; font-size: 22px">
+                            <img th:if="${student.hasPhoto()}"
+                                 th:src="@{/eleves/{id}/photo(id=${student.id}, v=${student.photoVersion})}"
+                                 th:alt="${student.fullName}">
+                            <span th:unless="${student.hasPhoto()}" th:text="${student.initials}">LB</span>
+                        </span>
+                        <div class="photo-controls">
+                            <input type="file" id="photo" name="photo" accept="image/jpeg,image/png">
+                        </div>
+                    </div>
+                    <input type="file" id="photo-nouveau" name="photo"
+                           accept="image/jpeg,image/png" th:if="${student == null}">
+                    <span class="hint">
+                        JPEG ou PNG, 4 Mo maximum. Recadrée au carré et réduite automatiquement.
+                    </span>
                 </div>
 
                 <div th:replace="~{fragments/jours :: cases(

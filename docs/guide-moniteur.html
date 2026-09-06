@@ -444,9 +444,90 @@
   @media (prefers-reduced-motion: reduce) {
     * { animation: none !important; transition: none !important; }
   }
+
+  /* ---------- impression et export PDF ---------- */
+
+  .print-bar {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 20px;
+  }
+
+  .print-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 16px;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    color: var(--ink);
+    font-family: var(--body);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .print-button:hover { border-color: var(--accent); color: var(--accent); }
+  .print-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  /*
+    À l'impression, le document doit redevenir un document : fond blanc, encre
+    noire, sommaire et bouton retirés — un sommaire à ancres ne mène nulle part
+    sur du papier. Les blocs qui doivent rester lisibles d'un seul tenant sont
+    protégés des coupures de page.
+  */
+  @media print {
+    @page { margin: 16mm 14mm; }
+
+    :root {
+      --ground: #FFFFFF;
+      --surface: #FFFFFF;
+      --surface-sunk: #F4F4F4;
+      --ink: #000000;
+      --ink-soft: #333333;
+      --line: #CCCCCC;
+      --line-strong: #999999;
+      --accent: #1A2A3D;
+      --accent-soft: #EEEEEE;
+    }
+
+    body { background: #FFFFFF; color: #000000; font-size: 10.5pt; line-height: 1.45; }
+
+    nav.toc, .print-bar { display: none !important; }
+    .wrap { max-width: none; padding: 0; }
+    .layout { display: block; }
+
+    header.masthead { padding: 0 0 18px; margin-bottom: 24px; }
+    h1 { font-size: 26pt; }
+    h2.section { font-size: 15pt; }
+    h3 { font-size: 11pt; }
+    p, ul.plain, ol.steps { max-width: none; }
+
+    /* Ne pas couper un titre de sa suite, ni un encadré en deux. */
+    h2.section, h3 { break-after: avoid; page-break-after: avoid; }
+    .callout, .roles > div, .layers > div, .log > div,
+    ol.steps li, tr { break-inside: avoid; page-break-inside: avoid; }
+    section { break-inside: auto; }
+
+    .table-scroll { overflow: visible; }
+    table { min-width: 0; font-size: 9.5pt; }
+
+    /* L'adresse d'un lien ne se lit pas sur papier : on la donne. */
+    a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 8.5pt; color: #555; }
+    a[href^="#"]::after { content: ""; }
+
+    footer { margin-top: 28px; }
+  }
 </style>
 
 <div class="wrap">
+  <div class="print-bar">
+    <button type="button" class="print-button" onclick="window.print()">
+      Imprimer ou enregistrer en PDF
+    </button>
+  </div>
+
 
   <header class="masthead">
     <p class="eyebrow">Aiki Jutsu Ciney &middot; Application Présences</p>
@@ -692,8 +773,10 @@
           enfreinte par mégarde.
         </p>
         <p>
-          Il en va de même pour vous : si votre fiche indique que vous encadrez le samedi, vous
-          n'apparaissez pas sur la feuille du dimanche, et l'écran <em>Ma présence</em> ne vous
+          Il en va de même pour vous, et <strong>la même règle s'applique</strong> : on encadre le
+          dimanche, ou en semaine, jamais les deux côtés. Quelqu'un du samedi peut donc aussi
+          encadrer le mardi, mais pas le dimanche. Si votre fiche indique le samedi, vous
+          n'apparaissez pas sur la feuille du dimanche et l'écran <em>Ma présence</em> ne vous
           propose que vos samedis. Si aucun jour n'est coché sur votre rattachement, vous
           apparaissez partout — mieux vaut une ligne de trop qu'un moniteur absent de la feuille
           alors qu'il est sur le tapis.

@@ -6,6 +6,7 @@ import fr.clubsportif.presences.domain.Student;
 import fr.clubsportif.presences.repository.StudentRepository;
 import fr.clubsportif.presences.security.AccessGuard;
 import fr.clubsportif.presences.security.CurrentUser;
+import fr.clubsportif.presences.service.ProfilePhotoService;
 import fr.clubsportif.presences.service.ClubService;
 import fr.clubsportif.presences.service.MonitorService;
 import fr.clubsportif.presences.service.StudentService;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.ArrayList;
@@ -34,13 +36,16 @@ public class AdminPeopleController {
     private final CurrentUser currentUser;
     private final AccessGuard guard;
 
+    private final ProfilePhotoService photoService;
+
     public AdminPeopleController(MonitorService monitorService,
                                  StudentService studentService,
                                  ClubService clubService,
                                  StudentRepository studentRepository,
                                  AdminSupport support,
                                  CurrentUser currentUser,
-                                 AccessGuard guard) {
+                                 AccessGuard guard,
+                                   ProfilePhotoService photoService) {
         this.monitorService = monitorService;
         this.studentService = studentService;
         this.clubService = clubService;
@@ -48,6 +53,7 @@ public class AdminPeopleController {
         this.support = support;
         this.currentUser = currentUser;
         this.guard = guard;
+        this.photoService = photoService;
     }
 
     // ------------------------------------------------------------ moniteurs
@@ -212,6 +218,7 @@ public class AdminPeopleController {
     @PostMapping("/eleves")
     public String saveStudent(@Valid @ModelAttribute("studentForm") StudentForm form,
                               BindingResult binding,
+                              @RequestParam(value = "photo", required = false) MultipartFile photo,
                               Model model,
                               RedirectAttributes redirect) {
         if (form.getGroupId() == null) {
@@ -222,12 +229,24 @@ public class AdminPeopleController {
             model.addAttribute("groups", clubService.groupsOf(club));
             return "admin/eleve-formulaire";
         }
+        Student student;
         if (form.getId() == null) {
-            studentService.create(form, currentUser.requireMonitor());
+            student = studentService.create(form, currentUser.requireMonitor());
             redirect.addFlashAttribute("info", "Eleve ajoute.");
         } else {
-            studentService.update(form.getId(), form);
+            student = studentService.update(form.getId(), form);
             redirect.addFlashAttribute("info", "Eleve mis a jour.");
+        }
+
+        // Une photo refusee n'annule pas l'enregistrement de la fiche, deja
+        // faite : on garde la fiche et on dit ce qui n'est pas passe.
+        if (photo != null && !photo.isEmpty()) {
+            try {
+                photoService.store(student, photo);
+            } catch (ProfilePhotoService.InvalidPhotoException ex) {
+                redirect.addFlashAttribute("error",
+                        "La fiche est enregistree, mais la photo a ete refusee : " + ex.getMessage());
+            }
         }
         return "redirect:/admin/eleves";
     }

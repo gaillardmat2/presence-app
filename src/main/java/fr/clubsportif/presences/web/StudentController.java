@@ -8,15 +8,21 @@ import fr.clubsportif.presences.security.AccessGuard;
 import fr.clubsportif.presences.security.CurrentUser;
 import fr.clubsportif.presences.service.AccountJournal;
 import fr.clubsportif.presences.service.AttendanceService;
+import fr.clubsportif.presences.service.ProfilePhotoService;
 import fr.clubsportif.presences.service.StudentService;
 import fr.clubsportif.presences.web.form.StudentForm;
 import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.time.Duration;
 import java.util.List;
 
 /**
@@ -33,19 +39,22 @@ public class StudentController {
     private final AccessGuard guard;
     private final TrainingGroupRepository groupRepository;
     private final AccountJournal journal;
+    private final ProfilePhotoService photoService;
 
     public StudentController(StudentService studentService,
                              AttendanceService attendanceService,
                              CurrentUser currentUser,
                              AccessGuard guard,
                              TrainingGroupRepository groupRepository,
-                             AccountJournal journal) {
+                             AccountJournal journal,
+                             ProfilePhotoService photoService) {
         this.studentService = studentService;
         this.attendanceService = attendanceService;
         this.currentUser = currentUser;
         this.guard = guard;
         this.groupRepository = groupRepository;
         this.journal = journal;
+        this.photoService = photoService;
     }
 
     @GetMapping
@@ -69,6 +78,7 @@ public class StudentController {
     @PostMapping("/nouveau")
     public String create(@Valid @ModelAttribute("studentForm") StudentForm form,
                          BindingResult binding,
+                         @RequestParam(value = "photo", required = false) MultipartFile photo,
                          Model model,
                          RedirectAttributes redirect) {
         Monitor monitor = requireGroupMonitor();
@@ -79,7 +89,11 @@ public class StudentController {
             return "eleves/formulaire";
         }
         Student student = studentService.create(form, monitor);
+        String souci = enregistrerPhoto(student, photo);
         journal.recordOwn(monitor, "Vous avez inscrit " + student.getFullName() + " dans le groupe.");
+        if (souci != null) {
+            redirect.addFlashAttribute("error", souci);
+        }
         redirect.addFlashAttribute("info", student.getFullName() + " a ete ajoute au groupe.");
         return "redirect:/eleves";
     }
@@ -111,6 +125,7 @@ public class StudentController {
     public String edit(@PathVariable Long id,
                        @Valid @ModelAttribute("studentForm") StudentForm form,
                        BindingResult binding,
+                       @RequestParam(value = "photo", required = false) MultipartFile photo,
                        Model model,
                        RedirectAttributes redirect) {
         guard.requireStudentAccess(id);
@@ -132,6 +147,7 @@ public class StudentController {
 
         boolean moved = !form.getGroupId().equals(student.getGroup().getId());
         studentService.update(id, form);
+        String souci = enregistrerPhoto(student, photo);
 
         Monitor auteur = currentUser.requireMonitor();
         journal.recordOwn(auteur, moved
@@ -145,8 +161,65 @@ public class StudentController {
                     student.getFullName() + " a ete transfere dans un autre groupe.");
             return "redirect:/eleves";
         }
-        redirect.addFlashAttribute("info", "Fiche mise a jour.");
+        redirect.addFlashAttribute(souci == null ? "info" : "error",
+                souci == null ? "Fiche mise a jour." : souci);
         return "redirect:/eleves/" + id;
+    }
+
+    /**
+     * Sert la photo d'un eleve.
+     *
+     * <p>Contrairement a celle d'un moniteur, elle n'est pas visible de toute
+     * personne connectee : ce sont des mineurs, et leur visage ne regarde que
+     * les encadrants de leur groupe. {@code requireStudentAccess} borne donc la
+     * route exactement comme la fiche elle-meme.</p>
+     *
+     * <p>L'URL porte un parametre de version ; la reponse peut donc etre mise en
+     * cache longuement, et le cache tombe des que la photo change.</p>
+     */
+    @GetMapping("/{id}/photo")
+    public ResponseEntity<byte[]> photo(@PathVariable Long id) {
+        guard.requireStudentAccess(id);
+        var photo = photoService.findStudent(id);
+        if (photo.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        var trouvee = photo.get();
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(trouvee.getContentType()))
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(30)).cachePrivate())
+                .body(trouvee.getData());
+    }
+
+    @PostMapping("/{id}/photo/supprimer")
+    public String removePhoto(@PathVariable Long id, RedirectAttributes redirect) {
+        guard.requireStudentAccess(id);
+        Student student = studentService.require(id);
+        guard.requireGroupResponsible(student.getGroup().getId());
+        if (student.hasPhoto()) {
+            photoService.delete(student);
+            redirect.addFlashAttribute("info", "Photo retiree.");
+        }
+        return "redirect:/eleves/" + id;
+    }
+
+    /**
+     * Depose la photo si un fichier est arrive. Le refus d'une image ne doit pas
+     * annuler l'inscription ou la modification, deja enregistrees : la fiche est
+     * gardee, et le message dit ce qui n'est pas passe.
+     *
+     * @return le message d'erreur, ou null si tout va bien
+     */
+    private String enregistrerPhoto(Student student, MultipartFile photo) {
+        if (photo == null || photo.isEmpty()) {
+            return null;
+        }
+        try {
+            photoService.store(student, photo);
+            return null;
+        } catch (ProfilePhotoService.InvalidPhotoException ex) {
+            return "La fiche est enregistree, mais la photo a ete refusee : " + ex.getMessage();
+        }
     }
 
     /** Groupes du club vers lesquels le responsable peut transferer un eleve. */

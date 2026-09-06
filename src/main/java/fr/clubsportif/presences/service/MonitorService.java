@@ -364,9 +364,10 @@ public class MonitorService {
         membership.setStatsAllGroups(form.isStatsAllGroups());
         assignGroup(membership, form.getGroupId(), club);
 
-        // Les jours ou ce moniteur encadre dans ce club. Vide veut dire « tous
-        // les jours du groupe » : on ne force personne a cocher pour un club qui
-        // n'a qu'un seul jour.
+        // Les jours ou ce moniteur encadre dans ce club. Aucune contrainte : un
+        // moniteur peut encadrer les trois jours, contrairement aux eleves. Vide
+        // veut dire « tous les jours du groupe », pour ne pas imposer une case
+        // dans un club qui n'a qu'un seul jour.
         membership.setDays(form.daysAsSet());
     }
 

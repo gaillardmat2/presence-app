@@ -2,8 +2,12 @@ package fr.clubsportif.presences.service;
 
 import fr.clubsportif.presences.domain.Monitor;
 import fr.clubsportif.presences.domain.MonitorPhoto;
+import fr.clubsportif.presences.domain.Student;
+import fr.clubsportif.presences.domain.StudentPhoto;
 import fr.clubsportif.presences.repository.MonitorPhotoRepository;
 import fr.clubsportif.presences.repository.MonitorRepository;
+import fr.clubsportif.presences.repository.StudentPhotoRepository;
+import fr.clubsportif.presences.repository.StudentRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -23,7 +27,8 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Photos de profil : validation, recadrage et stockage en base.
+ * Photos : validation, recadrage et stockage en base, pour les moniteurs comme
+ * pour les eleves.
  *
  * Les photos de telephone pesent plusieurs megaoctets alors qu'elles sont
  * affichees dans une pastille de 34 pixels. Elles sont donc systematiquement
@@ -46,10 +51,17 @@ public class ProfilePhotoService {
 
     private final MonitorPhotoRepository photoRepository;
     private final MonitorRepository monitorRepository;
+    private final StudentPhotoRepository studentPhotoRepository;
+    private final StudentRepository studentRepository;
 
-    public ProfilePhotoService(MonitorPhotoRepository photoRepository, MonitorRepository monitorRepository) {
+    public ProfilePhotoService(MonitorPhotoRepository photoRepository,
+                               MonitorRepository monitorRepository,
+                               StudentPhotoRepository studentPhotoRepository,
+                               StudentRepository studentRepository) {
         this.photoRepository = photoRepository;
         this.monitorRepository = monitorRepository;
+        this.studentPhotoRepository = studentPhotoRepository;
+        this.studentRepository = studentRepository;
     }
 
     /** Erreur de depot presentable a l'utilisateur. */
@@ -71,6 +83,70 @@ public class ProfilePhotoService {
      */
     @Transactional
     public void store(Monitor monitor, MultipartFile file) {
+        byte[] jpeg = lireEtRecadrer(file);
+
+        MonitorPhoto photo = photoRepository.findById(monitor.getId()).orElseGet(MonitorPhoto::new);
+        photo.setMonitorId(monitor.getId());
+        photo.setContentType("image/jpeg");
+        photo.setData(jpeg);
+        photo.setUpdatedAt(Instant.now());
+        photoRepository.save(photo);
+
+        monitor.setPhotoUpdatedAt(photo.getUpdatedAt());
+        monitorRepository.save(monitor);
+
+        log.info("Photo de profil enregistree pour {} ({} ko)", monitor.getEmail(), jpeg.length / 1024);
+    }
+
+    @Transactional
+    public void delete(Monitor monitor) {
+        photoRepository.deleteById(monitor.getId());
+        monitor.setPhotoUpdatedAt(null);
+        monitorRepository.save(monitor);
+        log.info("Photo de profil supprimee pour {}", monitor.getEmail());
+    }
+
+    // ------------------------------------------------------------- eleves
+
+    @Transactional(readOnly = true)
+    public Optional<StudentPhoto> findStudent(Long studentId) {
+        return studentPhotoRepository.findById(studentId);
+    }
+
+    /**
+     * Meme traitement que pour un moniteur : validation, recadrage carre,
+     * reduction, JPEG. Le code de transformation est partage — deux copies
+     * auraient fini par diverger sur la taille ou le format.
+     */
+    @Transactional
+    public void store(Student student, MultipartFile file) {
+        byte[] jpeg = lireEtRecadrer(file);
+
+        StudentPhoto photo = studentPhotoRepository.findById(student.getId()).orElseGet(StudentPhoto::new);
+        photo.setStudentId(student.getId());
+        photo.setContentType("image/jpeg");
+        photo.setData(jpeg);
+        photo.setUpdatedAt(Instant.now());
+        studentPhotoRepository.save(photo);
+
+        student.setPhotoUpdatedAt(photo.getUpdatedAt());
+        studentRepository.save(student);
+
+        log.info("Photo enregistree pour l'eleve {} ({} ko)", student.getId(), jpeg.length / 1024);
+    }
+
+    @Transactional
+    public void delete(Student student) {
+        studentPhotoRepository.deleteById(student.getId());
+        student.setPhotoUpdatedAt(null);
+        studentRepository.save(student);
+        log.info("Photo supprimee pour l'eleve {}", student.getId());
+    }
+
+    // ---------------------------------------------------------- traitement
+
+    /** Validation et recadrage, communs aux deux populations. */
+    private byte[] lireEtRecadrer(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new InvalidPhotoException("Aucun fichier n'a ete recu.");
         }
@@ -94,28 +170,7 @@ public class ProfilePhotoService {
         if (source == null) {
             throw new InvalidPhotoException("Ce fichier n'est pas une image exploitable.");
         }
-
-        byte[] jpeg = toSquareJpeg(source);
-
-        MonitorPhoto photo = photoRepository.findById(monitor.getId()).orElseGet(MonitorPhoto::new);
-        photo.setMonitorId(monitor.getId());
-        photo.setContentType("image/jpeg");
-        photo.setData(jpeg);
-        photo.setUpdatedAt(Instant.now());
-        photoRepository.save(photo);
-
-        monitor.setPhotoUpdatedAt(photo.getUpdatedAt());
-        monitorRepository.save(monitor);
-
-        log.info("Photo de profil enregistree pour {} ({} ko)", monitor.getEmail(), jpeg.length / 1024);
-    }
-
-    @Transactional
-    public void delete(Monitor monitor) {
-        photoRepository.deleteById(monitor.getId());
-        monitor.setPhotoUpdatedAt(null);
-        monitorRepository.save(monitor);
-        log.info("Photo de profil supprimee pour {}", monitor.getEmail());
+        return toSquareJpeg(source);
     }
 
     /**

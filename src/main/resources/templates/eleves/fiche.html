@@ -10,8 +10,12 @@
 
     <div class="page-head">
         <div class="row-inline">
-            <span class="roster-avatar" style="width: 56px; height: 56px; font-size: 21px"
-                  th:text="${student.initials}">LB</span>
+            <span class="roster-avatar" style="width: 72px; height: 72px; font-size: 26px">
+                <img th:if="${student.hasPhoto()}"
+                     th:src="@{/eleves/{id}/photo(id=${student.id}, v=${student.photoVersion})}"
+                     th:alt="${student.fullName}">
+                <span th:unless="${student.hasPhoto()}" th:text="${student.initials}">LB</span>
+            </span>
             <div>
                 <h1 th:text="${student.fullName}">Nom</h1>
                 <div class="subtitle">
@@ -26,8 +30,15 @@
                 </div>
             </div>
         </div>
-        <a class="btn btn-accent" th:if="${me.groupResponsible}"
-           th:href="@{'/eleves/' + ${student.id} + '/modifier'}">Modifier la fiche</a>
+        <div class="row-inline">
+            <a class="btn btn-accent" th:if="${me.groupResponsible}"
+               th:href="@{'/eleves/' + ${student.id} + '/modifier'}">Modifier la fiche</a>
+            <form method="post" th:if="${me.groupResponsible and student.hasPhoto()}"
+                  th:action="@{/eleves/{id}/photo/supprimer(id=${student.id})}"
+                  data-confirmer="Retirer la photo de cet élève ?">
+                <button class="btn btn-ghost" type="submit">Retirer la photo</button>
+            </form>
+        </div>
     </div>
 
     <!-- Chiffres -->

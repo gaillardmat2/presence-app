@@ -16,7 +16,7 @@
     </div>
 
     <form method="post" th:object="${studentForm}"
-          th:action="${studentForm.id == null} ? @{/eleves/nouveau} : @{'/eleves/' + ${studentForm.id} + '/modifier'}">
+          th:action="${studentForm.id == null} ? @{/eleves/nouveau} : @{'/eleves/' + ${studentForm.id} + '/modifier'}" enctype="multipart/form-data">
 
         <input type="hidden" th:field="*{id}">
 
@@ -84,7 +84,33 @@
                         <label for="studentPhone">Téléphone de l'élève</label>
                         <input type="tel" id="studentPhone" th:field="*{studentPhone}">
                     </div>
-                    <div th:replace="~{fragments/jours :: cases(
+                    <!--
+                          La photo se dépose dès l'inscription : c'est le moment
+                          où l'on a l'élève devant soi, et où le téléphone est
+                          déjà en main.
+                        -->
+                        <div class="field">
+                            <label for="photo">Photo de l'élève</label>
+                            <div class="photo-editor" th:if="${student != null}">
+                                <span class="photo-preview" style="width: 64px; height: 64px; font-size: 22px">
+                                    <img th:if="${student.hasPhoto()}"
+                                         th:src="@{/eleves/{id}/photo(id=${student.id}, v=${student.photoVersion})}"
+                                         th:alt="${student.fullName}">
+                                    <span th:unless="${student.hasPhoto()}" th:text="${student.initials}">LB</span>
+                                </span>
+                                <div class="photo-controls">
+                                    <input type="file" id="photo" name="photo" accept="image/jpeg,image/png">
+                                </div>
+                            </div>
+                            <input type="file" id="photo-nouveau" name="photo"
+                                   accept="image/jpeg,image/png" th:if="${student == null}">
+                            <span class="hint">
+                                JPEG ou PNG, 4 Mo maximum. L'image est recadrée au carré et réduite
+                                automatiquement : une photo prise au téléphone convient.
+                            </span>
+                        </div>
+
+                        <div th:replace="~{fragments/jours :: cases(
                                 'Jours de l''élève',
                                 'Le dimanche, ou en semaine — mardi et/ou samedi. Jamais les deux côtés.', *{days})}"></div>
 

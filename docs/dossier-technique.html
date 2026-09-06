@@ -256,9 +256,90 @@
   footer p { margin: 0 0 10px; }
 
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+  /* ---------- impression et export PDF ---------- */
+
+  .print-bar {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 20px;
+  }
+
+  .print-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 16px;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    color: var(--ink);
+    font-family: var(--body);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .print-button:hover { border-color: var(--accent); color: var(--accent); }
+  .print-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  /*
+    À l'impression, le document doit redevenir un document : fond blanc, encre
+    noire, sommaire et bouton retirés — un sommaire à ancres ne mène nulle part
+    sur du papier. Les blocs qui doivent rester lisibles d'un seul tenant sont
+    protégés des coupures de page.
+  */
+  @media print {
+    @page { margin: 16mm 14mm; }
+
+    :root {
+      --ground: #FFFFFF;
+      --surface: #FFFFFF;
+      --surface-sunk: #F4F4F4;
+      --ink: #000000;
+      --ink-soft: #333333;
+      --line: #CCCCCC;
+      --line-strong: #999999;
+      --accent: #1A2A3D;
+      --accent-soft: #EEEEEE;
+    }
+
+    body { background: #FFFFFF; color: #000000; font-size: 10.5pt; line-height: 1.45; }
+
+    nav.toc, .print-bar { display: none !important; }
+    .wrap { max-width: none; padding: 0; }
+    .layout { display: block; }
+
+    header.masthead { padding: 0 0 18px; margin-bottom: 24px; }
+    h1 { font-size: 26pt; }
+    h2.section { font-size: 15pt; }
+    h3 { font-size: 11pt; }
+    p, ul.plain, ol.steps { max-width: none; }
+
+    /* Ne pas couper un titre de sa suite, ni un encadré en deux. */
+    h2.section, h3 { break-after: avoid; page-break-after: avoid; }
+    .callout, .roles > div, .layers > div, .log > div,
+    ol.steps li, tr { break-inside: avoid; page-break-inside: avoid; }
+    section { break-inside: auto; }
+
+    .table-scroll { overflow: visible; }
+    table { min-width: 0; font-size: 9.5pt; }
+
+    /* L'adresse d'un lien ne se lit pas sur papier : on la donne. */
+    a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 8.5pt; color: #555; }
+    a[href^="#"]::after { content: ""; }
+
+    footer { margin-top: 28px; }
+  }
 </style>
 
 <div class="wrap">
+  <div class="print-bar">
+    <button type="button" class="print-button" onclick="window.print()">
+      Imprimer ou enregistrer en PDF
+    </button>
+  </div>
+
 
   <header class="masthead">
     <p class="eyebrow">Application Présences &middot; Aiki Jutsu Ciney</p>
@@ -379,11 +460,11 @@
 
         <div class="callout attention">
           <span class="label">Migrations</span>
-          <p>En production, le schéma vient de <code>db/migration/V1__schema.sql</code> et Hibernate se contente de le <strong>valider</strong> (<code>ddl-auto: validate</code>). Toute modification d'entité doit donc s'accompagner d'une nouvelle migration, sinon le démarrage échoue. <code>V2__photo_de_profil.sql</code> ajoute <code>monitor.photo_updated_at</code> et la table <code>monitor_photo</code> ; <code>V3__statistiques_tous_groupes.sql</code> ajoute <code>monitor.stats_all_groups</code> ; <code>V4__journal_de_compte.sql</code> crée la table <code>account_event</code> ; <code>V5__notifications_vues.sql</code> ajoute <code>monitor.notifications_seen_at</code> ; <code>V6__clubs_multiples.sql</code> sort le rattachement de <code>monitor</code> pour le porter dans <code>club_membership</code> ; <code>V7__sauvegardes.sql</code> crée la table <code>backup</code> ; <code>V8__temps_preste.sql</code> ajoute <code>monitor_attendance.minutes</code> ; <code>V9__jours_d_entrainement.sql</code> ajoute <code>training_days</code> sur <code>training_group</code>, <code>student</code> et <code>club_membership</code>.</p>
+          <p>En production, le schéma vient de <code>db/migration/V1__schema.sql</code> et Hibernate se contente de le <strong>valider</strong> (<code>ddl-auto: validate</code>). Toute modification d'entité doit donc s'accompagner d'une nouvelle migration, sinon le démarrage échoue. <code>V2__photo_de_profil.sql</code> ajoute <code>monitor.photo_updated_at</code> et la table <code>monitor_photo</code> ; <code>V3__statistiques_tous_groupes.sql</code> ajoute <code>monitor.stats_all_groups</code> ; <code>V4__journal_de_compte.sql</code> crée la table <code>account_event</code> ; <code>V5__notifications_vues.sql</code> ajoute <code>monitor.notifications_seen_at</code> ; <code>V6__clubs_multiples.sql</code> sort le rattachement de <code>monitor</code> pour le porter dans <code>club_membership</code> ; <code>V7__sauvegardes.sql</code> crée la table <code>backup</code> ; <code>V8__temps_preste.sql</code> ajoute <code>monitor_attendance.minutes</code> ; <code>V9__jours_d_entrainement.sql</code> ajoute <code>training_days</code> sur <code>training_group</code>, <code>student</code> et <code>club_membership</code> ; <code>V10__photo_eleve.sql</code> crée <code>student_photo</code>.</p>
           <p>Une règle apprise en chemin : une colonne obligatoire s'ajoute <strong>avec une valeur par défaut</strong>. Sans défaut, la restauration d'une sauvegarde prise avant la migration devient impossible — c'est exactement le cas que <code>RestoreService</code> refuse.</p>
         </div>
 
-        <h3>Stockage des photos de profil</h3>
+        <h3>Stockage des photos</h3>
         <p>
           Les octets vivent dans <code>monitor_photo</code>, une table à part, sans relation JPA
           vers <code>Monitor</code>. La raison est directe : depuis
@@ -403,6 +484,19 @@
           téléphone de plusieurs mégaoctets tombe ainsi à quelques dizaines de kilooctets, ce qui
           compte sur une base hébergée en offre gratuite. Le fond est rempli en blanc avant encodage
           JPEG, sinon les zones transparentes d'un PNG ressortiraient en noir.
+        </p>
+        <p>
+          Les <strong>élèves</strong> ont la même mécanique — table <code>student_photo</code>,
+          <code>student.photo_updated_at</code>, même traitement d'image partagé. Une différence
+          compte : la route <code>/eleves/{id}/photo</code> est gardée par
+          <code>requireStudentAccess</code>, alors que celle d'un moniteur est ouverte à toute
+          personne connectée. Ce sont des mineurs, et leur visage ne regarde que les encadrants de
+          leur groupe.
+        </p>
+        <p>
+          Le versionnage par <code>photo_updated_at</code> prend ici tout son sens : une feuille
+          d'appel charge trente photos d'un coup. Avec la version dans l'URL, le navigateur les
+          garde un mois et ne les recharge que lorsqu'elles changent.
         </p>
 
       </section>
@@ -426,9 +520,24 @@
         </p>
         <ul class="plain">
           <li><strong>Le groupe</strong> — quels jours il s'entraîne. Sans jour, il n'a aucune séance : <code>NoTrainingDayException</code> renvoie vers sa fiche plutôt que d'afficher une erreur.</li>
-          <li><strong>L'élève</strong> — quand il vient. La règle du club, <code>TrainingDays.isValidForStudent</code> : le dimanche, <em>ou</em> en semaine (mardi et/ou samedi), jamais les deux. Elle vit dans le domaine, pas dans un formulaire.</li>
+          <li><strong>L'élève</strong> — quand il vient.</li>
           <li><strong>L'appartenance d'un moniteur à un club</strong> — quels jours il encadre. Vide vaut « tous les jours du groupe » : on ne force personne à cocher dans un club qui n'a qu'un jour.</li>
         </ul>
+        <p>
+          <code>TrainingDays.isValidTrack</code> porte la règle du club, et elle vaut pour
+          <strong>toute personne</strong> : on est du dimanche, ou de la semaine — mardi, samedi, ou
+          les deux — jamais les deux côtés. Quelqu'un du samedi peut donc aussi encadrer le mardi,
+          mais pas le dimanche. Une seule méthode plutôt qu'une par population : deux copies
+          auraient divergé, et c'est bien la même règle. Elle vit dans le domaine, pas dans un
+          formulaire — un futur écran ne doit pas pouvoir l'oublier.
+        </p>
+        <p>
+          Deux nuances. Un élève <em>doit</em> avoir des jours, sinon il n'apparaît sur aucune
+          feuille et personne ne s'en aperçoit ; un moniteur peut n'en cocher aucun, ce qui vaut
+          « tous les jours du groupe ». Et le <strong>groupe</strong>, lui, n'est pas contraint : un
+          club peut très bien tenir un cours le dimanche et un autre le samedi, avec des gens
+          différents de chaque côté.
+        </p>
         <p>
           Le format est une liste en clair, <code>SUNDAY,SATURDAY</code>, dans une colonne de texte.
           Une table de liaison serait plus canonique, mais ajouterait trois jointures à chaque

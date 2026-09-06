@@ -94,6 +94,22 @@ class SessionCalendarTest {
         assertFalse(TrainingDays.isValidForStudent(Set.of()));
     }
 
+    /**
+     * La regle ne vaut que pour les eleves. Un moniteur encadre les trois jours
+     * s'il le faut : il suit les cours, il ne les prend pas. Ce test est la pour
+     * qu'une generalisation bien intentionnee de la regle ne passe pas
+     * inapercue.
+     */
+    @Test
+    void un_groupe_peut_couvrir_les_trois_jours() {
+        TrainingGroup trois = groupe(DayOfWeek.SUNDAY, DayOfWeek.TUESDAY, DayOfWeek.SATURDAY);
+
+        assertTrue(trois.trainsOn(DayOfWeek.SUNDAY));
+        assertTrue(trois.trainsOn(DayOfWeek.TUESDAY));
+        assertTrue(trois.trainsOn(DayOfWeek.SATURDAY));
+        assertEquals("SUNDAY,TUESDAY,SATURDAY", TrainingDays.format(trois.getDays()));
+    }
+
     @Test
     void la_chaine_stockee_se_relit_dans_l_ordre_du_club() {
         assertEquals("SUNDAY,SATURDAY",

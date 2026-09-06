@@ -436,6 +436,10 @@ a.bar-name:hover { color: var(--accent); }
 .roster-avatar.warn { color: var(--warn); }
 .roster-avatar.danger { color: var(--danger); }
 
+/* Photo d'eleve dans la pastille : elle remplit le disque, sans deformer. */
+.roster-avatar { overflow: hidden; }
+.roster-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
 .roster-main { display: flex; flex-direction: column; gap: 1px; flex-grow: 1; min-width: 0; }
 .roster-name { font-size: 15px; font-weight: 500; }
 .roster-note { font-size: 11px; color: var(--faint); }

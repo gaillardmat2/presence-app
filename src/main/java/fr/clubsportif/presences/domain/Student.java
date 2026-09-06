@@ -59,6 +59,25 @@ public class Student {
     private String notes;
 
     /**
+     * Date de la derniere photo deposee, ou null s'il n'y en a pas.
+     *
+     * Porte deux roles a elle seule : dire qu'une photo existe, sans lire les
+     * octets, et servir de numero de version dans l'URL — ce qui autorise une
+     * mise en cache longue tout en invalidant l'image des qu'elle change.
+     */
+    @Column(name = "photo_updated_at")
+    private Instant photoUpdatedAt;
+
+    public boolean hasPhoto() {
+        return photoUpdatedAt != null;
+    }
+
+    /** Version de l'URL de la photo. */
+    public Long getPhotoVersion() {
+        return photoUpdatedAt == null ? null : photoUpdatedAt.toEpochMilli();
+    }
+
+    /**
      * Jours d'entrainement, en clair : « SUNDAY,SATURDAY ». Voir
      * {@link fr.clubsportif.presences.domain.TrainingDays} pour le format et la
      * regle qui s'y attache.

@@ -211,10 +211,18 @@
             <div class="roster-row" th:each="row : ${sheet.students}"
                  th:classappend="${!row.student.contactComplete} ? 'is-flagged' : ''">
 
+                <!--
+                  La photo est ici pour reconnaître l'élève sans lire son nom :
+                  c'est tout l'intérêt sur un tapis de trente personnes.
+                -->
                 <a class="roster-avatar"
                    th:classappend="${row.absent} ? 'danger' : (${row.late} ? 'warn' : '')"
-                   th:href="@{'/eleves/' + ${row.student.id}}"
-                   th:text="${row.student.initials}">LB</a>
+                   th:href="@{'/eleves/' + ${row.student.id}}">
+                    <img th:if="${row.student.hasPhoto()}"
+                         th:src="@{/eleves/{id}/photo(id=${row.student.id}, v=${row.student.photoVersion})}"
+                         th:alt="${row.student.fullName}">
+                    <span th:unless="${row.student.hasPhoto()}" th:text="${row.student.initials}">LB</span>
+                </a>
 
                 <div class="roster-main">
                     <a class="roster-name" th:href="@{'/eleves/' + ${row.student.id}}"

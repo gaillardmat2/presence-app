@@ -17,11 +17,16 @@ import java.util.Set;
  * un ensemble ferme. La chaine se lit dans un export, se compare a l'oeil dans
  * une sauvegarde, et se restaure sans ceremonie.
  *
- * <h2>La regle du club</h2>
- * Un eleve vient <strong>soit le dimanche, soit en semaine</strong> — mardi,
+ * <h2>La regle du club, et a qui elle s'applique</h2>
+ * Un <strong>eleve</strong> vient soit le dimanche, soit en semaine — mardi,
  * samedi, ou les deux. Jamais les deux cotes a la fois. La regle est verifiee
  * ici, {@link #isValidForStudent}, plutot que dans un formulaire : elle
  * appartient au metier, et un futur ecran ne doit pas pouvoir l'oublier.
+ *
+ * <p>Elle ne s'applique <strong>ni aux moniteurs ni aux groupes</strong>, et
+ * c'est un choix, pas un oubli. Un moniteur peut encadrer les trois jours : il
+ * suit les cours, il ne les prend pas. Un groupe peut de meme tenir un cours le
+ * dimanche et un autre le samedi, avec des eleves differents de chaque cote.
  */
 public final class TrainingDays {
 
@@ -83,7 +88,12 @@ public final class TrainingDays {
 
     /**
      * Un eleve vient le dimanche, ou en semaine, jamais les deux. Un ensemble
-     * vide est refuse : un eleve sans jour n'apparaitrait sur aucune feuille.
+     * vide est refuse : un eleve sans jour n'apparaitrait sur aucune feuille, et
+     * personne ne s'en apercevrait.
+     *
+     * <p>Aucun equivalent pour les moniteurs : ils peuvent encadrer les trois
+     * jours. Si cette methode se met un jour a leur etre appliquee, ce sera une
+     * decision, pas une extension naturelle.</p>
      */
     public static boolean isValidForStudent(Set<DayOfWeek> jours) {
         if (jours == null || jours.isEmpty()) {
