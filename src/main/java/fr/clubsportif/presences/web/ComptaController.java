@@ -2,17 +2,23 @@ package fr.clubsportif.presences.web;
 
 import fr.clubsportif.presences.domain.CashCategory;
 import fr.clubsportif.presences.domain.CashDirection;
+import fr.clubsportif.presences.domain.CashDocument;
 import fr.clubsportif.presences.domain.CashEntry;
 import fr.clubsportif.presences.domain.Club;
 import fr.clubsportif.presences.domain.PaymentMethod;
 import fr.clubsportif.presences.security.AccessGuard;
 import fr.clubsportif.presences.security.CurrentUser;
 import fr.clubsportif.presences.service.CashBookService;
+import fr.clubsportif.presences.service.CashDocumentService;
 import fr.clubsportif.presences.service.ClubService;
 import fr.clubsportif.presences.service.ModuleService;
 import fr.clubsportif.presences.web.form.CashEntryForm;
 import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -22,9 +28,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -55,17 +63,20 @@ public class ComptaController {
     private final CurrentUser currentUser;
     private final AccessGuard guard;
     private final ModuleService modules;
+    private final CashDocumentService pieces;
 
     public ComptaController(CashBookService comptabilite,
                             ClubService clubService,
                             CurrentUser currentUser,
                             AccessGuard guard,
-                            ModuleService modules) {
+                            ModuleService modules,
+                            CashDocumentService pieces) {
         this.comptabilite = comptabilite;
         this.clubService = clubService;
         this.currentUser = currentUser;
         this.guard = guard;
         this.modules = modules;
+        this.pieces = pieces;
     }
 
     // ------------------------------------------------------------- accueil
@@ -121,6 +132,7 @@ public class ComptaController {
         model.addAttribute("annees", exercices());
         model.addAttribute("mouvements", mouvements);
         model.addAttribute("totaux", comptabilite.totaux(mouvements));
+        model.addAttribute("avecPiece", pieces.avecPiece(club.getId(), exercice));
         return "compta/livre";
     }
 
@@ -169,10 +181,21 @@ public class ComptaController {
     @PostMapping("/livre")
     public String enregistrer(@Valid @ModelAttribute("form") CashEntryForm form,
                               BindingResult binding,
+                              @RequestParam(value = "piece", required = false) MultipartFile piece,
                               @RequestParam(value = "module", required = false) String module,
                               jakarta.servlet.http.HttpServletRequest request,
                               Model model,
                               RedirectAttributes redirect) {
+
+        // La piece est lue et validee AVANT toute ecriture. L'ordre inverse
+        // laissait une ligne inscrite au livre et une piece refusee, la
+        // personne croyant avoir tout enregistre.
+        CashDocumentService.Contenu contenu = null;
+        try {
+            contenu = pieces.lire(piece);
+        } catch (CashDocumentService.InvalidDocumentException e) {
+            binding.reject("piece", e.getMessage());
+        }
 
         // Le montant est un texte : sa validite ne se dit pas en annotation.
         if (form.centimes() < 0) {
@@ -193,10 +216,19 @@ public class ComptaController {
             return "compta/mouvement-formulaire";
         }
 
-        CashEntry entry = comptabilite.enregistrer(form, currentUser.requireMonitor());
-        redirect.addFlashAttribute("info", form.getId() == null
+        var auteur = currentUser.requireMonitor();
+        CashEntry entry = comptabilite.enregistrer(form, auteur);
+
+        // La piece s'attache apres : elle a besoin de l'identifiant du
+        // mouvement, qui n'existe qu'une fois la ligne ecrite. Ses octets, eux,
+        // etaient deja valides plus haut.
+        CashDocument attachee = pieces.attacher(entry, contenu,
+                piece == null ? null : piece.getOriginalFilename(), auteur);
+
+        redirect.addFlashAttribute("info", (form.getId() == null
                 ? "Mouvement inscrit au livre."
-                : "Mouvement corrigé.");
+                : "Mouvement corrigé.")
+                + (attachee == null ? "" : " Pièce jointe : " + attachee.getFileName() + "."));
 
         String ailleurs = modules.basculerSiDemande(module, request);
         if (ailleurs != null) {
@@ -204,6 +236,40 @@ public class ComptaController {
         }
         return "redirect:/compta/livre?club=" + entry.getClub().getId()
                 + "&annee=" + entry.getEntryDate().getYear();
+    }
+
+    /**
+     * Sert une piece justificative.
+     *
+     * <p>Ouverte <em>dans</em> le navigateur plutot que telechargee : on
+     * regarde une facture pour verifier un montant, on ne la range pas dans ses
+     * telechargements. Le nom d'origine accompagne quand meme la reponse, pour
+     * l'enregistrement volontaire.</p>
+     *
+     * <p>L'acces est verifie dans {@code CashDocumentService.require} : la
+     * garde vit a la seule porte vers les octets.</p>
+     */
+    @GetMapping("/piece/{documentId}")
+    public ResponseEntity<byte[]> piece(@PathVariable Long documentId) {
+        CashDocument document = pieces.require(documentId);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(document.getContentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "inline; filename=\"" + document.getFileName().replace("\"", "") + "\"")
+                // Une piece ne change jamais : elle se remplace, sous un autre
+                // identifiant. Le cache peut donc etre long, et prive — c'est
+                // une facture, pas une ressource publique.
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(30)).cachePrivate())
+                .body(document.getContent());
+    }
+
+    @PostMapping("/piece/{documentId}/supprimer")
+    public String supprimerPiece(@PathVariable Long documentId, RedirectAttributes redirect) {
+        CashDocument document = pieces.require(documentId);
+        Long mouvement = document.getEntry().getId();
+        pieces.supprimer(documentId);
+        redirect.addFlashAttribute("info", "Pièce justificative supprimée.");
+        return "redirect:/compta/livre/" + mouvement + "/modifier";
     }
 
     @PostMapping("/livre/{id}/supprimer")
@@ -228,6 +294,7 @@ public class ComptaController {
         model.addAttribute("moyens", PaymentMethod.values());
         model.addAttribute("existant", existant);
         model.addAttribute("moduleEnAttente", null);
+        model.addAttribute("pieces", existant == null ? List.of() : pieces.of(existant.getId()));
     }
 
     /** Les clubs dont la personne peut voir la comptabilite. */

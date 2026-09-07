@@ -64,6 +64,13 @@ public class BackupService {
             "weekday_pass",
             // Le livre comptable. Apres monitor : chaque mouvement porte son
             // auteur, et l'ordre inverse ferait echouer la cle.
+            //
+            // Les PIECES JUSTIFICATIVES (cash_document) n'y sont pas, et c'est
+            // une limite assumee : une sauvegarde est un JSON compresse stocke
+            // dans la meme base, et y verser les factures de l'annee la ferait
+            // grossir du double de leur poids. Le livre se restaure donc sans
+            // ses pieces. Le club garde ses originaux — l'application est un
+            // classeur commode, pas l'archive de reference.
             "cash_entry",
             "training_session",
             "student_attendance",

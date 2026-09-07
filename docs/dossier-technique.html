@@ -566,6 +566,7 @@
               <tr><td><code>WeekdayPass</code></td><td>Laissez-passer daté</td><td>Moniteur × groupe × <strong>date</strong>, unique ; demandé par le moniteur, accordé par un admin du club</td></tr>
               <tr><td><code>StudentPhoto</code></td><td>Photo d'un élève</td><td>Même mécanique que <code>MonitorPhoto</code> ; lecture gardée par <code>requireStudentAccess</code></td></tr>
               <tr><td><code>CashEntry</code></td><td>Ligne du livre comptable</td><td>Club, sens, rubrique légale, date, montant <strong>en centimes</strong>, moyen, pièce justificative</td></tr>
+              <tr><td><code>CashDocument</code></td><td>Pi&egrave;ce justificative d'un mouvement</td><td>Plusieurs par mouvement ; octets en <code>bytea</code> ; <code>on delete cascade</code> ; hors sauvegarde</td></tr>
               <tr><td><code>SystemSetting</code></td><td>Paramètre global</td><td>Clé / valeur, modifiable par le sysadmin</td></tr>
             </tbody>
           </table>
@@ -581,7 +582,8 @@
           la personne et ajoute <code>club.black_belt_days</code> ;
           <code>V15__laissez_passer.sql</code> crée <code>weekday_pass</code> ;
           <code>V16__modules_et_livre.sql</code> ajoute <code>monitor.active_module</code> et crée
-          <code>cash_entry</code>.</p>
+          <code>cash_entry</code> ;
+          <code>V17__piece_justificative.sql</code> cr&eacute;e <code>cash_document</code>.</p>
           <p>Une règle apprise en chemin : une colonne obligatoire s'ajoute <strong>avec une valeur par défaut</strong>. Sans défaut, la restauration d'une sauvegarde prise avant la migration devient impossible — c'est exactement le cas que <code>RestoreService</code> refuse.</p>
         </div>
 
@@ -1101,8 +1103,29 @@
           <p>Un livre ne se rature pas, dit la tradition. Mais un club de trente membres saisit ses lignes à la main, et une ligne saisie deux fois doit pouvoir partir : la refuser aurait fait naître l'usage de la « ligne d'annulation à zéro », plus difficile à relire qu'une correction franche. La suppression suit les mêmes droits que la saisie, et passe par la confirmation en page.</p>
         </div>
 
+        <h3>La pi&egrave;ce justificative</h3>
+        <p>
+          Une comptabilit&eacute; simplifi&eacute;e repose sur la pi&egrave;ce&nbsp;: c'est elle qui prouve la ligne,
+          et c'est elle qu'on cherche un an plus tard. Jusqu'ici seule sa <em>r&eacute;f&eacute;rence</em> &eacute;tait
+          not&eacute;e — un num&eacute;ro de facture qui suppose que la facture, elle, soit rang&eacute;e ailleurs.
+          <code>cash_document</code> la range ici&nbsp;: plusieurs pi&egrave;ces par mouvement, en
+          <code>bytea</code>, sans <code>@Lob</code> (m&ecirc;me raison que <code>MonitorPhoto</code>), et
+          <code>on delete cascade</code> — une pi&egrave;ce orpheline ne prouverait plus rien.
+        </p>
+        <ul class="plain">
+          <li><strong>Les octets ne sont pas sur <code>CashEntry</code>.</strong> Le livre lit tout un exercice d'un coup&nbsp;; une colonne binaire sur cette entit&eacute; ferait transiter toutes les factures de l'ann&eacute;e &agrave; chaque affichage. La liste passe par une projection Spring Data qui ne remonte que nom, type et taille.</li>
+          <li><strong>Les photos sont r&eacute;duites, les PDF non.</strong> 1600 pixels sur le plus grand c&ocirc;t&eacute;, JPEG &agrave; 0,75, <em>sans recadrage</em> — une facture perd son montant si on lui coupe un bord. C'est pourquoi <code>ProfilePhotoService</code> n'est pas r&eacute;utilis&eacute;&nbsp;: son carr&eacute; de 320&nbsp;px est parfait pour une pastille et ruineux pour un ticket. Un PDF contient du texte&nbsp;; le recompresser perdrait ce que la lecture automatique ira chercher.</li>
+          <li><strong>La pi&egrave;ce est valid&eacute;e avant l'&eacute;criture du mouvement.</strong> <code>lire()</code> puis <code>attacher()</code>, en deux temps. L'ordre inverse laissait une ligne inscrite au livre et une pi&egrave;ce refus&eacute;e, la personne croyant avoir tout enregistr&eacute;.</li>
+          <li><strong>La garde vit dans le service.</strong> <code>CashDocumentService.require</code> appelle <code>requireClubAccess</code> sur le club du mouvement&nbsp;: c'est la seule porte vers les octets, et une porte se ferme l&agrave; o&ugrave; elle est.</li>
+        </ul>
+
         <div class="callout attention">
-          <span class="label">Ce que le livre a changé ailleurs</span>
+          <span class="label">Les pi&egrave;ces ne sont pas sauvegard&eacute;es</span>
+          <p><code>cash_document</code> est volontairement absente de <code>BackupService.TABLES</code>&nbsp;: une sauvegarde est un JSON compress&eacute; stock&eacute; dans la m&ecirc;me base, et y verser les factures la ferait grossir du double de leur poids — sur une base gratuite plafonn&eacute;e &agrave; un gigaoctet. Le livre se restaure donc sans ses pi&egrave;ces, et la documentation le dit aux utilisateurs plut&ocirc;t que de le leur laisser d&eacute;couvrir. C'est une limite assum&eacute;e, pas un oubli&nbsp;: elle dispara&icirc;tra avec un vrai stockage de fichiers, le jour o&ugrave; il y en aura un.</p>
+        </div>
+
+        <div class="callout attention">
+          <span class="label">Ce que le livre a chang&eacute; ailleurs</span>
           <p><code>cash_entry</code> entre dans <code>BackupService.TABLES</code> — après <code>monitor</code>, dont il référence l'auteur — et dans la remise à zéro. Et <code>ClubService.deleteClub</code> refuse désormais un club dont le livre n'est pas vide : sans cette question, la clé étrangère aurait répondu à notre place, en SQL brut et sur un écran d'erreur.</p>
         </div>
 

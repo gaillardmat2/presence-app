@@ -19,11 +19,16 @@ spring:
         enabled: true
   servlet:
     multipart:
-      # Photos de profil. La limite applicative (4 Mo) est verifiee dans
-      # ProfilePhotoService, avec un message lisible ; celle-ci est la barriere
-      # du serveur, volontairement un peu plus haute.
-      max-file-size: 5MB
-      max-request-size: 6MB
+      # Deux usages, deux limites applicatives : 4 Mo pour une photo de profil
+      # (ProfilePhotoService), 8 Mo pour une piece justificative
+      # (CashDocumentService) — une facture photographiee au telephone pese
+      # plus lourd qu'un portrait, et doit rester lisible.
+      #
+      # Celle-ci est la barriere du serveur, volontairement un peu plus haute :
+      # atteinte, elle produit une erreur technique sans message utile, alors
+      # que les limites applicatives disent quoi faire.
+      max-file-size: 10MB
+      max-request-size: 12MB
   web:
     locale: fr
     locale-resolver: fixed

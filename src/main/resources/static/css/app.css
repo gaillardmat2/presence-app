@@ -771,6 +771,38 @@ td.actions { text-align: right; white-space: nowrap; }
 .status-group-correction .status-btn { border-color: var(--warn); }
 .status-group-correction .status-btn:hover { background: var(--warn-bg); }
 
+/* Pieces justificatives d'un mouvement comptable. */
+
+.piece-liste { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+
+.piece {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap;
+    padding: 10px 12px;
+    background: var(--surface-input);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+}
+.piece + .piece { margin-top: 8px; }
+
+.piece-nom {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 14px; color: var(--text-soft);
+    min-width: 0; flex: 1 1 220px;
+    overflow-wrap: anywhere;
+}
+.piece-nom:hover { color: var(--accent); }
+
+.piece-type {
+    flex: none;
+    font-family: var(--cond); font-size: 12px; font-weight: 700; letter-spacing: 0.06em;
+    padding: 2px 7px; border-radius: 5px;
+    background: var(--accent-dark); color: var(--accent);
+}
+
+.piece-taille { flex: none; font-size: 12px; color: var(--faint); }
+.piece-trombone { margin-left: 6px; font-size: 13px; }
+
 /* Les deux documents, presentes cote a cote. */
 
 .doc-list { display: grid; grid-template-columns: 1fr; gap: 12px; }

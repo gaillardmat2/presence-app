@@ -52,7 +52,16 @@
                     <div class="hint" th:if="${m.notes != null}" th:text="${m.notes}">Note</div>
                 </td>
                 <td th:text="${m.category.label}">Rubrique</td>
-                <td th:text="${m.documentRef != null} ? ${m.documentRef} : '—'">—</td>
+                <!--
+                  Deux choses dans la même colonne, et c'est voulu : la
+                  référence dit de quelle pièce il s'agit, le trombone dit
+                  qu'elle est là. L'une sans l'autre laisse la question ouverte.
+                -->
+                <td>
+                    <span th:text="${m.documentRef != null} ? ${m.documentRef} : '—'">—</span>
+                    <span class="piece-trombone" th:if="${avecPiece.contains(m.id)}"
+                          title="Pièce justificative jointe">📎</span>
+                </td>
                 <td th:text="${m.paymentMethod.label}">Banque</td>
                 <td class="num" style="text-align: right"
                     th:text="${m.direction.name() == 'RECETTE'} ? ${m.amountLabel} : ''"></td>

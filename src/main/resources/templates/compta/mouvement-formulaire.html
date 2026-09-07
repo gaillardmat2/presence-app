@@ -22,7 +22,8 @@
       module emporterait. Le script l'enregistre avant de changer de côté, et le
       champ ci-dessous lui dit où aller ensuite.
     -->
-    <form method="post" th:action="@{/compta/livre}" th:object="${form}" data-saisie-en-cours>
+    <form method="post" th:action="@{/compta/livre}" th:object="${form}" data-saisie-en-cours
+          enctype="multipart/form-data">
         <input type="hidden" th:field="*{id}">
         <input type="hidden" th:field="*{clubId}">
         <input type="hidden" name="module" data-module-cible th:value="${moduleEnAttente}">
@@ -116,7 +117,37 @@
                         <label for="notes">Note</label>
                         <textarea id="notes" th:field="*{notes}" rows="2" maxlength="500"></textarea>
                     </div>
+
+                    <div class="field full">
+                        <label for="piece">Joindre la pièce justificative</label>
+                        <input type="file" id="piece" name="piece"
+                               accept="application/pdf,image/jpeg,image/png">
+                        <span class="hint">
+                            La facture, le ticket, l'extrait : un PDF ou une photo, jusqu'à 8 Mo.
+                            Les photos sont réduites à l'enregistrement — assez pour rester lisibles,
+                            assez peu pour ne pas remplir la base.
+                        </span>
+                        <span class="field-error" th:each="e : ${#fields.globalErrors()}"
+                              th:text="${e}">Erreur</span>
+                    </div>
                 </div>
+
+                <!-- Les pièces déjà jointes, sur un mouvement que l'on reprend. -->
+                <div class="piece-liste" th:if="${existant != null and !pieces.isEmpty()}">
+                    <div class="piece" th:each="p : ${pieces}">
+                        <a class="piece-nom" th:href="@{'/compta/piece/' + ${p.id}}" target="_blank" rel="noopener">
+                            <span class="piece-type" th:text="${p.pdf} ? 'PDF' : 'IMG'">PDF</span>
+                            <span th:text="${p.fileName}">facture.pdf</span>
+                            <span class="piece-taille" th:text="${p.sizeLabel}">248 ko</span>
+                        </a>
+                    </div>
+                </div>
+                <p class="hint" th:if="${existant != null and !pieces.isEmpty()}"
+                   style="margin: 10px 0 0">
+                    Une pièce se supprime depuis le bloc du bas ; joindre un nouveau fichier ci-dessus
+                    l'ajoute sans remplacer les précédentes — une facture et sa preuve de paiement sont
+                    deux documents.
+                </p>
 
                 <!--
                   Une bascule a été demandée pendant la saisie, mais le
@@ -140,6 +171,26 @@
       La suppression vit dans son propre formulaire : imbriquée dans celui du
       dessus, elle n'aurait pas été postée du tout.
     -->
+    <!-- Chaque suppression de pièce a son propre formulaire : imbriquée dans
+         celui du mouvement, elle n'aurait pas été postée. -->
+    <div class="card section" th:if="${existant != null and !pieces.isEmpty()}">
+        <div class="card-head">Pièces jointes</div>
+        <div class="card-body">
+            <div class="piece" th:each="p : ${pieces}">
+                <a class="piece-nom" th:href="@{'/compta/piece/' + ${p.id}}" target="_blank" rel="noopener">
+                    <span class="piece-type" th:text="${p.pdf} ? 'PDF' : 'IMG'">PDF</span>
+                    <span th:text="${p.fileName}">facture.pdf</span>
+                    <span class="piece-taille" th:text="${p.sizeLabel}">248 ko</span>
+                </a>
+                <form method="post" class="inline"
+                      th:action="@{'/compta/piece/' + ${p.id} + '/supprimer'}"
+                      data-confirmer="Supprimer cette pièce justificative ? Cette action est définitive.">
+                    <button class="btn btn-danger-outline btn-sm" type="submit">Supprimer</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <div class="card section" th:unless="${existant == null}">
         <div class="card-head">Supprimer</div>
         <div class="card-body">
