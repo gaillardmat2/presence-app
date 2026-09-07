@@ -9,6 +9,7 @@ import fr.clubsportif.presences.service.GroupActivityService;
 import fr.clubsportif.presences.service.ClubService;
 import fr.clubsportif.presences.service.MonitorService;
 import fr.clubsportif.presences.service.SessionCalendar;
+import fr.clubsportif.presences.service.WeekdayPassService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -35,6 +36,7 @@ public class AttendanceController {
     private final AccountJournal journal;
     private final MonitorService monitorService;
     private final GroupActivityService activityService;
+    private final WeekdayPassService passService;
 
     public AttendanceController(AttendanceService attendanceService,
                                 ClubService clubService,
@@ -43,7 +45,8 @@ public class AttendanceController {
                                 SessionCalendar calendar,
                                 AccountJournal journal,
                                 MonitorService monitorService,
-                                GroupActivityService activityService) {
+                                GroupActivityService activityService,
+                                WeekdayPassService passService) {
         this.attendanceService = attendanceService;
         this.clubService = clubService;
         this.currentUser = currentUser;
@@ -52,6 +55,7 @@ public class AttendanceController {
         this.journal = journal;
         this.monitorService = monitorService;
         this.activityService = activityService;
+        this.passService = passService;
     }
 
     /**
@@ -79,6 +83,10 @@ public class AttendanceController {
                         Model model) {
 
         TrainingGroup group = resolveGroup(groupId);
+        // Un jour reserve aux ceintures noires ne s'ouvre qu'avec le grade ou un
+        // laissez-passer pour CETTE date. L'exception levee ici n'est pas une
+        // 403 : l'ecran qui la traite propose de demander l'autorisation.
+        guard.requireSessionAccess(group, date);
         var sheet = attendanceService.sheet(group, date);
 
         // Reperes de navigation. Sans eux, une feuille consultee trois semaines
@@ -111,6 +119,7 @@ public class AttendanceController {
     public Map<String, String> activity(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                                         @RequestParam(value = "groupe", required = false) Long groupId) {
         TrainingGroup group = resolveGroup(groupId);
+        guard.requireSessionAccess(group, date);
         return Map.of("empreinte", activityService.stamp(group.getId(), date));
     }
 
@@ -123,6 +132,7 @@ public class AttendanceController {
                              RedirectAttributes redirect) {
 
         TrainingGroup group = resolveGroup(groupId);
+        guard.requireSessionAccess(group, date);
         TrainingSession session = attendanceService.getOrCreateSession(group, date);
         attendanceService.setStudentStatus(session, studentId, status, comment, currentUser.requireMonitor());
         return redirectToSheet(date, groupId);
@@ -139,6 +149,7 @@ public class AttendanceController {
                              RedirectAttributes redirect) {
 
         TrainingGroup group = resolveGroup(groupId);
+        guard.requireSessionAccess(group, date);
         TrainingSession session = attendanceService.getOrCreateSession(group, date);
         Monitor auteur = currentUser.requireMonitor();
         attendanceService.setMonitorStatus(session, monitorId, status, reason,
@@ -166,6 +177,7 @@ public class AttendanceController {
                                  RedirectAttributes redirect) {
 
         TrainingGroup group = resolveGroup(groupId);
+        guard.requireSessionAccess(group, date);
         TrainingSession session = attendanceService.getOrCreateSession(group, date);
         Monitor auteur = currentUser.requireMonitor();
         attendanceService.correctStudentStatus(session, studentId, status, comment, auteur);
@@ -185,6 +197,7 @@ public class AttendanceController {
                          RedirectAttributes redirect) {
 
         TrainingGroup group = resolveGroup(groupId);
+        guard.requireSessionAccess(group, date);
         TrainingSession session = attendanceService.getOrCreateSession(group, date);
         Monitor auteur = currentUser.requireMonitor();
         attendanceService.reopen(session);
@@ -217,6 +230,7 @@ public class AttendanceController {
                            RedirectAttributes redirect) {
 
         TrainingGroup group = resolveGroup(groupId);
+        guard.requireSessionAccess(group, date);
         TrainingSession session = attendanceService.getOrCreateSession(group, date);
         Monitor auteur = currentUser.requireMonitor();
 
@@ -257,6 +271,37 @@ public class AttendanceController {
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    /**
+     * Seance fermee faute de laissez-passer. On explique, et on propose de
+     * demander — une page d'erreur generique laisserait le moniteur devant une
+     * porte close sans lui dire ou frapper.
+     */
+    @ExceptionHandler(AccessGuard.SessionNotAllowedException.class)
+    public String sessionRefusee(AccessGuard.SessionNotAllowedException e, Model model) {
+        Monitor moi = currentUser.requireMonitor();
+        model.addAttribute("groupe", e.getGroup());
+        model.addAttribute("date", e.getDate());
+        model.addAttribute("club", e.getGroup().getClub());
+        model.addAttribute("demande", passService.find(moi, e.getGroup(), e.getDate()));
+        return "appel-refuse";
+    }
+
+    /** Demande d'un laissez-passer pour une seance precise. */
+    @PostMapping("/{date}/laissez-passer")
+    public String demanderLaissezPasser(
+            @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(value = "groupe", required = false) Long groupId,
+            @RequestParam(value = "motif", required = false) String motif,
+            RedirectAttributes redirect) {
+
+        TrainingGroup group = resolveGroup(groupId);
+        passService.request(currentUser.requireMonitor(), group, date, motif);
+        redirect.addFlashAttribute("info",
+                "Demande envoyee. Un administrateur du club doit l'accorder ; "
+                        + "vous serez prevenu sous la cloche.");
+        return redirectToSheet(date, groupId);
     }
 
     private String redirectToSheet(LocalDate date, Long groupId) {

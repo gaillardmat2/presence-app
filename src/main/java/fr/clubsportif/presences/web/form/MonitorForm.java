@@ -51,31 +51,6 @@ public class MonitorForm {
      */
     private java.util.List<String> days = new java.util.ArrayList<>();
 
-    /**
-     * Derogation exceptionnelle pour les jours reserves aux ceintures noires.
-     * Seul un administrateur atteint ce formulaire : la case n'a donc pas besoin
-     * d'un droit propre, elle en herite.
-     */
-    private boolean weekdayException;
-
-    private String weekdayExceptionReason;
-
-    public boolean isWeekdayException() {
-        return weekdayException;
-    }
-
-    public void setWeekdayException(boolean weekdayException) {
-        this.weekdayException = weekdayException;
-    }
-
-    public String getWeekdayExceptionReason() {
-        return weekdayExceptionReason;
-    }
-
-    public void setWeekdayExceptionReason(String weekdayExceptionReason) {
-        this.weekdayExceptionReason = weekdayExceptionReason;
-    }
-
     public java.util.Set<java.time.DayOfWeek> daysAsSet() {
         java.util.Set<java.time.DayOfWeek> jours = new java.util.LinkedHashSet<>();
         for (String nom : days) {
@@ -119,8 +94,6 @@ public class MonitorForm {
         if (membership != null) {
             form.setDays(new java.util.ArrayList<>(
                     membership.getDays().stream().map(Enum::name).toList()));
-            form.setWeekdayException(membership.isWeekdayException());
-            form.setWeekdayExceptionReason(membership.getWeekdayExceptionReason());
         }
         return form;
     }

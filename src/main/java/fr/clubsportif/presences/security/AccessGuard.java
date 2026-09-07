@@ -4,8 +4,10 @@ import fr.clubsportif.presences.domain.Club;
 import fr.clubsportif.presences.domain.Monitor;
 import fr.clubsportif.presences.domain.Student;
 import fr.clubsportif.presences.domain.TrainingGroup;
+import fr.clubsportif.presences.domain.WeekdayPass;
 import fr.clubsportif.presences.repository.StudentRepository;
 import fr.clubsportif.presences.repository.TrainingGroupRepository;
+import fr.clubsportif.presences.repository.WeekdayPassRepository;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
@@ -21,13 +23,88 @@ public class AccessGuard {
     private final CurrentUser currentUser;
     private final TrainingGroupRepository groupRepository;
     private final StudentRepository studentRepository;
+    private final WeekdayPassRepository passRepository;
 
     public AccessGuard(CurrentUser currentUser,
                        TrainingGroupRepository groupRepository,
-                       StudentRepository studentRepository) {
+                       StudentRepository studentRepository,
+                       WeekdayPassRepository passRepository) {
         this.currentUser = currentUser;
         this.groupRepository = groupRepository;
         this.studentRepository = studentRepository;
+        this.passRepository = passRepository;
+    }
+
+    /**
+     * Ouvrir la seance d'un groupe a une date.
+     *
+     * <p>C'est l'acces au groupe, plus une condition qui ne vaut que sur les
+     * jours ou le club exige la ceinture noire : on ouvre la seance de ce
+     * jour-la si l'on a un laissez-passer <strong>pour cette date</strong>. Une
+     * autorisation permanente ne pouvait pas dire cela — et c'est justement la
+     * moitie de la regle qui porte sur la consultation : passe la seance
+     * encadree, les autres mardis restent fermes.</p>
+     *
+     * <p>Un grade inconnu laisse passer. Bloquer sur une information manquante
+     * aurait ferme la feuille d'appel a tout le monde le jour de la mise en
+     * ligne, ceintures noires comprises.</p>
+     */
+    public boolean canOpenSession(TrainingGroup group, java.time.LocalDate date) {
+        if (group == null || date == null || !canAccessGroup(group.getId())) {
+            return false;
+        }
+        Club club = group.getClub();
+        if (club == null || !club.requiresBlackBelt(date.getDayOfWeek())) {
+            return true;
+        }
+        MonitorPrincipal principal = currentUser.principal().orElse(null);
+        if (principal == null) {
+            return false;
+        }
+        if (principal.isAdminIn(club.getId())) {
+            return true;
+        }
+        Monitor moniteur = currentUser.monitor().orElse(null);
+        if (moniteur == null) {
+            return false;
+        }
+        if (!moniteur.hasBelt() || moniteur.isBlackBelt()) {
+            return true;
+        }
+        return passRepository.findByMonitorAndGroupAndSessionDate(moniteur, group, date)
+                .map(WeekdayPass::isGranted)
+                .orElse(false);
+    }
+
+    public void requireSessionAccess(TrainingGroup group, java.time.LocalDate date) {
+        if (!canOpenSession(group, date)) {
+            throw new SessionNotAllowedException(group, date);
+        }
+    }
+
+    /**
+     * Refus d'ouvrir une seance faute de laissez-passer. Une exception a part,
+     * et non une 403 : l'ecran qui la traite propose de demander l'autorisation,
+     * ce qu'une page d'erreur generique ne pourrait pas faire.
+     */
+    public static class SessionNotAllowedException extends RuntimeException {
+
+        private final transient TrainingGroup group;
+        private final java.time.LocalDate date;
+
+        public SessionNotAllowedException(TrainingGroup group, java.time.LocalDate date) {
+            super("Seance non autorisee");
+            this.group = group;
+            this.date = date;
+        }
+
+        public TrainingGroup getGroup() {
+            return group;
+        }
+
+        public java.time.LocalDate getDate() {
+            return date;
+        }
     }
 
     /**

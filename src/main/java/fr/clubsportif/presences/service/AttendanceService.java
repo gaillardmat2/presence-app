@@ -30,6 +30,7 @@ public class AttendanceService {
     private final SessionCalendar calendar;
     private final AlertService alertService;
     private final AccessGuard guard;
+    private final fr.clubsportif.presences.repository.WeekdayPassRepository passRepository;
 
     public AttendanceService(TrainingSessionRepository sessionRepository,
                              StudentAttendanceRepository studentAttendanceRepository,
@@ -38,7 +39,8 @@ public class AttendanceService {
                              MonitorRepository monitorRepository,
                              SessionCalendar calendar,
                              AlertService alertService,
-                             AccessGuard guard) {
+                             AccessGuard guard,
+                             fr.clubsportif.presences.repository.WeekdayPassRepository passRepository) {
         this.sessionRepository = sessionRepository;
         this.studentAttendanceRepository = studentAttendanceRepository;
         this.monitorAttendanceRepository = monitorAttendanceRepository;
@@ -47,6 +49,7 @@ public class AttendanceService {
         this.calendar = calendar;
         this.alertService = alertService;
         this.guard = guard;
+        this.passRepository = passRepository;
     }
 
     // ---------------------------------------------------------------- seances
@@ -150,8 +153,24 @@ public class AttendanceService {
                 guard.canRecordDuration(group.getId()));
     }
 
-    /** Ce moniteur encadre-t-il ce jour-la, dans ce club ? */
+    /**
+     * Ce moniteur encadre-t-il ce jour-la, dans ce club ?
+     *
+     * <p>Un laissez-passer accorde pour cette date suffit. Sans cela, quelqu'un
+     * autorise a remplacer un mardi n'apparaitrait pas sur la feuille qu'on
+     * vient de l'autoriser a tenir — l'autorisation serait accordee et
+     * inutilisable.</p>
+     */
     private boolean encadreCeJour(Monitor monitor, TrainingGroup group, LocalDate date) {
+        if (passRepository.findByMonitorAndGroupAndSessionDate(monitor, group, date)
+                .map(fr.clubsportif.presences.domain.WeekdayPass::isGranted)
+                .orElse(false)) {
+            return true;
+        }
+        return encadreParSesJours(monitor, group, date);
+    }
+
+    private boolean encadreParSesJours(Monitor monitor, TrainingGroup group, LocalDate date) {
         ClubMembership membership = monitor.membershipIn(group.getClub());
         if (membership == null) {
             return true;

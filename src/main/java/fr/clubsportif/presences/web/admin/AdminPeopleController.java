@@ -106,7 +106,6 @@ public class AdminPeopleController {
         // La meme personne peut suivre les cours ailleurs : le dire ici evite de
         // recreer une fiche eleve en double sans le savoir.
         model.addAttribute("elevesLies", personService.studentsOf(monitor));
-        model.addAttribute("derogation", derogation(monitor, club));
         model.addAttribute("beltCategories", BeltCategory.values());
         model.addAttribute("beltsEnfant", Belt.of(BeltCategory.ENFANT));
         model.addAttribute("beltsAdulte", Belt.of(BeltCategory.ADULTE));
@@ -280,24 +279,6 @@ public class AdminPeopleController {
     private void identitePartagee(Model model, Student student) {
         model.addAttribute("monitorLie", personService.monitorOf(student));
         model.addAttribute("candidatsIdentite", personService.candidats(student));
-    }
-
-    /** « Accordee le 07/09/2026 par Untel », ou null si aucune derogation. */
-    private String derogation(fr.clubsportif.presences.domain.Monitor monitor, Club club) {
-        var membership = monitor.membershipIn(club);
-        if (membership == null || !membership.isWeekdayException()) {
-            return null;
-        }
-        StringBuilder texte = new StringBuilder("Derogation accordee");
-        if (membership.getWeekdayExceptionAt() != null) {
-            texte.append(" le ").append(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")
-                    .withZone(java.time.ZoneId.systemDefault())
-                    .format(membership.getWeekdayExceptionAt()));
-        }
-        if (membership.getWeekdayExceptionBy() != null) {
-            texte.append(" par ").append(membership.getWeekdayExceptionBy().getFullName());
-        }
-        return texte.append(".").toString();
     }
 
     /**

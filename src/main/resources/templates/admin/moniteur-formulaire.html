@@ -113,43 +113,31 @@
                   personne et se renseigne là où on le constate, sur la fiche de
                   l'élève. La dérogation, elle, appartient à ce club-ci.
                 -->
+                <!--
+                  Plus de case « autorisé en permanence ». Une dérogation vaut
+                  pour une séance, pas pour un jour : elle se demande à la date
+                  voulue et s'accorde dans l'écran des laissez-passer.
+                -->
                 <div class="card card-accent" style="margin: 18px 0"
                      th:if="${monitor != null and club.hasBlackBeltDays()}">
-                    <div class="card-head">Encadrement des jours réservés</div>
+                    <div class="card-head">Jours réservés aux ceintures noires</div>
                     <div class="card-body">
-                        <div>
-                            <p class="hint" style="margin: 12px 0">
-                                Dans ce club, encadrer le
-                                <strong th:text="${club.blackBeltDaysLabel}">jour</strong>
-                                suppose la ceinture noire.
-                            </p>
-
-                            <div class="empty" th:if="${!monitor.hasBelt()}">
-                                Grade non renseigné : l'enregistrement passera, mais rien ne peut
-                                être vérifié. Renseignez la ceinture sur sa fiche élève.
-                            </div>
-
-                            <div th:unless="${monitor.blackBelt}">
-                                <div class="checkbox">
-                                    <input type="checkbox" id="weekdayException" th:field="*{weekdayException}">
-                                    <label for="weekdayException">
-                                        Dérogation exceptionnelle : autoriser à encadrer ces jours-là
-                                    </label>
-                                </div>
-                                <div class="field">
-                                    <label for="weekdayExceptionReason">Motif de la dérogation</label>
-                                    <input type="text" id="weekdayExceptionReason"
-                                           th:field="*{weekdayExceptionReason}"
-                                           placeholder="Remplacement, préparation au passage de grade…">
-                                    <span class="hint">
-                                        Le motif, la date et votre nom sont conservés. Une dérogation
-                                        sans trace ne se distingue pas d'une case cochée par
-                                        distraction — et c'est justement ce qu'elle doit prouver.
-                                    </span>
-                                </div>
-                                <p class="hint" th:if="${derogation != null}"
-                                   th:text="${derogation}">Accordée le …</p>
-                            </div>
+                        <p class="hint" style="margin: 0">
+                            Dans ce club, encadrer le
+                            <strong th:text="${club.blackBeltDaysLabel}">jour</strong>
+                            suppose la ceinture noire. Cocher l'un de ces jours ci-dessus pour
+                            quelqu'un d'un autre grade sera refusé.
+                        </p>
+                        <p class="hint" style="margin: 10px 0 0">
+                            Pour un remplacement ponctuel, le moniteur demande un
+                            <strong>laissez-passer</strong> depuis la feuille d'appel de la date
+                            concernée ; vous l'accordez dans
+                            <a href="/admin/laissez-passer">Laissez-passer</a>. Il ouvre cette
+                            séance-là, et elle seule.
+                        </p>
+                        <div class="empty" th:if="${!monitor.hasBelt()}" style="margin-top: 12px">
+                            Grade non renseigné : rien ne peut être vérifié pour cette personne.
+                            Renseignez sa ceinture ci-dessous.
                         </div>
                     </div>
                 </div>

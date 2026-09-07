@@ -835,12 +835,28 @@
           <span class="label">Trois situations, trois réponses</span>
           <p><strong>Ceinture noire</strong> : rien à vérifier, et une dérogation restée cochée est effacée — la garder laisserait croire qu'elle sert encore. <strong>Grade inconnu</strong> : on laisse passer, avec un avertissement à l'écran. Bloquer aurait exigé une dérogation pour des ceintures noires tant que les grades ne sont pas saisis, ce qui aurait vidé la dérogation de son sens avant qu'elle serve. <strong>Grade connu, pas noire</strong> : refusé, sauf dérogation explicite. C'est le seul cas où l'application dit non — et ignorer un grade n'est pas savoir qu'il n'est pas noir.</p>
         </div>
+        <div class="callout attention">
+          <span class="label">La dérogation permanente n'a vécu qu'un déploiement</span>
+          <p><code>V14</code> l'avait posée comme une case sur <code>ClubMembership</code> : « cette personne encadre le mardi ». La règle réelle dit autre chose — « elle encadre <em>ce</em> mardi-là » — et elle gouverne aussi la lecture : passé cette séance, les autres mardis restent fermés. Une case ne peut pas porter une date, et sans date il est impossible de dire, deux mois plus tard, quelles séances quelqu'un avait le droit de voir. <code>V15</code> la remplace par <code>weekday_pass</code>, une ligne datée. Les colonnes de V14 restent en base, inutilisées : les supprimer rendrait irrestaurables les sauvegardes prises entre les deux.</p>
+        </div>
         <p>
-          La dérogation vit sur <code>ClubMembership</code> et non sur le compte : accordée dans un
-          club, elle ne vaut pas dans un autre. Le motif, la date et l'auteur sont conservés — une
-          dérogation sans trace est indistinguable d'une case cochée par distraction. Seul un
-          administrateur atteint le formulaire du moniteur : la case n'a donc pas besoin d'un droit
-          propre, elle en hérite.
+          Deux gestes, deux personnes : le moniteur demande — il est celui qui sait qu'on lui a
+          demandé de remplacer — un administrateur du club accorde ou refuse. Personne ne
+          s'autorise soi-même, et c'est tout l'objet de la règle. Un refus est conservé avec sa
+          réponse : savoir qu'on a dit non évite que la demande revienne trois fois.
+        </p>
+        <p>
+          <code>AccessGuard.canOpenSession(group, date)</code> porte la moitié « lecture » de la
+          règle, et les sept points d'entrée de la feuille d'appel y passent — ouverture, sondage
+          d'activité, saisies, validation, réouverture, correction. Elle lève une exception dédiée
+          plutôt qu'une 403 : l'écran qui la traite propose de demander l'autorisation, ce qu'une
+          page d'erreur générique ne saurait pas faire. <code>AttendanceService.encadreCeJour</code>
+          accepte de son côté un laissez-passer accordé, sans quoi l'autorisation serait donnée et
+          le moniteur n'apparaîtrait pas sur la feuille qu'on vient de l'autoriser à tenir.
+        </p>
+        <p>
+          Le garde interroge le dépôt et non le service, pour ne pas fermer le cycle
+          <code>AccessGuard → WeekdayPassService → AccessGuard</code>.
         </p>
         <p>
           Un seul chemin d'écriture pour le grade, <code>PersonService.setBelt</code>, partagé par

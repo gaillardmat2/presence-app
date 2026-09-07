@@ -297,6 +297,7 @@ public class DeletionService {
                 "delete from alert",
                 "delete from alert_recipient",
                 "delete from account_event",
+                "delete from weekday_pass",
                 "delete from training_session",
                 // Avant les eleves : la cascade suffirait, mais elle rendrait la
                 // liste incomplete a la lecture, et c'est cette liste qu'on

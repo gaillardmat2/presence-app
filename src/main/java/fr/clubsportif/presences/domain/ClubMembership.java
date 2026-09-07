@@ -62,28 +62,12 @@ public class ClubMembership {
     @Column(name = "stats_all_groups", nullable = false)
     private boolean statsAllGroups = false;
 
-    /**
-     * Derogation : cette personne encadre les jours reserves aux ceintures
-     * noires sans en etre une.
-     *
-     * <p>Elle vit sur le rattachement, et non sur le compte : une exception
-     * accordee dans un club ne vaut pas dans un autre. Le motif, la date et
-     * l'auteur sont conserves parce qu'une derogation sans trace est
-     * indistinguable d'une case cochee par distraction — et c'est justement ce
-     * qu'elle doit prouver.</p>
-     */
-    @Column(name = "weekday_exception", nullable = false)
-    private boolean weekdayException = false;
-
-    @Column(name = "weekday_exception_reason", length = 300)
-    private String weekdayExceptionReason;
-
-    @Column(name = "weekday_exception_at")
-    private Instant weekdayExceptionAt;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "weekday_exception_by_id")
-    private Monitor weekdayExceptionBy;
+    // Une derogation permanente a vecu ici : une case « autorise a encadrer les
+    // jours reserves ». Elle disait « cette personne encadre le mardi », alors
+    // que la regle du club dit « elle encadre ce mardi-la ». Les laissez-passer
+    // dates l'ont remplacee — voir WeekdayPass. Les colonnes restent en base,
+    // inutilisees, pour que les sauvegardes prises entretemps se restaurent ;
+    // elles partiront au nettoyage.
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();

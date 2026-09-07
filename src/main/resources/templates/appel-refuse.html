@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Séance non autorisée')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${groupe.name}">Groupe</div>
+            <h1>Séance non autorisée</h1>
+        </div>
+    </div>
+
+    <div class="card section">
+        <div class="card-body">
+            <p style="margin: 0 0 14px">
+                Dans ce club, encadrer le
+                <strong th:text="${club.blackBeltDaysLabel}">jour</strong>
+                suppose la <strong>ceinture noire</strong>. La séance du
+                <strong th:text="${date}">date</strong> ne vous est donc pas ouverte.
+            </p>
+            <p class="hint" style="margin: 0">
+                Un laissez-passer se demande pour <strong>une séance</strong>, pas pour un jour :
+                accordé, il ouvre celle-ci et elle seule. Les autres séances de ce jour restent
+                fermées, avant comme après.
+            </p>
+        </div>
+    </div>
+
+    <!-- Rien de demandé : on propose. -->
+    <div class="card section" th:if="${demande == null}">
+        <div class="card-head">Demander un laissez-passer</div>
+        <div class="card-body">
+            <form method="post"
+                  th:action="@{'/appel/' + ${date} + '/laissez-passer'}">
+                <input type="hidden" name="groupe" th:if="${param.groupe}" th:value="${param.groupe}">
+                <div class="field" style="max-width: 520px">
+                    <label for="motif">Motif</label>
+                    <input type="text" id="motif" name="motif"
+                           placeholder="Remplacement de… , préparation au passage de grade…">
+                    <span class="hint">
+                        Un administrateur du club le lira pour décider. Dites ce qui justifie
+                        l'exception : c'est ce qui la distingue d'une demande de confort.
+                    </span>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-accent" type="submit">Envoyer la demande</button>
+                    <a class="btn btn-outline" href="/">Retour à l'accueil</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Déjà demandé : on dit où ça en est, sans réclamer une seconde fois. -->
+    <div class="card section" th:if="${demande != null}">
+        <div class="card-head">Votre demande</div>
+        <div class="card-body">
+            <div class="contact-box">
+                <div class="contact-row">
+                    <span class="contact-label">État</span>
+                    <span class="pill"
+                          th:classappend="${demande.pending} ? 'pill-muted' : 'pill-danger'"
+                          th:text="${demande.status.label}">En attente</span>
+                </div>
+                <div class="contact-row" th:if="${demande.reason != null}">
+                    <span class="contact-label">Motif</span>
+                    <span th:text="${demande.reason}">Motif</span>
+                </div>
+                <div class="contact-row" th:if="${demande.decisionNote != null}">
+                    <span class="contact-label">Réponse</span>
+                    <span th:text="${demande.decisionNote}">Réponse</span>
+                </div>
+            </div>
+
+            <p class="hint" style="margin: 14px 0 0" th:if="${demande.pending}">
+                En attente d'un administrateur du club. Vous serez prévenu sous la cloche.
+            </p>
+
+            <form method="post" style="margin-top: 16px" th:unless="${demande.pending}"
+                  th:action="@{'/appel/' + ${date} + '/laissez-passer'}">
+                <input type="hidden" name="groupe" th:if="${param.groupe}" th:value="${param.groupe}">
+                <div class="field" style="max-width: 520px">
+                    <label for="motif2">Nouveau motif</label>
+                    <input type="text" id="motif2" name="motif">
+                    <span class="hint">
+                        La demande précédente a été refusée. Vous pouvez la reformuler ;
+                        elle remplacera l'ancienne.
+                    </span>
+                </div>
+                <button class="btn btn-outline" type="submit">Redemander</button>
+            </form>
+        </div>
+    </div>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

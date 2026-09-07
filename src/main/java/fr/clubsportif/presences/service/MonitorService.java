@@ -10,7 +10,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
-import java.time.Instant;
 import java.util.List;
 
 /**
@@ -402,65 +401,37 @@ public class MonitorService {
         // n'a qu'un seul jour. La repartition des eleves ne s'y applique pas :
         // on suit les cours, on ne les prend pas.
         membership.setDays(form.daysAsSet());
-        appliquerDerogation(form, membership, club, monitor);
+        verifierJoursReserves(membership, club, monitor);
     }
 
     /**
-     * La regle des jours reserves aux ceintures noires, et sa derogation.
+     * La regle des jours reserves aux ceintures noires.
      *
-     * <h2>Trois situations, trois reponses</h2>
-     * <ul>
-     *   <li><strong>Ceinture noire</strong> — rien a verifier, et la derogation
-     *       eventuellement cochee est effacee : la garder laisserait croire
-     *       qu'elle sert encore a quelque chose.</li>
-     *   <li><strong>Grade inconnu</strong> — on laisse passer. Tant que les
-     *       grades ne sont pas saisis, bloquer reviendrait a exiger une
-     *       derogation pour des ceintures noires, ce qui viderait la
-     *       derogation de son sens. L'appelant recupere un avertissement par
-     *       {@link #avertissementGrade}.</li>
-     *   <li><strong>Grade connu, pas noire</strong> — refuse, sauf derogation
-     *       explicite. C'est le seul cas ou l'application dit non.</li>
-     * </ul>
+     * <h2>Il n'y a plus d'exception permanente</h2>
+     * Une case « autorise a encadrer ces jours-la » existait ; elle disait
+     * « cette personne encadre le mardi », alors que la regle du club dit
+     * « elle encadre <em>ce</em> mardi-la ». Une derogation vaut pour une
+     * seance, et se demande a la date voulue : voir {@code WeekdayPassService}.
+     * Ici, on refuse simplement d'inscrire durablement un jour reserve sur le
+     * rattachement de quelqu'un qui n'a pas le grade.
      *
-     * <p>Seul un administrateur atteint ce formulaire : cocher la case est donc
-     * deja reserve a qui de droit, et la trace — motif, date, auteur — sert a
-     * distinguer une exception reflechie d'un clic distrait.</p>
+     * <h2>Grade inconnu : on laisse passer</h2>
+     * Bloquer sur une information manquante aurait exige un laissez-passer pour
+     * des ceintures noires tant que les grades ne sont pas saisis, et vide la
+     * regle de son sens avant qu'elle serve. L'appelant recupere un
+     * avertissement par {@link #avertissementGrade}.
      */
-    private void appliquerDerogation(MonitorForm form, ClubMembership membership,
-                                     Club club, Monitor monitor) {
-
+    private void verifierJoursReserves(ClubMembership membership, Club club, Monitor monitor) {
         var joursExiges = club.blackBeltDaysAmong(membership.getDays());
-        if (joursExiges.isEmpty() || monitor.isBlackBelt()) {
-            membership.setWeekdayException(false);
-            membership.setWeekdayExceptionReason(null);
-            membership.setWeekdayExceptionAt(null);
-            membership.setWeekdayExceptionBy(null);
+        if (joursExiges.isEmpty() || monitor.isBlackBelt() || !monitor.hasBelt()) {
             return;
         }
-
-        if (!monitor.hasBelt()) {
-            // Grade inconnu : on n'invente pas une infraction a partir d'une
-            // information manquante.
-            return;
-        }
-
-        if (!form.isWeekdayException()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Encadrer le " + fr.clubsportif.presences.domain.TrainingDays.label(joursExiges)
-                            + " demande la ceinture noire dans ce club, et "
-                            + monitor.getFullName() + " est " + monitor.getBeltLabel().toLowerCase()
-                            + ". Cochez la derogation exceptionnelle si vous l'accordez.");
-        }
-
-        boolean nouvelle = !membership.isWeekdayException();
-        membership.setWeekdayException(true);
-        membership.setWeekdayExceptionReason(
-                form.getWeekdayExceptionReason() == null || form.getWeekdayExceptionReason().isBlank()
-                        ? null : form.getWeekdayExceptionReason().trim());
-        if (nouvelle) {
-            membership.setWeekdayExceptionAt(Instant.now());
-            membership.setWeekdayExceptionBy(guard.monitor());
-        }
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Encadrer le " + fr.clubsportif.presences.domain.TrainingDays.label(joursExiges)
+                        + " demande la ceinture noire dans ce club, et " + monitor.getFullName()
+                        + " est " + monitor.getBeltLabel().toLowerCase()
+                        + ". Une seance isolee se couvre par un laissez-passer, "
+                        + "demande par le moniteur et accorde a la date voulue.");
     }
 
     /**
@@ -480,8 +451,7 @@ public class MonitorService {
         }
         return "Grade non renseigne pour " + monitor.getFullName()
                 + " : encadrer le " + fr.clubsportif.presences.domain.TrainingDays.label(joursExiges)
-                + " demande la ceinture noire dans ce club. Renseignez son grade, "
-                + "ou accordez-lui une derogation.";
+                + " demande la ceinture noire dans ce club. Renseignez son grade.";
     }
 
     /**
