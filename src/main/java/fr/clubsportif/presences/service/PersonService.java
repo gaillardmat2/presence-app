@@ -1,8 +1,12 @@
 package fr.clubsportif.presences.service;
 
+import fr.clubsportif.presences.domain.Belt;
+import fr.clubsportif.presences.domain.BeltCategory;
+import fr.clubsportif.presences.domain.BeltChange;
 import fr.clubsportif.presences.domain.Monitor;
 import fr.clubsportif.presences.domain.Person;
 import fr.clubsportif.presences.domain.Student;
+import fr.clubsportif.presences.repository.BeltChangeRepository;
 import fr.clubsportif.presences.repository.MonitorRepository;
 import fr.clubsportif.presences.repository.PersonRepository;
 import fr.clubsportif.presences.repository.StudentRepository;
@@ -36,15 +40,18 @@ public class PersonService {
     private final MonitorRepository monitorRepository;
     private final StudentRepository studentRepository;
     private final AccessGuard guard;
+    private final BeltChangeRepository beltChangeRepository;
 
     public PersonService(PersonRepository personRepository,
                          MonitorRepository monitorRepository,
                          StudentRepository studentRepository,
-                         AccessGuard guard) {
+                         AccessGuard guard,
+                         BeltChangeRepository beltChangeRepository) {
         this.personRepository = personRepository;
         this.monitorRepository = monitorRepository;
         this.studentRepository = studentRepository;
         this.guard = guard;
+        this.beltChangeRepository = beltChangeRepository;
     }
 
     // ------------------------------------------------------------- creation
@@ -106,6 +113,73 @@ public class PersonService {
             student.reprendreIdentite();
             studentRepository.save(student);
         }
+    }
+
+    // ----------------------------------------------------------------- grade
+
+    /**
+     * Ecrit le grade d'une personne et note le passage.
+     *
+     * <h2>Le changement de cursus est explicite</h2>
+     * Passer un enfant chez les adultes ne convertit pas sa ceinture : les deux
+     * progressions n'ont pas d'equivalence, et une conversion automatique se
+     * serait trompee sans que personne ne la valide. Le grade est redemande, et
+     * l'ancien reste visible dans l'historique. Une ceinture d'un cursus qui
+     * n'est pas celui declare est refusee — sans quoi une fiche afficherait
+     * « ceinture jaune, 2 barrettes » pour un adulte, et l'incoherence ne se
+     * verrait nulle part.
+     *
+     * <h2>Un seul chemin</h2>
+     * La fiche eleve et la fiche moniteur passent toutes deux par ici. Deux
+     * chemins d'ecriture pour un meme grade finiraient par ne plus valider la
+     * meme chose — la lecon du temps preste.
+     *
+     * @param contexte la fiche eleve d'ou vient la saisie, ou null
+     */
+    @Transactional
+    public void setBelt(Person person, BeltCategory categorie, Belt grade,
+                        Monitor author, Student contexte) {
+
+        if (person == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Identite inconnue");
+        }
+        if (grade != null && categorie == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Indiquez d'abord si la progression suivie est celle des enfants ou des adultes.");
+        }
+        if (grade != null && grade.getCategory() != categorie) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "« " + grade.getLabel() + " » n'appartient pas au cursus "
+                            + categorie.getLabel().toLowerCase()
+                            + " : choisissez un grade dans la liste de ce cursus.");
+        }
+
+        boolean change = person.getBelt() != grade || person.getBeltCategory() != categorie;
+        person.setBeltCategory(categorie);
+        person.setBelt(grade);
+        personRepository.save(person);
+
+        // Les colonnes des fiches suivent, comme pour le nom : elles restent
+        // lisibles seules dans une sauvegarde.
+        propager(person);
+
+        if (!change) {
+            return;
+        }
+        BeltChange ligne = new BeltChange();
+        ligne.setPerson(person);
+        ligne.setStudent(contexte);
+        ligne.setBelt(grade);
+        ligne.setCategory(categorie);
+        ligne.setChangedBy(author);
+        ligne.setChangedAt(java.time.Instant.now());
+        beltChangeRepository.save(ligne);
+    }
+
+    /** Le parcours de la personne, du plus recent au plus ancien. */
+    @Transactional(readOnly = true)
+    public List<BeltChange> beltHistory(Person person) {
+        return person == null ? List.of() : beltChangeRepository.findByPersonOrderByChangedAtDesc(person);
     }
 
     // ---------------------------------------------------------- rattachement

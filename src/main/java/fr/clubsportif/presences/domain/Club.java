@@ -79,6 +79,53 @@ public class Club {
         return TrainingDays.parse(trackBDays);
     }
 
+    /**
+     * Jours ou encadrer suppose la ceinture noire.
+     *
+     * <p>Vide par defaut : aucune restriction tant qu'un club n'en declare pas.
+     * La regle vient d'un club — « en semaine, il faut la noire » — mais
+     * « la semaine » ne designe pas les memes jours partout, et un club du jeudi
+     * n'a pas a heriter du decoupage d'un autre. Elle est donc une donnee, comme
+     * les jours de cours eux-memes.</p>
+     */
+    @Column(name = "black_belt_days", nullable = false, length = 80)
+    private String blackBeltDays = "";
+
+    public java.util.Set<java.time.DayOfWeek> getBlackBeltDaysSet() {
+        return TrainingDays.parse(blackBeltDays);
+    }
+
+    public void setBlackBeltDaysSet(java.util.Set<java.time.DayOfWeek> jours) {
+        this.blackBeltDays = TrainingDays.format(jours);
+    }
+
+    /** Ce jour-la, encadrer demande-t-il la ceinture noire ? */
+    public boolean requiresBlackBelt(java.time.DayOfWeek jour) {
+        return jour != null && getBlackBeltDaysSet().contains(jour);
+    }
+
+    /** Les jours demandes qui exigent la noire. Vide : rien a verifier. */
+    public java.util.Set<java.time.DayOfWeek> blackBeltDaysAmong(java.util.Set<java.time.DayOfWeek> jours) {
+        java.util.Set<java.time.DayOfWeek> exiges = new java.util.LinkedHashSet<>();
+        if (jours == null) {
+            return exiges;
+        }
+        for (java.time.DayOfWeek jour : jours) {
+            if (requiresBlackBelt(jour)) {
+                exiges.add(jour);
+            }
+        }
+        return exiges;
+    }
+
+    public boolean hasBlackBeltDays() {
+        return !getBlackBeltDaysSet().isEmpty();
+    }
+
+    public String getBlackBeltDaysLabel() {
+        return TrainingDays.label(getBlackBeltDaysSet());
+    }
+
     /** Le club impose-t-il une repartition des eleves ? */
     public boolean hasTracks() {
         return !getTrackADaysSet().isEmpty() || !getTrackBDaysSet().isEmpty();

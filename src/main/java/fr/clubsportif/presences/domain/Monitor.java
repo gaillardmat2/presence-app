@@ -330,6 +330,34 @@ public class Monitor {
         return (a + b).toUpperCase();
     }
 
+    // ---------------------------------------------------------------- grade
+
+    /**
+     * Le grade se lit sur la personne, et ne s'ecrit pas ici : il se saisit la
+     * ou on le constate, sur la fiche de l'eleve. Un moniteur qui n'a pas de
+     * fiche eleve peut malgre tout en avoir un — c'est la personne qui le porte.
+     */
+    public Belt getBelt() {
+        return person == null ? null : person.getBelt();
+    }
+
+    public BeltCategory getBeltCategory() {
+        return person == null ? null : person.getBeltCategory();
+    }
+
+    public String getBeltLabel() {
+        return person == null ? "Grade non renseigne" : person.getBeltLabel();
+    }
+
+    /** Grade connu, quel qu'il soit. A distinguer de « n'est pas ceinture noire ». */
+    public boolean hasBelt() {
+        return person != null && person.hasBelt();
+    }
+
+    public boolean isBlackBelt() {
+        return person != null && person.isBlackBelt();
+    }
+
     /** Une photo de profil a ete deposee. */
     public boolean hasPhoto() {
         return photoUpdatedAt != null;

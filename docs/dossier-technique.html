@@ -815,6 +815,40 @@
           suppose la ceinture noire. <code>Belt.isNoire()</code> existe pour cela.
         </p>
 
+        <h3>La ceinture noire pour encadrer certains jours</h3>
+        <p>
+          <code>V13</code> avait posé le grade sur la fiche élève, ce qui répondait à la demande.
+          La règle suivante l'a mis en défaut : un moniteur qui n'est pas aussi inscrit comme élève
+          n'avait aucun grade connu, et la règle était invérifiable pour presque tout le monde. Lui
+          créer une fiche élève fictive aurait recréé le doublon que <code>V12</code> venait de
+          supprimer. <code>V14</code> déplace donc le grade sur <code>person</code> — une ceinture
+          est une propriété de quelqu'un, pas d'un dossier d'inscription — d'où la fiche élève
+          <em>et</em> la fiche moniteur le lisent.
+        </p>
+        <p>
+          Les jours concernés sont une donnée du club (<code>club.black_belt_days</code>), vide par
+          défaut. « La semaine » ne désigne pas les mêmes jours partout, et déduire la règle des
+          noms de jours aurait été une devinette de plus dans le code — la même erreur que les jours
+          de cours écrits en dur, qui a coûté le jeudi à un club.
+        </p>
+        <div class="callout attention">
+          <span class="label">Trois situations, trois réponses</span>
+          <p><strong>Ceinture noire</strong> : rien à vérifier, et une dérogation restée cochée est effacée — la garder laisserait croire qu'elle sert encore. <strong>Grade inconnu</strong> : on laisse passer, avec un avertissement à l'écran. Bloquer aurait exigé une dérogation pour des ceintures noires tant que les grades ne sont pas saisis, ce qui aurait vidé la dérogation de son sens avant qu'elle serve. <strong>Grade connu, pas noire</strong> : refusé, sauf dérogation explicite. C'est le seul cas où l'application dit non — et ignorer un grade n'est pas savoir qu'il n'est pas noir.</p>
+        </div>
+        <p>
+          La dérogation vit sur <code>ClubMembership</code> et non sur le compte : accordée dans un
+          club, elle ne vaut pas dans un autre. Le motif, la date et l'auteur sont conservés — une
+          dérogation sans trace est indistinguable d'une case cochée par distraction. Seul un
+          administrateur atteint le formulaire du moniteur : la case n'a donc pas besoin d'un droit
+          propre, elle en hérite.
+        </p>
+        <p>
+          Un seul chemin d'écriture pour le grade, <code>PersonService.setBelt</code>, partagé par
+          les deux fiches : deux chemins finiraient par ne plus valider la même chose, et cette
+          leçon-là a déjà été payée sur le temps presté. <code>BlackBeltRuleTest</code> verrouille
+          la règle, <code>BeltTest</code> les deux cursus.
+        </p>
+
         <h3>Un retard est une présence</h3>
         <p>
           <code>AttendanceStatus</code> porte un booléen <code>countsAsPresent</code> :

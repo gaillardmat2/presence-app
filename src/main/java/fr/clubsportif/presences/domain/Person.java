@@ -55,6 +55,41 @@ public class Person {
     @Column(length = 180)
     private String email;
 
+    /**
+     * Cursus suivi et grade. Ils sont ici, sur la personne, et non sur
+     * l'inscription : une ceinture appartient a quelqu'un, pas a un dossier. Ce
+     * n'est pas une preference d'architecture — c'est ce qui rend verifiable la
+     * regle « encadrer en semaine suppose la ceinture noire », qu'un moniteur
+     * soit inscrit comme eleve ou non.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "belt_category", length = 10)
+    private BeltCategory beltCategory;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 40)
+    private Belt belt;
+
+    public boolean hasBelt() {
+        return belt != null;
+    }
+
+    /**
+     * Ceinture noire. Repond « non » quand le grade est inconnu, mais l'appelant
+     * doit distinguer les deux cas : ignorer un grade et savoir qu'il n'est pas
+     * noir ne justifient pas la meme decision.
+     */
+    public boolean isBlackBelt() {
+        return belt != null && belt.isNoire();
+    }
+
+    public String getBeltLabel() {
+        if (belt != null) {
+            return belt.getLabel();
+        }
+        return beltCategory == null ? "Grade non renseigne" : "Aucune ceinture enregistree";
+    }
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 

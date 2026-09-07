@@ -106,6 +106,10 @@ public class AdminPeopleController {
         // La meme personne peut suivre les cours ailleurs : le dire ici evite de
         // recreer une fiche eleve en double sans le savoir.
         model.addAttribute("elevesLies", personService.studentsOf(monitor));
+        model.addAttribute("derogation", derogation(monitor, club));
+        model.addAttribute("beltCategories", BeltCategory.values());
+        model.addAttribute("beltsEnfant", Belt.of(BeltCategory.ENFANT));
+        model.addAttribute("beltsAdulte", Belt.of(BeltCategory.ADULTE));
         return "admin/moniteur-formulaire";
     }
 
@@ -150,18 +154,61 @@ public class AdminPeopleController {
             Club club = support.prepare(model, form.getClubId());
             model.addAttribute("groups", clubService.groupsOf(club));
             model.addAttribute("roles", availableRoles());
+            if (form.getId() != null) {
+                model.addAttribute("monitor", monitorService.require(form.getId()));
+            }
             return "admin/moniteur-formulaire";
         }
-        if (form.getId() == null) {
-            var created = monitorService.create(form, currentUser.requireMonitor());
-            redirect.addFlashAttribute("info", form.isSendInvitation()
-                    ? "Moniteur cree. Un lien d'inscription a ete envoye a " + created.getEmail() + "."
-                    : "Moniteur cree. Pensez a lui envoyer son lien d'inscription.");
-        } else {
-            monitorService.update(form.getId(), form);
-            redirect.addFlashAttribute("info", "Moniteur mis a jour.");
+        Club club = clubService.requireClub(form.getClubId());
+        var monitor = form.getId() == null
+                ? monitorService.create(form, currentUser.requireMonitor())
+                : monitorService.update(form.getId(), form);
+
+        redirect.addFlashAttribute("info", form.getId() != null
+                ? "Moniteur mis a jour."
+                : (form.isSendInvitation()
+                        ? "Moniteur cree. Un lien d'inscription a ete envoye a " + monitor.getEmail() + "."
+                        : "Moniteur cree. Pensez a lui envoyer son lien d'inscription."));
+
+        // Le grade manquant n'empeche pas d'enregistrer : il se signale. Bloquer
+        // tant que les grades ne sont pas saisis aurait exige une derogation
+        // pour des ceintures noires, ce qui aurait vide la derogation de son
+        // sens avant meme qu'elle serve.
+        String avertissement = monitorService.avertissementGrade(monitor, club);
+        if (avertissement != null) {
+            redirect.addFlashAttribute("error", avertissement);
         }
-        return "redirect:/admin/moniteurs" + support.clubParam(clubService.requireClub(form.getClubId()));
+        return "redirect:/admin/moniteurs" + support.clubParam(club);
+    }
+
+    /**
+     * Le grade d'un moniteur. Il porte sur la personne : s'il est aussi inscrit
+     * comme eleve, la meme ceinture apparait sur sa fiche eleve.
+     */
+    @PostMapping("/moniteurs/{id}/grade")
+    public String setMonitorBelt(@PathVariable Long id,
+                                 @RequestParam(value = "beltCategory", required = false) String categorie,
+                                 @RequestParam(value = "belt", required = false) String ceinture,
+                                 @RequestParam(value = "club", required = false) Long clubId,
+                                 RedirectAttributes redirect) {
+
+        var monitor = monitorService.setBelt(id, categorieDeGrade(categorie),
+                Belt.parse(ceinture), currentUser.requireMonitor());
+        redirect.addFlashAttribute("info", monitor.hasBelt()
+                ? "Grade enregistre : " + monitor.getBeltLabel() + "."
+                : "Grade retire de la fiche.");
+        return "redirect:/admin/moniteurs/" + id + (clubId == null ? "" : "?club=" + clubId);
+    }
+
+    private BeltCategory categorieDeGrade(String nom) {
+        if (nom == null || nom.isBlank()) {
+            return null;
+        }
+        try {
+            return BeltCategory.valueOf(nom.trim());
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     @PostMapping("/moniteurs/{id}/invitation")
@@ -233,6 +280,24 @@ public class AdminPeopleController {
     private void identitePartagee(Model model, Student student) {
         model.addAttribute("monitorLie", personService.monitorOf(student));
         model.addAttribute("candidatsIdentite", personService.candidats(student));
+    }
+
+    /** « Accordee le 07/09/2026 par Untel », ou null si aucune derogation. */
+    private String derogation(fr.clubsportif.presences.domain.Monitor monitor, Club club) {
+        var membership = monitor.membershipIn(club);
+        if (membership == null || !membership.isWeekdayException()) {
+            return null;
+        }
+        StringBuilder texte = new StringBuilder("Derogation accordee");
+        if (membership.getWeekdayExceptionAt() != null) {
+            texte.append(" le ").append(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")
+                    .withZone(java.time.ZoneId.systemDefault())
+                    .format(membership.getWeekdayExceptionAt()));
+        }
+        if (membership.getWeekdayExceptionBy() != null) {
+            texte.append(" par ").append(membership.getWeekdayExceptionBy().getFullName());
+        }
+        return texte.append(".").toString();
     }
 
     /**

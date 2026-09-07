@@ -37,6 +37,13 @@ public class ClubForm {
     private String trackBName;
     private java.util.List<String> trackBDays = new java.util.ArrayList<>();
 
+    /** Jours ou encadrer suppose la ceinture noire. Vide : aucune restriction. */
+    private java.util.List<String> blackBeltDays = new java.util.ArrayList<>();
+
+    public java.util.Set<java.time.DayOfWeek> blackBeltAsSet() {
+        return enJours(blackBeltDays);
+    }
+
     /**
      * Les sept jours proposes sur la fiche club — lui seul les voit tous, les
      * autres ecrans se limitent aux jours ouverts par le club.
@@ -93,6 +100,7 @@ public class ClubForm {
         form.setTrackADays(nomsDe(club.getTrackADaysSet()));
         form.setTrackBName(club.getTrackBName());
         form.setTrackBDays(nomsDe(club.getTrackBDaysSet()));
+        form.setBlackBeltDays(nomsDe(club.getBlackBeltDaysSet()));
         return form;
     }
 }

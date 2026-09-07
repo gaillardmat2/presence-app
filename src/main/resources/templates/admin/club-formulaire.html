@@ -101,6 +101,33 @@
                     </div>
                 </div>
 
+                <!--
+                  Qui peut encadrer quel jour. La règle vient du club — « en
+                  semaine, il faut la noire » — mais « la semaine » ne désigne
+                  pas les mêmes jours partout : elle se déclare ici plutôt que
+                  de se deviner à partir des noms de jours.
+                -->
+                <div class="card card-accent" style="margin: 18px 0">
+                    <div class="card-head">Jours réservés aux ceintures noires</div>
+                    <div class="card-body">
+                        <p class="hint" style="margin: 0 0 14px">
+                            Cochez les jours où encadrer suppose la ceinture noire. Rattacher un
+                            moniteur d'un autre grade à l'un de ces jours sera refusé, sauf
+                            <strong>dérogation exceptionnelle</strong> accordée par un
+                            administrateur sur sa fiche. Laissez tout décoché pour n'imposer
+                            aucune condition de grade.
+                        </p>
+                        <div class="field">
+                            <label>Jours concernés</label>
+                            <div th:replace="~{fragments/jours :: cases(*{blackBeltDays}, ${clubForm.allDays}, 'blackBeltDays')}"></div>
+                            <span class="hint">
+                                Seuls les jours de cours du club ci-dessus sont retenus : réserver
+                                un jour sans cours ne refuserait jamais rien.
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="checkbox">
                     <input type="checkbox" id="active" th:field="*{active}">
                     <label for="active">Club actif</label>

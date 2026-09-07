@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -369,6 +370,26 @@ public class MonitorService {
         personService.propager(monitor.getPerson());
     }
 
+    /**
+     * Le grade d'un moniteur.
+     *
+     * <p>Il faut bien un endroit pour le saisir : la carte de la fiche eleve ne
+     * sert qu'a ceux qui sont aussi inscrits, c'est-a-dire a presque personne
+     * parmi les moniteurs. Sans cet ecran, la regle des jours reserves aux
+     * ceintures noires n'aurait jamais rien eu a verifier.</p>
+     *
+     * <p>Le droit est celui qui vaut pour le reste de la fiche : administrer
+     * l'un des clubs de la personne.</p>
+     */
+    @Transactional
+    public Monitor setBelt(Long id, BeltCategory categorie, Belt grade, Monitor author) {
+        Monitor monitor = require(id);
+        requireSomeClubAccess(monitor);
+        personService.ensureFor(monitor);
+        personService.setBelt(monitor.getPerson(), categorie, grade, author, null);
+        return monitorRepository.save(monitor);
+    }
+
     /** Role, groupe et statistiques : tout cela ne vaut que dans un club donne. */
     private void applyMembership(MonitorForm form, Monitor monitor, Club club) {
         ClubMembership membership = monitor.join(club);
@@ -376,11 +397,91 @@ public class MonitorService {
         membership.setStatsAllGroups(form.isStatsAllGroups());
         assignGroup(membership, form.getGroupId(), club);
 
-        // Les jours ou ce moniteur encadre dans ce club. Aucune contrainte : un
-        // moniteur peut encadrer les trois jours, contrairement aux eleves. Vide
-        // veut dire « tous les jours du groupe », pour ne pas imposer une case
-        // dans un club qui n'a qu'un seul jour.
+        // Les jours ou ce moniteur encadre dans ce club. Vide veut dire « tous
+        // les jours du groupe », pour ne pas imposer une case dans un club qui
+        // n'a qu'un seul jour. La repartition des eleves ne s'y applique pas :
+        // on suit les cours, on ne les prend pas.
         membership.setDays(form.daysAsSet());
+        appliquerDerogation(form, membership, club, monitor);
+    }
+
+    /**
+     * La regle des jours reserves aux ceintures noires, et sa derogation.
+     *
+     * <h2>Trois situations, trois reponses</h2>
+     * <ul>
+     *   <li><strong>Ceinture noire</strong> — rien a verifier, et la derogation
+     *       eventuellement cochee est effacee : la garder laisserait croire
+     *       qu'elle sert encore a quelque chose.</li>
+     *   <li><strong>Grade inconnu</strong> — on laisse passer. Tant que les
+     *       grades ne sont pas saisis, bloquer reviendrait a exiger une
+     *       derogation pour des ceintures noires, ce qui viderait la
+     *       derogation de son sens. L'appelant recupere un avertissement par
+     *       {@link #avertissementGrade}.</li>
+     *   <li><strong>Grade connu, pas noire</strong> — refuse, sauf derogation
+     *       explicite. C'est le seul cas ou l'application dit non.</li>
+     * </ul>
+     *
+     * <p>Seul un administrateur atteint ce formulaire : cocher la case est donc
+     * deja reserve a qui de droit, et la trace — motif, date, auteur — sert a
+     * distinguer une exception reflechie d'un clic distrait.</p>
+     */
+    private void appliquerDerogation(MonitorForm form, ClubMembership membership,
+                                     Club club, Monitor monitor) {
+
+        var joursExiges = club.blackBeltDaysAmong(membership.getDays());
+        if (joursExiges.isEmpty() || monitor.isBlackBelt()) {
+            membership.setWeekdayException(false);
+            membership.setWeekdayExceptionReason(null);
+            membership.setWeekdayExceptionAt(null);
+            membership.setWeekdayExceptionBy(null);
+            return;
+        }
+
+        if (!monitor.hasBelt()) {
+            // Grade inconnu : on n'invente pas une infraction a partir d'une
+            // information manquante.
+            return;
+        }
+
+        if (!form.isWeekdayException()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Encadrer le " + fr.clubsportif.presences.domain.TrainingDays.label(joursExiges)
+                            + " demande la ceinture noire dans ce club, et "
+                            + monitor.getFullName() + " est " + monitor.getBeltLabel().toLowerCase()
+                            + ". Cochez la derogation exceptionnelle si vous l'accordez.");
+        }
+
+        boolean nouvelle = !membership.isWeekdayException();
+        membership.setWeekdayException(true);
+        membership.setWeekdayExceptionReason(
+                form.getWeekdayExceptionReason() == null || form.getWeekdayExceptionReason().isBlank()
+                        ? null : form.getWeekdayExceptionReason().trim());
+        if (nouvelle) {
+            membership.setWeekdayExceptionAt(Instant.now());
+            membership.setWeekdayExceptionBy(guard.monitor());
+        }
+    }
+
+    /**
+     * Ce qu'il faut dire a l'ecran apres avoir enregistre, ou null. Le grade
+     * manquant n'est pas une erreur : c'est une information a completer, et un
+     * bandeau vaut mieux qu'un refus qui bloquerait la saisie pendant des mois.
+     */
+    @Transactional(readOnly = true)
+    public String avertissementGrade(Monitor monitor, Club club) {
+        ClubMembership membership = monitor.membershipIn(club);
+        if (membership == null || club == null) {
+            return null;
+        }
+        var joursExiges = club.blackBeltDaysAmong(membership.getDays());
+        if (joursExiges.isEmpty() || monitor.hasBelt()) {
+            return null;
+        }
+        return "Grade non renseigne pour " + monitor.getFullName()
+                + " : encadrer le " + fr.clubsportif.presences.domain.TrainingDays.label(joursExiges)
+                + " demande la ceinture noire dans ce club. Renseignez son grade, "
+                + "ou accordez-lui une derogation.";
     }
 
     /**

@@ -155,6 +155,11 @@ public class ClubService {
         club.setTrackADays(fr.clubsportif.presences.domain.TrainingDays.format(a));
         club.setTrackBName(blankToNull(form.getTrackBName()));
         club.setTrackBDays(fr.clubsportif.presences.domain.TrainingDays.format(b));
+
+        // Les jours ou encadrer suppose la ceinture noire, bornes eux aussi aux
+        // jours du club : reserver un jour ou le club ne donne pas cours ne
+        // refuserait jamais rien, et laisserait croire le contraire.
+        club.setBlackBeltDaysSet(intersection(form.blackBeltAsSet(), club.getDays()));
     }
 
     private java.util.Set<java.time.DayOfWeek> intersection(

@@ -31,8 +31,21 @@ public class BeltChange {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(optional = false, fetch = FetchType.LAZY)
-    @JoinColumn(name = "student_id", nullable = false)
+    /**
+     * La personne dont c'est le parcours. Le grade lui appartient : deux fiches
+     * eleve de la meme personne partagent donc un seul historique.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "person_id")
+    private Person person;
+
+    /**
+     * La fiche eleve d'ou venait la saisie, quand il y en avait une. Facultative
+     * depuis que le grade a rejoint la personne : un moniteur sans inscription
+     * a un parcours, lui aussi.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "student_id")
     private Student student;
 
     /** Nul quand la ligne enregistre un changement de cursus sans grade choisi. */

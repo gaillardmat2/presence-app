@@ -140,6 +140,8 @@ public class Student {
             this.birthDate = person.getBirthDate();
             this.studentPhone = person.getPhone();
             this.studentEmail = person.getEmail();
+            this.belt = person.getBelt();
+            this.beltCategory = person.getBeltCategory();
         }
     }
 
@@ -172,17 +174,45 @@ public class Student {
     @Column(length = 40)
     private Belt belt;
 
+    /**
+     * Le grade fait autorite sur la personne — une ceinture appartient a
+     * quelqu'un, pas a une inscription. Les colonnes de la fiche restent
+     * ecrites en parallele, pour qu'une sauvegarde reste lisible seule.
+     */
+    public Belt getBelt() {
+        return person != null ? person.getBelt() : belt;
+    }
+
+    public void setBelt(Belt valeur) {
+        this.belt = valeur;
+        if (person != null) {
+            person.setBelt(valeur);
+        }
+    }
+
+    public BeltCategory getBeltCategory() {
+        return person != null ? person.getBeltCategory() : beltCategory;
+    }
+
+    public void setBeltCategory(BeltCategory valeur) {
+        this.beltCategory = valeur;
+        if (person != null) {
+            person.setBeltCategory(valeur);
+        }
+    }
+
     /** Le grade a-t-il deja ete attribue ? */
     public boolean hasBelt() {
-        return belt != null;
+        return getBelt() != null;
     }
 
     /** « Ceinture jaune » ou, faute de mieux, ce qui manque. */
     public String getBeltLabel() {
-        if (belt != null) {
-            return belt.getLabel();
+        Belt grade = getBelt();
+        if (grade != null) {
+            return grade.getLabel();
         }
-        return beltCategory == null ? "Grade non renseigne" : "Aucune ceinture enregistree";
+        return getBeltCategory() == null ? "Grade non renseigne" : "Aucune ceinture enregistree";
     }
 
     @Column(length = 500)

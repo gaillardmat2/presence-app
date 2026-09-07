@@ -16,7 +16,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.Instant;
 import java.util.List;
 
 /**
@@ -160,63 +159,26 @@ public class StudentService {
     /**
      * Renseigne ou corrige le grade d'un eleve.
      *
-     * <h2>Le changement de cursus est explicite</h2>
-     * Passer un enfant chez les adultes ne convertit pas sa ceinture. Les deux
-     * progressions n'ont pas d'equivalence evidente, et une conversion
-     * automatique se serait trompee sans que personne ne la valide : le grade
-     * est donc redemande, et l'ancien reste visible dans l'historique. Une
-     * ceinture d'un cursus qui n'est pas celui declare est refusee — sans quoi
-     * une fiche afficherait « ceinture jaune, 2 barrettes » pour un adulte, et
-     * l'incoherence ne se verrait nulle part.
-     *
-     * <h2>Ce qui part dans l'historique</h2>
-     * Tout changement, y compris un passage de cursus sans nouveau grade : c'est
-     * un evenement du parcours de l'eleve, pas un detail administratif.
+     * <p>Tout moniteur du groupe y a droit : c'est lui qui assiste au passage.
+     * L'ecriture elle-meme part sur la <strong>personne</strong>, car une
+     * ceinture appartient a quelqu'un et non a une inscription — la fiche
+     * moniteur de la meme personne affichera donc le meme grade.</p>
      */
     @Transactional
     public Student setBelt(Long id, BeltCategory categorie, Belt grade, Monitor author) {
         Student student = require(id);
         guard.requireEditBelt(student.getGroup().getId());
-        appliquerGrade(student, categorie, grade, author);
+        personService.ensureFor(student);
+        personService.setBelt(student.getPerson(), categorie, grade, author, student);
         return studentRepository.save(student);
-    }
-
-    /**
-     * Ecrit le grade et note le changement. Partage par le formulaire de fiche
-     * et par l'action dediee : deux chemins d'ecriture qui divergeraient
-     * finiraient par ne plus valider la meme chose.
-     */
-    private void appliquerGrade(Student student, BeltCategory categorie, Belt grade, Monitor author) {
-        if (grade != null && categorie == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Indiquez d'abord si l'eleve suit le cursus enfant ou adulte.");
-        }
-        if (grade != null && grade.getCategory() != categorie) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "« " + grade.getLabel() + " » n'appartient pas au cursus "
-                            + categorie.getLabel().toLowerCase()
-                            + " : choisissez un grade dans la liste de ce cursus.");
-        }
-
-        boolean change = student.getBelt() != grade || student.getBeltCategory() != categorie;
-        student.setBeltCategory(categorie);
-        student.setBelt(grade);
-
-        if (!change) {
-            return;
-        }
-        BeltChange ligne = new BeltChange();
-        ligne.setStudent(student);
-        ligne.setBelt(grade);
-        ligne.setCategory(categorie);
-        ligne.setChangedBy(author);
-        ligne.setChangedAt(Instant.now());
-        beltChangeRepository.save(ligne);
     }
 
     /** Le parcours de l'eleve, du plus recent au plus ancien. */
     @Transactional(readOnly = true)
     public List<BeltChange> beltHistory(Student student) {
+        if (student.getPerson() != null) {
+            return personService.beltHistory(student.getPerson());
+        }
         return beltChangeRepository.findByStudentOrderByChangedAtDesc(student);
     }
 

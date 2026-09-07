@@ -108,6 +108,52 @@
                     </span>
                 </div>
 
+                <!--
+                  Le grade se lit ici, il ne s'y saisit pas : il vit sur la
+                  personne et se renseigne là où on le constate, sur la fiche de
+                  l'élève. La dérogation, elle, appartient à ce club-ci.
+                -->
+                <div class="card card-accent" style="margin: 18px 0"
+                     th:if="${monitor != null and club.hasBlackBeltDays()}">
+                    <div class="card-head">Encadrement des jours réservés</div>
+                    <div class="card-body">
+                        <div>
+                            <p class="hint" style="margin: 12px 0">
+                                Dans ce club, encadrer le
+                                <strong th:text="${club.blackBeltDaysLabel}">jour</strong>
+                                suppose la ceinture noire.
+                            </p>
+
+                            <div class="empty" th:if="${!monitor.hasBelt()}">
+                                Grade non renseigné : l'enregistrement passera, mais rien ne peut
+                                être vérifié. Renseignez la ceinture sur sa fiche élève.
+                            </div>
+
+                            <div th:unless="${monitor.blackBelt}">
+                                <div class="checkbox">
+                                    <input type="checkbox" id="weekdayException" th:field="*{weekdayException}">
+                                    <label for="weekdayException">
+                                        Dérogation exceptionnelle : autoriser à encadrer ces jours-là
+                                    </label>
+                                </div>
+                                <div class="field">
+                                    <label for="weekdayExceptionReason">Motif de la dérogation</label>
+                                    <input type="text" id="weekdayExceptionReason"
+                                           th:field="*{weekdayExceptionReason}"
+                                           placeholder="Remplacement, préparation au passage de grade…">
+                                    <span class="hint">
+                                        Le motif, la date et votre nom sont conservés. Une dérogation
+                                        sans trace ne se distingue pas d'une case cochée par
+                                        distraction — et c'est justement ce qu'elle doit prouver.
+                                    </span>
+                                </div>
+                                <p class="hint" th:if="${derogation != null}"
+                                   th:text="${derogation}">Accordée le …</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="checkbox">
                     <input type="checkbox" id="statsAllGroups" th:field="*{statsAllGroups}">
                     <label for="statsAllGroups">
@@ -130,6 +176,71 @@
             <a class="btn btn-outline" href="/admin/moniteurs">Annuler</a>
         </div>
     </form>
+
+    <!--
+      Le grade. Hors du formulaire ci-dessus, parce qu'il porte sur la PERSONNE
+      et non sur son rattachement à ce club — et parce qu'un formulaire ne se
+      niche pas dans un autre. C'est aussi le seul endroit où saisir la ceinture
+      d'un moniteur qui n'est pas inscrit comme élève, c'est-à-dire de presque
+      tous.
+    -->
+    <div class="card section" th:if="${monitor != null}">
+        <div class="card-head">Grade</div>
+        <div class="card-body">
+
+            <div class="contact-box">
+                <div class="contact-row">
+                    <span class="contact-label">Ceinture</span>
+                    <span class="row-inline">
+                        <span class="pill" th:classappend="${monitor.blackBelt} ? 'pill-accent' : 'pill-muted'"
+                              th:text="${monitor.beltLabel}">Grade</span>
+                        <span th:if="${monitor.beltCategory != null}"
+                              th:text="${monitor.beltCategory.label}">Cursus</span>
+                    </span>
+                </div>
+            </div>
+
+            <form method="post" style="margin-top: 18px"
+                  th:action="@{/admin/moniteurs/{id}/grade(id=${monitor.id}, club=${club.id})}">
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="beltCategory">Cursus</label>
+                        <select id="beltCategory" name="beltCategory" data-grade="categorie">
+                            <option value="">Non renseigné</option>
+                            <option th:each="c : ${beltCategories}" th:value="${c.name()}"
+                                    th:text="${c.label}"
+                                    th:selected="${monitor.beltCategory != null and monitor.beltCategory.name() == c.name()}">Cursus</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="belt">Ceinture</label>
+                        <select id="belt" name="belt" data-grade="ceinture">
+                            <option value="">Aucune</option>
+                            <optgroup label="Enfant" data-grade-groupe="ENFANT">
+                                <option th:each="b : ${beltsEnfant}" th:value="${b.name()}"
+                                        th:text="${b.label}"
+                                        th:selected="${monitor.belt != null and monitor.belt.name() == b.name()}">Ceinture</option>
+                            </optgroup>
+                            <optgroup label="Adulte" data-grade-groupe="ADULTE">
+                                <option th:each="b : ${beltsAdulte}" th:value="${b.name()}"
+                                        th:text="${b.label}"
+                                        th:selected="${monitor.belt != null and monitor.belt.name() == b.name()}">Ceinture</option>
+                            </optgroup>
+                        </select>
+                        <span class="hint" data-grade="rappel"></span>
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-accent" type="submit">Enregistrer le grade</button>
+                </div>
+            </form>
+
+            <p class="hint" style="margin: 12px 0 0">
+                Le grade appartient à la personne : s'il est aussi inscrit comme élève, la même
+                ceinture apparaît sur sa fiche élève, et l'historique des passages est commun.
+            </p>
+        </div>
+    </div>
 
     <!--
       Les autres clubs de la personne. Un moniteur peut encadrer dans plusieurs
