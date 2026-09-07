@@ -51,6 +51,13 @@ public class CashEntryForm {
 
     private String notes;
 
+    /** Communication structuree, IBAN et nom de la contrepartie : ce qui servira au rapprochement. */
+    private String structuredReference;
+
+    private String counterpartyIban;
+
+    private String counterpartyName;
+
     /**
      * Le montant en centimes, ou -1 si la saisie n'est pas un montant.
      *
@@ -95,6 +102,9 @@ public class CashEntryForm {
         form.setPaymentMethod(entry.getPaymentMethod() == null ? "BANQUE" : entry.getPaymentMethod().name());
         form.setDocumentRef(entry.getDocumentRef());
         form.setNotes(entry.getNotes());
+        form.setStructuredReference(entry.getStructuredReference());
+        form.setCounterpartyIban(entry.getCounterpartyIban());
+        form.setCounterpartyName(entry.getCounterpartyName());
         return form;
     }
 }

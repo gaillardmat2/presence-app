@@ -1502,6 +1502,32 @@
           d'un trombone les lignes qui en portent une.
         </p>
 
+        <h3>Faire lire la pi&egrave;ce par l'application</h3>
+        <p>
+          Une fois le fichier choisi, le bouton <strong>Lire la pi&egrave;ce et pr&eacute;-remplir</strong>
+          l'envoie &ecirc;tre lu, et remplit ce qu'il a compris&nbsp;: la date, le montant, le nom du
+          fournisseur, un libell&eacute;, la rubrique, le num&eacute;ro de facture, la communication
+          structur&eacute;e et l'IBAN. Les champs remplis par la lecture sont <strong>surlign&eacute;s</strong>.
+        </p>
+        <ul class="plain">
+          <li><strong>Elle propose, elle ne d&eacute;cide pas.</strong> Rien n'est enregistr&eacute; par la lecture&nbsp;: vous relisez, vous corrigez, puis vous enregistrez. Un montant mal lu et accept&eacute; sans regarder se d&eacute;couvrirait au contr&ocirc;le, un an plus tard.</li>
+          <li><strong>Elle n'&eacute;crase jamais ce que vous avez tap&eacute;.</strong> Un champ d&eacute;j&agrave; rempli est laiss&eacute; tel quel.</li>
+          <li><strong>Elle laisse vide ce qu'elle ne lit pas.</strong> C'est voulu&nbsp;: une date invent&eacute;e mais plausible est plus dangereuse qu'une case vide, parce qu'on la recopie sans la relire.</li>
+          <li><strong>Elle est facultative.</strong> Si le bouton n'appara&icirc;t pas, la lecture n'est pas activ&eacute;e sur ce serveur&nbsp;: la saisie &agrave; la main fonctionne exactement comme avant.</li>
+        </ul>
+        <p class="hint">
+          La pi&egrave;ce quitte le serveur le temps de la lecture, chez Anthropic. Pour des factures
+          de club c'est sans cons&eacute;quence, mais vous devez le savoir plut&ocirc;t que le d&eacute;couvrir.
+        </p>
+
+        <h3>Contrepartie, communication structur&eacute;e, IBAN</h3>
+        <p>
+          Trois champs qui ne servent pas encore &agrave; grand-chose, et qui serviront beaucoup&nbsp;: ce
+          sont eux qui feront correspondre une facture &agrave; sa ligne d'extrait bancaire, bien mieux
+          qu'un montant et une date — qui se ressemblent tous en fin de trimestre. La lecture les
+          remplit quand la pi&egrave;ce les porte. Les laisser vides ne bloque rien.
+        </p>
+
         <div class="callout attention">
           <span class="label">Les pi&egrave;ces ne sont pas dans les sauvegardes</span>
           <p>Une sauvegarde est un fichier compress&eacute; rang&eacute; dans la m&ecirc;me base&nbsp;: y verser les factures de l'ann&eacute;e la ferait grossir du double de leur poids. Le livre se restaure donc <strong>sans</strong> ses pi&egrave;ces. <strong>Gardez vos originaux</strong> — papier ou PDF, comme avant. L'application est un classeur commode, pas l'archive de r&eacute;f&eacute;rence.</p>

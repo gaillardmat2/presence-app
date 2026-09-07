@@ -583,7 +583,9 @@
           <code>V15__laissez_passer.sql</code> crée <code>weekday_pass</code> ;
           <code>V16__modules_et_livre.sql</code> ajoute <code>monitor.active_module</code> et crée
           <code>cash_entry</code> ;
-          <code>V17__piece_justificative.sql</code> cr&eacute;e <code>cash_document</code>.</p>
+          <code>V17__piece_justificative.sql</code> cr&eacute;e <code>cash_document</code> ;
+          <code>V18__references_bancaires.sql</code> ajoute la communication structur&eacute;e, l'IBAN et
+          le nom de la contrepartie sur <code>cash_entry</code>.</p>
           <p>Une règle apprise en chemin : une colonne obligatoire s'ajoute <strong>avec une valeur par défaut</strong>. Sans défaut, la restauration d'une sauvegarde prise avant la migration devient impossible — c'est exactement le cas que <code>RestoreService</code> refuse.</p>
         </div>
 
@@ -1119,6 +1121,30 @@
           <li><strong>La garde vit dans le service.</strong> <code>CashDocumentService.require</code> appelle <code>requireClubAccess</code> sur le club du mouvement&nbsp;: c'est la seule porte vers les octets, et une porte se ferme l&agrave; o&ugrave; elle est.</li>
         </ul>
 
+        <h3>La lecture automatique</h3>
+        <p>
+          <code>DocumentScanService</code> envoie la pi&egrave;ce &agrave; l'API Claude et rend une
+          <code>Proposition</code>. Elle remplit le formulaire&nbsp;; elle n'&eacute;crit rien. C'est ce
+          relecteur humain, pr&eacute;vu par la conception, qui autorise un mod&egrave;le rapide et bon
+          march&eacute;&nbsp;: une facture n'a pas besoin d'un mod&egrave;le de raisonnement, elle a besoin
+          d'&ecirc;tre relue.
+        </p>
+        <ul class="plain">
+          <li><strong>Sans SDK.</strong> <code>HttpClient</code> du JDK et le Jackson que Spring Boot embarque d&eacute;j&agrave;. Un SDK de plus, c'est une version de plus &agrave; suivre pour trois champs JSON.</li>
+          <li><strong>La cl&eacute; et le mod&egrave;le sont des variables d'environnement</strong> — <code>ANTHROPIC_API_KEY</code> et <code>ANTHROPIC_MODEL</code>. Le mod&egrave;le est configurable parce que les identifiants changent plus vite que cette application&nbsp;: le jour o&ugrave; celui-ci dispara&icirc;t, une variable suffit &agrave; en d&eacute;signer un autre, sans recompiler.</li>
+          <li><strong>Facultative de bout en bout.</strong> Sans cl&eacute;, <code>isEnabled()</code> est faux, le bouton n'est pas rendu et la route r&eacute;pond 503. Une comptabilit&eacute; ne doit pas s'arr&ecirc;ter parce qu'un service tiers est indisponible.</li>
+          <li><strong>Chaque valeur est v&eacute;rifi&eacute;e, pas recopi&eacute;e.</strong> Le sens doit &ecirc;tre un <code>CashDirection</code>&nbsp;; la rubrique un <code>CashCategory</code> <em>du bon sens</em>, sinon aucune n'est propos&eacute;e&nbsp;; la date doit se parser et tomber dans une fen&ecirc;tre plausible&nbsp;; l'IBAN doit avoir la forme d'un IBAN. Le mod&egrave;le suit la consigne la plupart du temps, et « la plupart du temps » ne suffit pas pour un champ qui ira en base.</li>
+          <li><strong>La consigne interdit de deviner.</strong> Un champ illisible vaut <code>null</code>. Un mod&egrave;le qui invente une date plausible est plus dangereux qu'un mod&egrave;le qui avoue ne pas l'avoir vue&nbsp;: la premi&egrave;re se recopie sans &ecirc;tre relue.</li>
+          <li><strong>Le fichier monte deux fois</strong> — une pour la lecture, une avec le formulaire. L'alternative, stocker la pi&egrave;ce d&egrave;s la lecture, aurait cr&eacute;&eacute; une pi&egrave;ce orpheline &agrave; chaque lecture abandonn&eacute;e et un ramasse-miettes &agrave; maintenir. Deux mont&eacute;es de quelques centaines de kilooctets co&ucirc;tent moins cher que ce m&eacute;nage.</li>
+          <li><strong>La cl&eacute; n'appara&icirc;t dans aucun message.</strong> Un 401 devient « la cl&eacute; est refus&eacute;e, pr&eacute;venez un administrateur »&nbsp;; le d&eacute;tail va au journal.</li>
+        </ul>
+        <p>
+          <code>V18</code> ajoute &agrave; <code>cash_entry</code> la communication structur&eacute;e, l'IBAN et le
+          nom de la contrepartie. Ils ne servent pas encore&nbsp;: ce sont les cl&eacute;s du rapprochement
+          bancaire &agrave; venir, et la lecture les extrait d&eacute;j&agrave;. Les jeter aujourd'hui obligerait &agrave;
+          redemander demain ce que la pi&egrave;ce disait d&eacute;j&agrave;.
+        </p>
+
         <div class="callout attention">
           <span class="label">Les pi&egrave;ces ne sont pas sauvegard&eacute;es</span>
           <p><code>cash_document</code> est volontairement absente de <code>BackupService.TABLES</code>&nbsp;: une sauvegarde est un JSON compress&eacute; stock&eacute; dans la m&ecirc;me base, et y verser les factures la ferait grossir du double de leur poids — sur une base gratuite plafonn&eacute;e &agrave; un gigaoctet. Le livre se restaure donc sans ses pi&egrave;ces, et la documentation le dit aux utilisateurs plut&ocirc;t que de le leur laisser d&eacute;couvrir. C'est une limite assum&eacute;e, pas un oubli&nbsp;: elle dispara&icirc;tra avec un vrai stockage de fichiers, le jour o&ugrave; il y en aura un.</p>
@@ -1344,6 +1370,8 @@
               <tr><td><code>PRESENCES_BOOTSTRAP_EMAIL</code></td><td>Compte sysadmin initial</td><td><span class="req req-opt">1<sup>er</sup> démarrage</span></td></tr>
               <tr><td><code>PRESENCES_BOOTSTRAP_PASSWORD</code></td><td>Son mot de passe, généré par Render</td><td><span class="req req-opt">1<sup>er</sup> démarrage</span></td></tr>
               <tr><td><code>MAIL_HOST</code> <code>MAIL_PORT</code> <code>MAIL_USER</code> <code>MAIL_PASSWORD</code></td><td>Repli SMTP, inutilisé tant que <code>BREVO_API_KEY</code> est renseignée</td><td><span class="req req-opt">optionnel</span></td></tr>
+              <tr><td><code>ANTHROPIC_API_KEY</code></td><td>Active la lecture automatique des pièces justificatives. Absente, le bouton n'est pas rendu et la saisie manuelle continue</td><td><span class="req req-opt">optionnel</span></td></tr>
+              <tr><td><code>ANTHROPIC_MODEL</code></td><td>Identifiant du modèle appelé pour la lecture. Défaut : <code>claude-haiku-4-5-20251001</code>. Configurable parce que les identifiants changent plus vite que cette application</td><td><span class="req req-opt">optionnel</span></td></tr>
             </tbody>
           </table>
         </div>

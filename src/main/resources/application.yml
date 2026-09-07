@@ -49,6 +49,12 @@ app:
     enabled: false
     from: presences@exemple.fr
     from-name: Presences
+  scan:
+    # Lecture automatique des pieces justificatives par l'API Claude.
+    # Sans cle, la fonction n'existe pas : le bouton disparait de l'ecran.
+    api-key: ${ANTHROPIC_API_KEY:}
+    model: ${ANTHROPIC_MODEL:claude-haiku-4-5-20251001}
+    timeout-seconds: 60
 
 logging:
   level:

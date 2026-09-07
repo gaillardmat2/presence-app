@@ -120,15 +120,52 @@
 
                     <div class="field full">
                         <label for="piece">Joindre la pièce justificative</label>
-                        <input type="file" id="piece" name="piece"
+                        <input type="file" id="piece" name="piece" data-piece
                                accept="application/pdf,image/jpeg,image/png">
                         <span class="hint">
                             La facture, le ticket, l'extrait : un PDF ou une photo, jusqu'à 8 Mo.
                             Les photos sont réduites à l'enregistrement — assez pour rester lisibles,
                             assez peu pour ne pas remplir la base.
                         </span>
+
+                        <!--
+                          Lecture automatique. Le bouton n'apparaît que si le
+                          serveur a une clé : proposer une fonction qui
+                          répondra « non configurée » ne serait pas la proposer.
+                          Il est masqué au départ et le script le révèle — sans
+                          JavaScript, il ne mènerait nulle part.
+                        -->
+                        <div th:if="${lectureDisponible}" style="margin-top: 10px">
+                            <button type="button" class="btn btn-outline btn-sm" data-lire-piece hidden>
+                                Lire la pièce et pré-remplir
+                            </button>
+                            <p class="hint" data-lecture-etat hidden></p>
+                        </div>
+
                         <span class="field-error" th:each="e : ${#fields.globalErrors()}"
                               th:text="${e}">Erreur</span>
+                    </div>
+
+                    <div class="field">
+                        <label for="counterpartyName">Contrepartie</label>
+                        <input type="text" id="counterpartyName" th:field="*{counterpartyName}"
+                               maxlength="120" placeholder="Nom du fournisseur ou du payeur">
+                        <span class="hint">Qui, et non quoi : le libellé dit déjà quoi.</span>
+                    </div>
+
+                    <div class="field">
+                        <label for="structuredReference">Communication structurée</label>
+                        <input type="text" id="structuredReference" th:field="*{structuredReference}"
+                               maxlength="30" placeholder="+++123/4567/89012+++">
+                        <span class="hint">
+                            C'est elle qui reliera ce mouvement à sa ligne d'extrait bancaire.
+                        </span>
+                    </div>
+
+                    <div class="field full">
+                        <label for="counterpartyIban">IBAN de la contrepartie</label>
+                        <input type="text" id="counterpartyIban" th:field="*{counterpartyIban}"
+                               maxlength="40" placeholder="BE68539007547034">
                     </div>
                 </div>
 

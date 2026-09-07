@@ -19,6 +19,9 @@
 #   MAIL_USER         ...
 #   MAIL_PASSWORD     ...
 #   MAIL_FROM         presences@votre-club.fr
+#   ANTHROPIC_API_KEY cle d'API Anthropic : active la lecture automatique des
+#                     pieces justificatives. Absente, la fonction disparait.
+#   ANTHROPIC_MODEL   identifiant du modele appele (defaut : claude-haiku-4-5-20251001)
 spring:
   datasource:
     # Render (comme Heroku, Railway ou Fly) publie une URI libpq du type
@@ -62,6 +65,12 @@ app:
     # de Brevo et les reglages SMTP ci-dessus ne servent plus : Render bloque
     # les ports SMTP 25, 465 et 587 sur ses services gratuits.
     api-key: ${BREVO_API_KEY:}
+  scan:
+    # Lecture automatique des pieces justificatives. Facultative : sans cle,
+    # le bouton disparait et la saisie manuelle continue de fonctionner.
+    api-key: ${ANTHROPIC_API_KEY:}
+    model: ${ANTHROPIC_MODEL:claude-haiku-4-5-20251001}
+    timeout-seconds: ${SCAN_TIMEOUT_SECONDS:60}
 
 presences:
   demo-data: false

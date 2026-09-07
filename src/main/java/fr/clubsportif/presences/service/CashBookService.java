@@ -159,6 +159,9 @@ public class CashBookService {
         entry.setPaymentMethod(methode(form.getPaymentMethod()));
         entry.setDocumentRef(vide(form.getDocumentRef()));
         entry.setNotes(vide(form.getNotes()));
+        entry.setStructuredReference(vide(form.getStructuredReference()));
+        entry.setCounterpartyIban(vide(form.getCounterpartyIban()));
+        entry.setCounterpartyName(vide(form.getCounterpartyName()));
         return repository.save(entry);
     }
 

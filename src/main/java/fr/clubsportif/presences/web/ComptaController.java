@@ -10,6 +10,7 @@ import fr.clubsportif.presences.security.AccessGuard;
 import fr.clubsportif.presences.security.CurrentUser;
 import fr.clubsportif.presences.service.CashBookService;
 import fr.clubsportif.presences.service.CashDocumentService;
+import fr.clubsportif.presences.service.DocumentScanService;
 import fr.clubsportif.presences.service.ClubService;
 import fr.clubsportif.presences.service.ModuleService;
 import fr.clubsportif.presences.web.form.CashEntryForm;
@@ -64,19 +65,22 @@ public class ComptaController {
     private final AccessGuard guard;
     private final ModuleService modules;
     private final CashDocumentService pieces;
+    private final DocumentScanService lecture;
 
     public ComptaController(CashBookService comptabilite,
                             ClubService clubService,
                             CurrentUser currentUser,
                             AccessGuard guard,
                             ModuleService modules,
-                            CashDocumentService pieces) {
+                            CashDocumentService pieces,
+                            DocumentScanService lecture) {
         this.comptabilite = comptabilite;
         this.clubService = clubService;
         this.currentUser = currentUser;
         this.guard = guard;
         this.modules = modules;
         this.pieces = pieces;
+        this.lecture = lecture;
     }
 
     // ------------------------------------------------------------- accueil
@@ -263,6 +267,40 @@ public class ComptaController {
                 .body(document.getContent());
     }
 
+    /**
+     * Lit une piece et propose une saisie, <strong>sans rien enregistrer</strong>.
+     *
+     * <h2>Pourquoi le fichier monte deux fois</h2>
+     * Une fois pour la lecture, une fois avec le formulaire a l'enregistrement.
+     * L'alternative — stocker la piece des la lecture — aurait cree des pieces
+     * orphelines a chaque lecture abandonnee, et un menage a ecrire pour les
+     * ramasser. Deux montees d'un fichier de quelques centaines de kilooctets
+     * coutent moins qu'un ramasse-miettes a maintenir.
+     *
+     * <h2>Elle propose, elle ne decide pas</h2>
+     * La reponse remplit des champs a l'ecran. C'est la personne qui relit et
+     * qui enregistre — une facture mal lue et acceptee en silence se
+     * decouvrirait au controle, un an plus tard.
+     */
+    @PostMapping("/piece/lecture")
+    @org.springframework.web.bind.annotation.ResponseBody
+    public ResponseEntity<?> lirePiece(@RequestParam("piece") MultipartFile piece) {
+        if (!lecture.isEnabled()) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(java.util.Map.of("erreur", "La lecture automatique n'est pas configurée sur ce serveur."));
+        }
+        try {
+            CashDocumentService.Contenu contenu = pieces.lire(piece);
+            if (contenu == null) {
+                return ResponseEntity.badRequest()
+                        .body(java.util.Map.of("erreur", "Choisissez d'abord un fichier."));
+            }
+            return ResponseEntity.ok(lecture.lire(contenu));
+        } catch (CashDocumentService.InvalidDocumentException | DocumentScanService.ScanException e) {
+            return ResponseEntity.badRequest().body(java.util.Map.of("erreur", e.getMessage()));
+        }
+    }
+
     @PostMapping("/piece/{documentId}/supprimer")
     public String supprimerPiece(@PathVariable Long documentId, RedirectAttributes redirect) {
         CashDocument document = pieces.require(documentId);
@@ -295,6 +333,9 @@ public class ComptaController {
         model.addAttribute("existant", existant);
         model.addAttribute("moduleEnAttente", null);
         model.addAttribute("pieces", existant == null ? List.of() : pieces.of(existant.getId()));
+        // Sans cle d'API, le bouton de lecture n'apparait pas : proposer une
+        // fonction qui repondra « non configuree » ne serait pas la proposer.
+        model.addAttribute("lectureDisponible", lecture.isEnabled());
     }
 
     /** Les clubs dont la personne peut voir la comptabilite. */

@@ -65,6 +65,25 @@ public class CashEntry {
     @Column(length = 500)
     private String notes;
 
+    /**
+     * La communication structuree belge, telle qu'elle est lue sur la piece.
+     * Stockee sans normalisation : c'est le rapprochement bancaire qui
+     * comparera, et il saura ignorer les separateurs.
+     */
+    @Column(name = "structured_reference", length = 30)
+    private String structuredReference;
+
+    /** L'IBAN d'en face : le fournisseur sur une facture, le membre sur un versement. */
+    @Column(name = "counterparty_iban", length = 40)
+    private String counterpartyIban;
+
+    /**
+     * Le nom d'en face. Le libelle raconte ce qui a ete achete ; celui-ci nomme
+     * QUI — et c'est ce que l'extrait bancaire donnera de son cote.
+     */
+    @Column(name = "counterparty_name", length = 120)
+    private String counterpartyName;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 

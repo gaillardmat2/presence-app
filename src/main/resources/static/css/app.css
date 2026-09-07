@@ -803,6 +803,17 @@ td.actions { text-align: right; white-space: nowrap; }
 .piece-taille { flex: none; font-size: 12px; color: var(--faint); }
 .piece-trombone { margin-left: 6px; font-size: 13px; }
 
+/* Un champ rempli par la lecture automatique. Le surlignage n'est pas
+   decoratif : il dit exactement quoi relire avant d'enregistrer. Il ne
+   s'efface pas a la frappe — un champ corrige a la main reste un champ que la
+   lecture avait touche, et c'est ce qu'on veut savoir. */
+.champ-lu {
+    border-color: var(--accent) !important;
+    background: var(--accent-dark) !important;
+}
+
+.lecture-erreur { color: var(--danger-soft); }
+
 /* Les deux documents, presentes cote a cote. */
 
 .doc-list { display: grid; grid-template-columns: 1fr; gap: 12px; }
