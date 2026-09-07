@@ -771,6 +771,20 @@ td.actions { text-align: right; white-space: nowrap; }
 .status-group-correction .status-btn { border-color: var(--warn); }
 .status-group-correction .status-btn:hover { background: var(--warn-bg); }
 
+/* Les deux documents, presentes cote a cote. */
+
+.doc-list { display: grid; grid-template-columns: 1fr; gap: 12px; }
+
+.doc-for {
+    margin: 0 0 10px;
+    font-size: 11px; letter-spacing: 0.09em; text-transform: uppercase;
+    color: var(--accent); font-weight: 600;
+}
+
+@media (min-width: 760px) {
+    .doc-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 /* Ecran de choix du module : deux portes, cote a cote, de meme taille — aucune
    n'est presentee comme la bonne. */
 

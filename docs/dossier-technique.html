@@ -441,6 +441,8 @@
         <li><a href="#modele">Modèle de données</a></li>
         <li><a href="#regles">Règles métier</a></li>
         <li><a href="#clubs">Clubs multiples</a></li>
+        <li><a href="#modules">Les deux modules</a></li>
+        <li><a href="#comptabilite">Comptabilité</a></li>
         <li><a href="#securite">Sécurité et rôles</a></li>
         <li><a href="#stats">Statistiques</a></li>
         <li><a href="#comptes">Comptes et jetons</a></li>
@@ -449,6 +451,7 @@
         <li><a href="#sans-groupe">Comptes sans groupe</a></li>
         <li><a href="#journal">Journal de compte</a></li>
         <li><a href="#sauvegardes">Export et sauvegardes</a></li>
+        <li><a href="#documentation">La documentation embarquée</a></li>
         <li><a href="#deploiement">Déploiement</a></li>
         <li><a href="#local">Développement local</a></li>
         <li><a href="#decisions">Journal des décisions</a></li>
@@ -492,9 +495,9 @@
         <div class="layers">
           <div><code>domain/</code><p>Entités JPA et énumérations. Les règles qui appartiennent à une donnée vivent ici : <code>Student.isContactComplete()</code>, <code>AttendanceStatus.isCountsAsPresent()</code>.</p></div>
           <div><code>repository/</code><p>Interfaces Spring Data, une par entité.</p></div>
-          <div><code>service/</code><p>Règles métier : <code>AttendanceService</code>, <code>AlertService</code>, <code>AccountService</code>, <code>SessionCalendar</code>, <code>SettingsService</code>, <code>BackupService</code>, <code>RestoreService</code>, <code>DeletionService</code>, <code>MailService</code>, <code>AccountJournal</code>.</p></div>
+          <div><code>service/</code><p>Règles métier : <code>AttendanceService</code>, <code>AlertService</code>, <code>AccountService</code>, <code>SessionCalendar</code>, <code>SettingsService</code>, <code>BackupService</code>, <code>RestoreService</code>, <code>DeletionService</code>, <code>MailService</code>, <code>AccountJournal</code>, <code>PersonService</code>, <code>WeekdayPassService</code>, <code>PayrollExportService</code>, <code>XlsxWriter</code>, <code>CashBookService</code>.</p></div>
           <div><code>security/</code><p><code>AccessGuard</code> centralise <em>toutes</em> les règles d'accès, <code>CurrentUser</code> expose le moniteur connecté.</p></div>
-          <div><code>web/</code><p>Contrôleurs moniteur : appel, élèves, alertes, registre, disponibilités.</p></div>
+          <div><code>web/</code><p>Contrôleurs moniteur : appel, élèves, alertes, registre, disponibilités, plus <code>ComptaController</code> (le livre), <code>ModuleSwitchController</code> (le choix de module) et <code>HelpController</code> (la documentation).</p></div>
           <div><code>web/admin/</code><p>Contrôleurs d'administration, tous sous <code>/admin</code>.</p></div>
           <div><code>config/</code><p><code>SecurityConfig</code>, <code>AppProperties</code>, <code>DataInitializer</code>.</p></div>
         </div>
@@ -558,6 +561,11 @@
               <tr><td><code>PasswordResetToken</code></td><td>Lien de réinitialisation</td><td>Rattaché à un moniteur</td></tr>
               <tr><td><code>MonitorPhoto</code></td><td>Photo de profil</td><td>Table dediee, cle primaire partagee avec <code>monitor</code>, sans relation JPA</td></tr>
               <tr><td><code>AccountEvent</code></td><td>Ligne du journal de compte</td><td>Référence un moniteur par identifiant, sans relation JPA</td></tr>
+              <tr><td><code>Person</code></td><td>L'identité, détachée des fiches</td><td>Nom, date de naissance, coordonnées, <strong>catégorie et grade</strong> ; référencée par <code>Monitor</code> et <code>Student</code></td></tr>
+              <tr><td><code>BeltChange</code></td><td>Passage de grade</td><td>Personne, ancien et nouveau grade, date, auteur — l'historique, jamais écrasé</td></tr>
+              <tr><td><code>WeekdayPass</code></td><td>Laissez-passer daté</td><td>Moniteur × groupe × <strong>date</strong>, unique ; demandé par le moniteur, accordé par un admin du club</td></tr>
+              <tr><td><code>StudentPhoto</code></td><td>Photo d'un élève</td><td>Même mécanique que <code>MonitorPhoto</code> ; lecture gardée par <code>requireStudentAccess</code></td></tr>
+              <tr><td><code>CashEntry</code></td><td>Ligne du livre comptable</td><td>Club, sens, rubrique légale, date, montant <strong>en centimes</strong>, moyen, pièce justificative</td></tr>
               <tr><td><code>SystemSetting</code></td><td>Paramètre global</td><td>Clé / valeur, modifiable par le sysadmin</td></tr>
             </tbody>
           </table>
@@ -565,7 +573,15 @@
 
         <div class="callout attention">
           <span class="label">Migrations</span>
-          <p>En production, le schéma vient de <code>db/migration/V1__schema.sql</code> et Hibernate se contente de le <strong>valider</strong> (<code>ddl-auto: validate</code>). Toute modification d'entité doit donc s'accompagner d'une nouvelle migration, sinon le démarrage échoue. <code>V2__photo_de_profil.sql</code> ajoute <code>monitor.photo_updated_at</code> et la table <code>monitor_photo</code> ; <code>V3__statistiques_tous_groupes.sql</code> ajoute <code>monitor.stats_all_groups</code> ; <code>V4__journal_de_compte.sql</code> crée la table <code>account_event</code> ; <code>V5__notifications_vues.sql</code> ajoute <code>monitor.notifications_seen_at</code> ; <code>V6__clubs_multiples.sql</code> sort le rattachement de <code>monitor</code> pour le porter dans <code>club_membership</code> ; <code>V7__sauvegardes.sql</code> crée la table <code>backup</code> ; <code>V8__temps_preste.sql</code> ajoute <code>monitor_attendance.minutes</code> ; <code>V9__jours_d_entrainement.sql</code> ajoute <code>training_days</code> sur <code>training_group</code>, <code>student</code> et <code>club_membership</code> ; <code>V10__photo_eleve.sql</code> crée <code>student_photo</code>.</p>
+          <p>En production, le schéma vient de <code>db/migration/V1__schema.sql</code> et Hibernate se contente de le <strong>valider</strong> (<code>ddl-auto: validate</code>). Toute modification d'entité doit donc s'accompagner d'une nouvelle migration, sinon le démarrage échoue. <code>V2__photo_de_profil.sql</code> ajoute <code>monitor.photo_updated_at</code> et la table <code>monitor_photo</code> ; <code>V3__statistiques_tous_groupes.sql</code> ajoute <code>monitor.stats_all_groups</code> ; <code>V4__journal_de_compte.sql</code> crée la table <code>account_event</code> ; <code>V5__notifications_vues.sql</code> ajoute <code>monitor.notifications_seen_at</code> ; <code>V6__clubs_multiples.sql</code> sort le rattachement de <code>monitor</code> pour le porter dans <code>club_membership</code> ; <code>V7__sauvegardes.sql</code> crée la table <code>backup</code> ; <code>V8__temps_preste.sql</code> ajoute <code>monitor_attendance.minutes</code> ; <code>V9__jours_d_entrainement.sql</code> ajoute <code>training_days</code> sur <code>training_group</code>, <code>student</code> et <code>club_membership</code> ; <code>V10__photo_eleve.sql</code> crée <code>student_photo</code> ;
+          <code>V11__jours_du_club.sql</code> porte les jours de cours et les deux pistes d'élèves
+          sur <code>club</code> ; <code>V12__personne.sql</code> crée <code>person</code> et la
+          rattache aux fiches ; <code>V13__grades.sql</code> pose les grades et
+          <code>belt_change</code> ; <code>V14__grade_de_la_personne.sql</code> déplace le grade sur
+          la personne et ajoute <code>club.black_belt_days</code> ;
+          <code>V15__laissez_passer.sql</code> crée <code>weekday_pass</code> ;
+          <code>V16__modules_et_livre.sql</code> ajoute <code>monitor.active_module</code> et crée
+          <code>cash_entry</code>.</p>
           <p>Une règle apprise en chemin : une colonne obligatoire s'ajoute <strong>avec une valeur par défaut</strong>. Sans défaut, la restauration d'une sauvegarde prise avant la migration devient impossible — c'est exactement le cas que <code>RestoreService</code> refuse.</p>
         </div>
 
@@ -990,6 +1006,93 @@
         </p>
       </section>
 
+      <section id="modules">
+        <h2 class="section">Les deux modules</h2>
+        <p class="section-note"><code>AppModule</code>, <code>ModuleSwitchController</code>, <code>monitor.active_module</code>.</p>
+
+        <p>
+          L'application en abrite deux : <strong>Présences</strong> et
+          <strong>Comptabilité</strong>. Ce ne sont pas deux menus mais deux métiers, avec deux
+          publics et deux rythmes. Les fondre dans une seule barre de navigation aurait donné un
+          menu que personne ne lit en entier ; les séparer en deux applications déployées aurait
+          dupliqué comptes, clubs et droits. Un module est donc une <em>vue</em> sur le même
+          domaine, choisie à l'entrée et changée depuis l'en-tête.
+        </p>
+
+        <p>
+          <code>AppModule</code> porte le libellé, la description et l'accueil de chacun.
+          <code>MonitorPrincipal.getModules()</code> dit lesquels sont ouverts : Présences pour tout
+          le monde, Comptabilité pour <code>isAdminSomewhere()</code>. Un moniteur ordinaire n'a
+          donc ni page de choix ni bouton de bascule — et l'adresse <code>/compta/**</code> lui est
+          fermée par la configuration de sécurité, pas seulement masquée.
+        </p>
+
+        <div class="callout">
+          <span class="label">Le module est retenu sur le compte, pas en session</span>
+          <p>Comme <code>active_club_id</code>, et pour la même raison : <code>AccountChangeFilter</code> recharge le moniteur par identifiant, <strong>sans accès à la session</strong>, et doit reconstruire le même contexte. Retenu en session, le module serait perdu à la première reconnexion — et un trésorier retomberait chaque matin sur la feuille d'appel. La colonne est un <code>varchar</code> lu par <code>AppModule.parse</code> plutôt qu'une énumération mappée : une valeur devenue inconnue rend « aucun module choisi » au lieu d'empêcher le compte de se charger.</p>
+        </div>
+
+        <div class="callout attention">
+          <span class="label">Le module entre dans <code>outdated()</code>, et ce n'est pas décoratif</span>
+          <p>La bascule dépose <code>SELF_SWITCH_ATTRIBUTE</code> en session pour que le rafraîchissement du principal se fasse <em>en silence</em> — la personne sait ce qu'elle vient de faire. Mais ce marqueur n'est consommé que si <code>AccountChangeFilter.outdated()</code> juge le principal périmé. Sans le module dans cette comparaison, le marqueur restait en session et étouffait le <strong>prochain vrai</strong> changement de droits, celui-là qu'il faut annoncer. Le module ne donne aucun droit et figure pourtant dans la liste : c'est le prix de la cohérence entre les deux mécanismes.</p>
+        </div>
+
+        <p>
+          <code>HomeController</code> lit le module <strong>sur la fiche</strong> et non sur le
+          principal : juste après une bascule, la session porte encore l'ancien choix. Module
+          <code>COMPTABILITE</code> : redirection vers <code>/compta</code>. Aucun module choisi et
+          la comptabilité ouverte : la page de choix. Sinon, le comportement d'avant.
+          <code>GlobalModelAdvice</code> expose <code>comptaSide</code>, déduit du chemin — c'est la
+          page affichée qui fait foi, pas le dernier choix enregistré.
+        </p>
+      </section>
+
+      <section id="comptabilite">
+        <h2 class="section">Comptabilité</h2>
+        <p class="section-note">Comptabilité simplifiée d'ASBL belge : le livre des recettes et dépenses.</p>
+
+        <p>
+          Une petite ASBL — sous les seuils de cinq travailleurs, 391 000 € de recettes et
+          1 562 000 € de patrimoine — tient une comptabilité simplifiée : un <strong>livre des
+          recettes et dépenses</strong> et un <strong>état du patrimoine</strong> conformes aux
+          modèles de l'arrêté royal, déposés au greffe. Au-delà, c'est la partie double et un dépôt
+          à la BNB. Le livre est implémenté ; l'état du patrimoine ne l'est pas encore.
+        </p>
+
+        <h3>Trois décisions de modèle</h3>
+        <ul class="plain">
+          <li><strong>Les montants sont des entiers, en centimes.</strong> Un montant en virgule flottante finit toujours par afficher 12,299999 dans un total, et une comptabilité qui ne tombe pas juste n'est pas une comptabilité. <code>CashEntry.format</code> est le seul endroit qui met la virgule.</li>
+          <li><strong>Le signe est porté par le sens, jamais par le montant.</strong> <code>amount_cents</code> est toujours positif ; <code>getSignedCents()</code> le nie sur une dépense. Un nombre négatif stocké dans un livre est une faute de saisie qui ne se voit qu'à la totalisation.</li>
+          <li><strong>Les rubriques sont une énumération du code, pas une table.</strong> <code>CashCategory</code> reprend les huit rubriques du modèle légal. Les rendre paramétrables aurait permis de tenir un livre qu'on ne peut pas déposer, et le club ne s'en serait aperçu qu'au moment du dépôt. Le libellé libre de chaque ligne porte le détail.</li>
+        </ul>
+
+        <p>
+          <code>CashBookService</code> lit et écrit ; chaque appel passe par
+          <code>AccessGuard.requireClubAccess</code>. <code>ComptaController</code> résout le club
+          <em>avant</em> toute lecture — celui demandé s'il est accessible, le club actif sinon — et
+          refuse un identifiant inaccessible plutôt que de le remplacer en silence : la personne
+          doit savoir qu'elle regarde un autre livre. L'exercice est l'année civile ; un exercice
+          décalé se traitera le jour où un club en aura un.
+        </p>
+
+        <div class="callout">
+          <span class="label">Pourquoi la suppression existe</span>
+          <p>Un livre ne se rature pas, dit la tradition. Mais un club de trente membres saisit ses lignes à la main, et une ligne saisie deux fois doit pouvoir partir : la refuser aurait fait naître l'usage de la « ligne d'annulation à zéro », plus difficile à relire qu'une correction franche. La suppression suit les mêmes droits que la saisie, et passe par la confirmation en page.</p>
+        </div>
+
+        <div class="callout attention">
+          <span class="label">Ce que le livre a changé ailleurs</span>
+          <p><code>cash_entry</code> entre dans <code>BackupService.TABLES</code> — après <code>monitor</code>, dont il référence l'auteur — et dans la remise à zéro. Et <code>ClubService.deleteClub</code> refuse désormais un club dont le livre n'est pas vide : sans cette question, la clé étrangère aurait répondu à notre place, en SQL brut et sur un écran d'erreur.</p>
+        </div>
+
+        <p>
+          Prochaine étape : les <strong>cotisations</strong>, rattachées à une
+          <code>Person</code> — donc valables qu'elle soit élève, monitrice ou les deux — et
+          alimentant le livre en recettes de rubrique <code>COTISATIONS</code>. Puis l'état du
+          patrimoine et l'export de l'état annuel.
+        </p>
+      </section>
+
       <section id="securite">
         <h2 class="section">Sécurité et rôles</h2>
         <p class="section-note">Authentification par formulaire, autorisation centralisée dans <code>AccessGuard</code>.</p>
@@ -999,8 +1102,8 @@
             <thead><tr><th scope="col">Rôle</th><th scope="col">Portée</th><th scope="col">URL protégées</th></tr></thead>
             <tbody>
               <tr><td><code>MONITOR</code></td><td>Son groupe</td><td>Tout sauf <code>/admin/**</code></td></tr>
-              <tr><td><code>CLUB_ADMIN</code></td><td>Son club</td><td><code>/admin/**</code></td></tr>
-              <tr><td><code>SYSADMIN</code></td><td>Tous les clubs</td><td><code>/admin/**</code> et <code>/admin/systeme/**</code></td></tr>
+              <tr><td><code>CLUB_ADMIN</code></td><td>Son club</td><td><code>/admin/**</code> et <code>/compta/**</code></td></tr>
+              <tr><td><code>SYSADMIN</code></td><td>Tous les clubs</td><td><code>/admin/**</code>, <code>/compta/**</code> et <code>/admin/systeme/**</code></td></tr>
               <tr><td><code>stats_all_groups</code></td><td>Lecture des statistiques du club</td><td>Designation, pas un role : aucun autre droit</td></tr>
             </tbody>
           </table>
@@ -1008,8 +1111,11 @@
 
         <p>
           La configuration Spring Security ne fait que le gros œuvre : <code>/admin/systeme/**</code>
-          exige <code>SYSADMIN</code>, <code>/admin/**</code> exige un rôle administrateur, le reste
-          exige d'être authentifié. Le contrôle fin — « ce groupe est-il le mien ? », « ce club est-il
+          exige <code>SYSADMIN</code>, <code>/admin/**</code> et <code>/compta/**</code> exigent un
+          rôle administrateur, le reste exige d'être authentifié. La comptabilité est affaire de
+          gestion, pas d'encadrement : elle suit donc les mêmes rôles que l'administration, et le
+          <em>club</em> concerné se vérifie dans le contrôleur — une URL ne sait pas de quel club on
+          parle. Le contrôle fin — « ce groupe est-il le mien ? », « ce club est-il
           le mien ? » — appartient à <code>AccessGuard</code>, appelé explicitement par les contrôleurs.
         </p>
 
@@ -1555,6 +1661,37 @@
         </div>
       </section>
 
+      <section id="documentation">
+        <h2 class="section">La documentation embarquée</h2>
+        <p class="section-note">Ce document et le guide du moniteur sont servis par l'application, sur <code>/docs/</code>.</p>
+
+        <p>
+          Les deux documents vivaient dans <code>docs/</code>, à s'échanger par courriel ou à
+          retrouver dans un lien reçu un jour — autant dire qu'ils n'étaient lus que par ceux qui
+          savaient déjà où chercher. Ils sont désormais atteignables depuis la barre du haut, par
+          l'icône <strong>livre ouvert</strong>, à côté de la cloche : la question qui les rend
+          utiles se pose en plein appel, pas devant une boîte mail.
+        </p>
+
+        <h3>Une seule copie, trois endroits qui doivent tenir ensemble</h3>
+        <ul class="plain">
+          <li><strong><code>pom.xml</code></strong> déclare un <code>&lt;resource&gt;</code> qui recopie <code>docs/*.html</code> et <code>docs/*.pdf</code> dans <code>static/docs</code> à la compilation. Déclarer une ressource écrase la valeur par défaut : les deux entrées du parent Spring Boot pour <code>src/main/resources</code>, filtrage des <code>application*.yml</code> compris, sont recopiées mot pour mot juste au-dessus. Les oublier viderait l'application de ses gabarits.</li>
+          <li><strong><code>Dockerfile</code></strong> copie <code>docs/</code> dans l'image de compilation. Il ne copiait que <code>pom.xml</code> et <code>src</code> : sans cette ligne, la production aurait servi un lien « Documentation » vide, <em>sans qu'aucune étape n'échoue</em>.</li>
+          <li><strong>La compilation GitHub</strong> vérifie que le jar contient bien les deux pages. Maven ignore en silence un répertoire de ressources absent ; cette vérification transforme cet oubli discret en compilation rouge.</li>
+        </ul>
+
+        <div class="callout attention">
+          <span class="label">La règle de mise à jour</span>
+          <p>Ces pages décrivent le comportement réel de l'application : elles se relisent à <strong>chaque livraison</strong>, au même titre que le code. Trois changements l'imposent absolument — une règle métier qui bouge, une règle d'accès qui bouge, une variable d'environnement ajoutée ou renommée — mais la liste des entités, le catalogue des migrations et le journal des décisions se démodent tout aussi vite, et plus discrètement : personne ne remarque une table manquante dans un tableau de référence avant d'en avoir besoin.</p>
+        </div>
+
+        <p>
+          <code>HelpController</code> ne sert que la page de présentation <code>/aide</code> : les
+          fichiers eux-mêmes sont des ressources statiques. Cette page dit lequel des deux ouvrir,
+          ce qu'un répertoire de fichiers ne dit pas.
+        </p>
+      </section>
+
       <section id="deploiement">
         <h2 class="section">Déploiement</h2>
         <p class="section-note">Render lit <code>render.yaml</code> à la racine et construit l'image Docker.</p>
@@ -1616,6 +1753,22 @@ mvn spring-boot:run
         <p class="section-note">Ce qui a été tranché, et pourquoi — pour ne pas refaire les mêmes essais.</p>
 
         <div class="log">
+          <div>
+            <h4>Deux modules dans une application plutôt que deux applications</h4>
+            <p>Présences et Comptabilité partagent comptes, clubs, personnes et droits. Deux déploiements auraient dupliqué tout cela, et fait diverger les deux copies au premier changement de rôle. Un module est donc une vue sur le même domaine, choisie à l'entrée et retenue sur le compte — au prix d'une barre de bascule que seuls les gérants voient.</p>
+          </div>
+          <div>
+            <h4>Comptabilité simplifiée plutôt que partie double</h4>
+            <p>La loi belge n'impose la partie double qu'au-delà des seuils de la petite ASBL, très loin devant un club de trente membres. Un livre des recettes et dépenses est ce que le greffe attend, et ce qu'un trésorier bénévole peut tenir. Ajouter des comptes et des contreparties aurait compliqué chaque saisie sans rien apporter à l'état annuel.</p>
+          </div>
+          <div>
+            <h4>Rubriques comptables figées dans le code</h4>
+            <p>L'état annuel reprend les huit rubriques du modèle légal telles quelles. Une table paramétrable aurait permis de tenir un livre indéposable, et le club ne s'en serait aperçu qu'au dépôt. Le libellé libre de chaque ligne porte le détail que les rubriques ne disent pas.</p>
+          </div>
+          <div>
+            <h4>Documentation embarquée dans l'application</h4>
+            <p>Un document qu'il faut se faire envoyer n'est pas lu. Le pom recopie <code>docs/</code> dans les ressources statiques, l'en-tête y mène : une seule copie dans le dépôt, à un clic de l'écran où la question se pose.</p>
+          </div>
           <div>
             <h4>PWA Thymeleaf plutôt qu'API + front séparé</h4>
             <p>Un seul projet à construire, déployer et maintenir. L'installation sur téléphone passe par le manifeste et un service worker, sans store ni build front.</p>
@@ -1714,9 +1867,17 @@ mvn spring-boot:run
             fournisseur lent ralentit l'utilisateur. Un <code>@Async</code> avec une file simple suffirait.
           </li>
           <li>
-            <strong>Erreur 500 à l'ouverture d'une fiche club.</strong> Signalée en test, non reproduite
-            à la lecture du code. Le message d'erreur du serveur est nécessaire pour trancher : sans
-            lui, toute correction serait une conjecture.
+            <strong>Corrigé — erreur 500 à l'ouverture d'une fiche club.</strong> Le message du
+            serveur a tranché ce que la lecture du code n'avait pas su voir :
+            <code>T(TrainingDays).ALLOWED</code> passé en <em>argument de fragment</em>, où l'accès
+            aux classes statiques est interdit — licite dans un <code>th:text</code> ordinaire, d'où
+            la confusion. Trois écrans étaient tombés pour des raisons voisines : virgules et
+            apostrophes échappées dans une liste d'arguments, elle aussi découpée avant évaluation.
+            La règle qui en sort : <strong>seules des expressions simples franchissent les
+            parenthèses d'un fragment</strong> ; libellés et aides s'écrivent dans la page
+            appelante. Le symptôme trompeur mérite d'être noté : Thymeleaf rend progressivement, les
+            en-têtes sont déjà partis, et l'échec produit une <em>page tronquée</em> — d'où le
+            « bouton de validation qui n'apparaît pas », signalé comme un bogue de formulaire.
           </li>
           <li>
             <strong>Jeu de démonstration daté.</strong> Les groupes d'exemple (« Dauphins », « Bassin »)
@@ -1726,6 +1887,9 @@ mvn spring-boot:run
 
         <h3>Évolutions naturelles</h3>
         <ul class="plain">
+          <li>Les <strong>cotisations</strong> rattachées à une <code>Person</code>, alimentant le livre en recettes de rubrique <code>COTISATIONS</code> : conçues avec le livre, livrées après lui.</li>
+          <li>L'<strong>état du patrimoine</strong> et l'export de l'état annuel. Les rubriques sont connues — immeubles, machines, mobilier et matériel roulant, stocks, créances, placements de trésorerie, valeurs disponibles, autres avoirs ; dettes financières, fournisseurs, envers les membres, fiscales et sociales, autres dettes — et le solde d'ouverture au 1<sup>er</sup> janvier, aujourd'hui absent, y trouvera sa place.</li>
+          <li>Un <strong>exercice comptable décalé</strong> : aujourd'hui l'exercice est l'année civile, en dur dans <code>ComptaController</code>.</li>
           <li>Un moniteur dans plusieurs groupes <em>du même club</em> : aujourd'hui <code>ClubMembership</code> en porte un seul, par choix. Il faudrait passer le groupe en relation multiple sur l'adhésion, et ajuster <code>AccessGuard</code>.</li>
           <li>Notifications poussées sur téléphone, en complément de la pop-up et de l'e-mail.</li>
           <li><strong>Copie de la sauvegarde par e-mail.</strong> C'est la seule exposition qui reste : les sauvegardes vivent dans la base qu'elles protègent. Contre un effacement accidentel elles fonctionnent ; contre la perte de la base, non.</li>

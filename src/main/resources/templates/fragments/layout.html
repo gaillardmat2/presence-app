@@ -74,6 +74,20 @@
             <span class="hide-mobile" th:text="${adminSide} ? 'Vue moniteur' : 'Administration'">Administration</span>
         </a>
 
+        <!--
+          La documentation. Un livre ouvert, à côté de la cloche : la question
+          « comment on fait, déjà ? » se pose pendant l'appel, pas devant une
+          boîte mail où l'on chercherait un lien reçu un jour.
+        -->
+        <a class="icon-button" href="/aide" title="Documentation">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 6.5C10.5 5.2 8.6 4.6 6 4.6a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1c2.6 0 4.5.6 6 1.9"></path>
+                <path d="M12 6.5c1.5-1.3 3.4-1.9 6-1.9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1c-2.6 0-4.5.6-6 1.9"></path>
+                <path d="M12 6.5v13"></path>
+            </svg>
+        </a>
+
         <a class="icon-button" href="/alertes" title="Notifications">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9"
                  stroke-linecap="round" stroke-linejoin="round">

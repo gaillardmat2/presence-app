@@ -12,6 +12,14 @@ COPY pom.xml .
 RUN mvn -B -q dependency:go-offline
 
 COPY src ./src
+
+# La documentation part avec l'application : le pom recopie docs/ dans
+# static/docs a la compilation, et l'application la sert sur /docs/....
+# L'oublier ici ne casserait rien — Maven ignore en silence un repertoire de
+# ressources absent — et la production se retrouverait avec un lien
+# « Documentation » qui ne mene nulle part. C'est pourquoi cette ligne existe.
+COPY docs ./docs
+
 RUN mvn -B -q clean package -DskipTests
 
 # --- etape 2 : execution ---------------------------------------------------

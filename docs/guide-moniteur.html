@@ -636,6 +636,7 @@
         <li><a href="#telephone">Installer sur téléphone</a></li>
         <li><a href="#sans-groupe">Si vous n'avez pas de groupe</a></li>
         <li><a href="#roles">Qui voit quoi</a></li>
+        <li><a href="#modules">Les deux applications</a></li>
         <li><a href="#appel">Faire l'appel</a></li>
         <li><a href="#ma-presence">Déclarer sa présence</a></li>
         <li><a href="#profil">Mon profil et ma photo</a></li>
@@ -644,6 +645,7 @@
         <li><a href="#registre">Consulter le registre</a></li>
         <li><a href="#statistiques">Les statistiques</a></li>
         <li><a href="#admin">L'administration</a></li>
+        <li><a href="#comptabilite">La comptabilit&eacute;</a></li>
         <li><a href="#limites">Limites du prototype</a></li>
       </ol>
     </nav>
@@ -676,6 +678,11 @@
         <div class="callout">
           <span class="label">Lien expiré</span>
           <p>Si votre lien d'activation a expiré, ne recommencez pas la procédure vous-même : demandez à un administrateur de vous en renvoyer un depuis l'administration.</p>
+        </div>
+
+        <div class="callout">
+          <span class="label">Ce guide est dans l'application</span>
+          <p>L'icône <strong>livre ouvert</strong>, en haut de l'écran à côté de la cloche, ouvre la documentation : ce guide et le dossier technique, en page web ou en PDF. Il n'y a donc rien à conserver ni à se faire renvoyer — la question « comment on fait, déjà&nbsp;? » se pose pendant l'appel, et la réponse est à un clic de là.</p>
         </div>
       </section>
 
@@ -802,6 +809,30 @@
         <div class="callout">
           <span class="label">Règle importante</span>
           <p>Même en tant qu'administrateur, <strong>hors de l'interface d'administration vous restez limité à votre propre groupe</strong>. Pour intervenir sur un autre groupe, passez par le menu Administration.</p>
+        </div>
+      </section>
+
+      <section id="modules">
+        <h2 class="section">Les deux applications</h2>
+        <p class="section-note">Visible seulement pour les g&eacute;rants de club et les administrateurs syst&egrave;me.</p>
+
+        <p>
+          L'application en abrite deux&nbsp;: <strong>Pr&eacute;sences</strong> — appels, &eacute;l&egrave;ves,
+          statistiques — et <strong>Comptabilit&eacute;</strong>. Ce ne sont pas deux menus mais deux
+          m&eacute;tiers&nbsp;: on ouvre l'un avant un cours, l'autre en fin de trimestre, et jamais dans
+          le m&ecirc;me &eacute;tat d'esprit. Les fondre dans une seule barre de navigation aurait donn&eacute; un
+          menu que personne ne lit en entier.
+        </p>
+
+        <ol class="steps">
+          <li><p>&Agrave; la premi&egrave;re connexion, une page vous demande <strong>par o&ugrave; commencer</strong>. Deux portes de m&ecirc;me taille&nbsp;: aucune n'est pr&eacute;sent&eacute;e comme la bonne.</p></li>
+          <li><p>Votre choix est <strong>retenu sur votre compte</strong>. Vous ne reverrez plus cette page&nbsp;: la prochaine connexion vous d&eacute;pose directement dans l'application choisie, m&ecirc;me depuis un autre appareil.</p></li>
+          <li><p>Pour passer de l'une &agrave; l'autre, les <strong>deux boutons</strong> sous la barre du haut, &agrave; c&ocirc;t&eacute; du s&eacute;lecteur de club. Le bouton actif est colori&eacute;&nbsp;: on lit o&ugrave; l'on est autant que l&agrave; o&ugrave; l'on peut aller.</p></li>
+        </ol>
+
+        <div class="callout">
+          <span class="label">Un moniteur ne voit rien de tout cela</span>
+          <p>Qui n'administre aucun club n'a ni page de choix ni bouton de bascule&nbsp;: il entre directement dans Pr&eacute;sences, comme avant. La comptabilit&eacute; ne lui est pas seulement masqu&eacute;e dans le menu — son adresse lui est ferm&eacute;e.</p>
         </div>
       </section>
 
@@ -1432,6 +1463,53 @@
 
       </section>
 
+      <section id="comptabilite">
+        <h2 class="section">La comptabilit&eacute;</h2>
+        <p class="section-note">Application <code>Comptabilit&eacute;</code> — g&eacute;rants de club et administrateurs syst&egrave;me, pour leurs clubs.</p>
+
+        <p>
+          Une petite ASBL belge tient une <strong>comptabilit&eacute; simplifi&eacute;e</strong>&nbsp;: un livre des
+          recettes et d&eacute;penses selon le mod&egrave;le l&eacute;gal, et un &eacute;tat du patrimoine. C'est le livre
+          qui est ici. Il n'a ni compte ni contrepartie &agrave; &eacute;quilibrer&nbsp;: chaque ligne est une
+          entr&eacute;e ou une sortie d'argent, dat&eacute;e, class&eacute;e, justifi&eacute;e par une pi&egrave;ce.
+        </p>
+
+        <h3>Inscrire un mouvement</h3>
+        <ol class="steps">
+          <li><p>Bouton <strong>Recette</strong> ou <strong>D&eacute;pense</strong>, en haut du livre. Le montant reste toujours positif&nbsp;: c'est le sens qui porte le signe. Un nombre n&eacute;gatif dans un livre est une faute de saisie qui ne se voit qu'&agrave; la totalisation.</p></li>
+          <li><p>Date, <strong>libell&eacute;</strong> — ce que la ligne dira &agrave; qui la relira dans un an, sans le reste du dossier — et montant. La virgule et le point passent tous les deux.</p></li>
+          <li><p><strong>Rubrique</strong>&nbsp;: cotisations, dons et legs, subsides, autres recettes&nbsp;; marchandises, r&eacute;mun&eacute;rations, services et biens divers, autres d&eacute;penses.</p></li>
+          <li><p><strong>Banque</strong> ou <strong>caisse</strong>, et la r&eacute;f&eacute;rence de la pi&egrave;ce justificative — facultative, mais c'est elle qu'on cherche un an plus tard.</p></li>
+        </ol>
+
+        <div class="callout">
+          <span class="label">Les rubriques ne se renomment pas</span>
+          <p>L'&eacute;tat annuel d&eacute;pos&eacute; au greffe reprend ces rubriques <strong>telles quelles</strong>&nbsp;: elles ne sont pas une pr&eacute;sentation mais une forme impos&eacute;e. Les rendre modifiables aurait permis de tenir un livre qu'on ne peut pas d&eacute;poser, et le club ne s'en serait aper&ccedil;u qu'au moment du d&eacute;p&ocirc;t. Le <em>libell&eacute;</em>, lui, est libre&nbsp;: c'est l&agrave; que va le d&eacute;tail.</p>
+        </div>
+
+        <h3>Les deux &eacute;crans</h3>
+        <div class="screens">
+          <div>
+            <code>Tableau de bord</code>
+            <p>Recettes, d&eacute;penses et r&eacute;sultat de l'exercice, la ventilation par rubrique — rubriques &agrave; z&eacute;ro comprises, comme sur le formulaire — et la r&eacute;partition entre banque et caisse.</p>
+          </div>
+          <div>
+            <code>Livre</code>
+            <p>Toutes les lignes de l'exercice, dans l'ordre o&ugrave; elles ont &eacute;t&eacute; inscrites, avec les totaux en pied de tableau. C'est le document que l'on relit avant de d&eacute;poser.</p>
+          </div>
+        </div>
+
+        <div class="callout">
+          <span class="label">Corriger plut&ocirc;t que supprimer</span>
+          <p>Un mouvement se modifie&nbsp;: date, montant, rubrique, tout se reprend. La suppression existe pour la ligne <strong>saisie deux fois</strong> — la refuser aurait fait na&icirc;tre l'usage de la « ligne d'annulation &agrave; z&eacute;ro », plus difficile &agrave; relire qu'une correction franche. Elle est d&eacute;finitive et demande une confirmation.</p>
+        </div>
+
+        <div class="callout">
+          <span class="label">Ce qui n'y est pas encore</span>
+          <p>L'exercice est l'<strong>ann&eacute;e civile</strong>. Les soldes affich&eacute;s sont ceux des <em>mouvements</em> de l'exercice, sans le solde d'ouverture au 1<sup>er</sup> janvier&nbsp;: celui-l&agrave; entrera dans l'<strong>&eacute;tat du patrimoine</strong>, qui reste &agrave; &eacute;crire. Les <strong>cotisations</strong> rattach&eacute;es aux personnes, qui alimenteront le livre toutes seules, arrivent ensuite.</p>
+        </div>
+      </section>
+
       <section id="limites">
         <h2 class="section">Limites du prototype</h2>
         <p class="section-note">À connaître avant de tester, pour ne pas signaler comme bogue ce qui est un choix.</p>
@@ -1444,6 +1522,8 @@
           <li>Les notifications sont <strong>dans l'application et par e-mail</strong>. Pas de notification poussée sur le téléphone.</li>
           <li>La saisie hors ligne n'est pas enregistrée : il faut du réseau pour valider un appel.</li>
           <li>Le serveur gratuit s'endort après une période d'inactivité : premier accès lent.</li>
+          <li>La comptabilité est un <strong>livre des recettes et dépenses</strong>, pas de la partie double. L'état du patrimoine et l'export de l'état annuel restent à écrire.</li>
+          <li>L'exercice comptable est l'<strong>année civile</strong>. Un exercice décalé n'est pas géré.</li>
           <li>Les sauvegardes vivent <strong>dans la même base</strong> que les données. Elles protègent d'un effacement accidentel — le cas visé — mais pas d'une perte de la base elle-même. La copie par e-mail, qui sortira de ce panier unique, reste à faire.</li>
         </ul>
 

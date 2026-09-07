@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Documentation')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+
+    <div class="page-head">
+        <div>
+            <div class="overline">Documentation</div>
+            <h1>Les deux documents</h1>
+            <div class="subtitle">
+                Ils décrivent l'application telle qu'elle fonctionne aujourd'hui, et sont
+                mis à jour à chaque livraison.
+            </div>
+        </div>
+    </div>
+
+    <div class="doc-list">
+
+        <div class="card">
+            <div class="card-head">Guide du moniteur</div>
+            <div class="card-body">
+                <p class="doc-for">Pour tout le monde : moniteurs, responsables, gérants de club.</p>
+                <p style="margin: 0 0 16px; font-size: 14px; color: var(--text-second); line-height: 1.6">
+                    Activer son compte, installer l'application sur son téléphone, faire l'appel,
+                    déclarer sa présence, tenir les fiches d'élèves et les grades, traiter les
+                    alertes, lire le registre et les statistiques. C'est le document à lire en
+                    premier, et le seul dont on ait besoin pour prendre un cours.
+                </p>
+                <div class="form-actions" style="margin: 0">
+                    <a class="btn btn-accent" href="/docs/guide-moniteur.html" target="_blank"
+                       rel="noopener">Ouvrir le guide</a>
+                    <a class="btn btn-outline" href="/docs/guide-moniteur.pdf" target="_blank"
+                       rel="noopener">Version PDF</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-head">Dossier technique</div>
+            <div class="card-body">
+                <p class="doc-for">Pour qui reprend le code ou administre le système.</p>
+                <p style="margin: 0 0 16px; font-size: 14px; color: var(--text-second); line-height: 1.6">
+                    Pile technique, structure du code, modèle de données, règles métier et règles
+                    d'accès, variables d'environnement, envoi des e-mails, déploiement, journal des
+                    décisions et dettes assumées. Rien n'y est secret, mais tout y est précis :
+                    c'est le document qu'on lit avant de modifier quelque chose.
+                </p>
+                <div class="form-actions" style="margin: 0">
+                    <a class="btn btn-outline" href="/docs/dossier-technique.html" target="_blank"
+                       rel="noopener">Ouvrir le dossier</a>
+                    <a class="btn btn-ghost" href="/docs/dossier-technique.pdf" target="_blank"
+                       rel="noopener">Version PDF</a>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="card section">
+        <div class="card-body">
+            <p class="hint" style="margin: 0">
+                Ces pages sont embarquées dans l'application : elles suivent la version en ligne,
+                et il n'y a rien à télécharger ni à se transmettre. Si une explication ne
+                correspond plus à ce que vous voyez à l'écran, c'est un défaut de la
+                documentation — signalez-le, elle sera corrigée avec le reste.
+            </p>
+        </div>
+    </div>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

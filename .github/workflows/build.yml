@@ -28,6 +28,15 @@ jobs:
       - name: Compilation et tests
         run: mvn -B clean verify
 
+      # Maven ignore en silence un repertoire de ressources absent : si docs/
+      # disparaissait, ou si le Dockerfile cessait de le copier, la production
+      # servirait un lien « Documentation » vide sans que rien n'echoue. Cette
+      # verification transforme cet oubli discret en compilation rouge.
+      - name: La documentation est bien embarquee
+        run: |
+          jar tf target/presences-*.jar | grep -q 'BOOT-INF/classes/static/docs/guide-moniteur.html'
+          jar tf target/presences-*.jar | grep -q 'BOOT-INF/classes/static/docs/dossier-technique.html'
+
       - name: Conservation du jar
         if: success()
         uses: actions/upload-artifact@v4
