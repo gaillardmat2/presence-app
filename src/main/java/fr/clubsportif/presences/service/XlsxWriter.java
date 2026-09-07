@@ -335,7 +335,7 @@ public final class XlsxWriter {
      * Les caracteres interdits dans un nom d'onglet, et la limite de trente et
      * un caracteres, viennent du format lui-meme.
      */
-    private static String nettoyerNom(String nom) {
+    static String nettoyerNom(String nom) {
         String propre = (nom == null || nom.isBlank() ? "Feuille" : nom)
                 .replaceAll("[\\[\\]:*?/\\\\]", " ").trim();
         return propre.length() > 31 ? propre.substring(0, 31) : propre;

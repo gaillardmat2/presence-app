@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Extrait importé')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{compta/nav :: nav('banque')}"></nav>
+
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${club.displayName}">Club</div>
+            <h1 th:text="${extrait.fileName}">extrait.coda</h1>
+            <div class="subtitle">
+                <span th:text="${extrait.format.label}">CODA</span> ·
+                <span th:text="${extrait.lineCount}">0</span> ligne(s) ·
+                importé le <span th:text="${#temporals.format(extrait.importedAt, 'dd/MM/yyyy à HH:mm')}">date</span>
+            </div>
+        </div>
+        <div class="page-actions">
+            <a class="btn btn-outline" th:href="@{/compta/banque(club=${club.id})}">Retour à la banque</a>
+        </div>
+    </div>
+
+    <!--
+      Relire ce qui vient d'être importé, tout de suite : c'est le moment où un
+      décalage de colonnes se voit — des montants tous à zéro, des dates
+      identiques, des contreparties vides. Passé ce moment, il faudrait le
+      découvrir au rapprochement.
+    -->
+    <div class="card section">
+        <div class="card-head">Ce qui a été inscrit</div>
+        <div class="card-body">
+            <p class="hint" style="margin: 0 0 14px">
+                Parcourez ces lignes maintenant. Des montants tous nuls, des dates identiques ou des
+                contreparties vides signalent un fichier mal lu — supprimez alors l'extrait et
+                réimportez-le dans l'autre format.
+            </p>
+
+            <div class="empty" th:if="${lignes.isEmpty()}">
+                Aucune ligne n'a été inscrite : toutes étaient déjà présentes.
+            </div>
+
+            <div class="table-wrap" th:unless="${lignes.isEmpty()}">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Date valeur</th>
+                        <th>Contrepartie</th>
+                        <th>Communication</th>
+                        <th style="text-align: right">Entrée</th>
+                        <th style="text-align: right">Sortie</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="l : ${lignes}">
+                        <td th:text="${#temporals.format(l.valueDate, 'dd/MM/yyyy')}">01/01/2026</td>
+                        <td>
+                            <span th:text="${l.counterpartyName != null} ? ${l.counterpartyName} : '—'">—</span>
+                            <div class="hint" th:if="${l.counterpartyIban != null}" th:text="${l.counterpartyIban}">IBAN</div>
+                        </td>
+                        <td>
+                            <span th:text="${l.communication != null} ? ${l.communication} : '—'">—</span>
+                            <div class="hint" th:if="${l.structuredReference != null}"
+                                 th:text="'+++' + ${l.structuredReference} + '+++'">structurée</div>
+                        </td>
+                        <td class="num montant-recette" style="text-align: right"
+                            th:text="${l.credit} ? ${l.amountLabel} : ''"></td>
+                        <td class="num montant-depense" style="text-align: right"
+                            th:text="${l.credit} ? '' : ${l.amountLabel}"></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card section">
+        <div class="card-head">Supprimer cet import</div>
+        <div class="card-body">
+            <p class="hint" style="margin: 0 0 14px">
+                Supprime l'extrait et toutes ses lignes. C'est ce qu'il faut faire pour un fichier
+                mal lu, ou déposé sur le mauvais club. Refusé dès qu'une ligne a été rapprochée
+                d'un mouvement du livre : effacer défairait ce travail en silence.
+            </p>
+            <form method="post" th:action="@{'/compta/banque/extrait/' + ${extrait.id} + '/supprimer'}"
+                  data-confirmer="Supprimer cet extrait et ses lignes ? Cette action est définitive.">
+                <button class="btn btn-danger-outline" type="submit">Supprimer l'extrait</button>
+            </form>
+        </div>
+    </div>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

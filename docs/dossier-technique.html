@@ -566,6 +566,8 @@
               <tr><td><code>WeekdayPass</code></td><td>Laissez-passer daté</td><td>Moniteur × groupe × <strong>date</strong>, unique ; demandé par le moniteur, accordé par un admin du club</td></tr>
               <tr><td><code>StudentPhoto</code></td><td>Photo d'un élève</td><td>Même mécanique que <code>MonitorPhoto</code> ; lecture gardée par <code>requireStudentAccess</code></td></tr>
               <tr><td><code>CashEntry</code></td><td>Ligne du livre comptable</td><td>Club, sens, rubrique légale, date, montant <strong>en centimes</strong>, moyen, pièce justificative</td></tr>
+              <tr><td><code>BankStatement</code></td><td>Un extrait importé</td><td>Le dépôt, pas les lignes : c'est ce qui permet de défaire un import</td></tr>
+              <tr><td><code>BankTransaction</code></td><td>Une ligne d'extrait</td><td>Montant <strong>signé</strong> (la source est la banque) ; empreinte unique par club ; rapprochement vers <code>CashEntry</code></td></tr>
               <tr><td><code>CashDocument</code></td><td>Pi&egrave;ce justificative d'un mouvement</td><td>Plusieurs par mouvement ; octets en <code>bytea</code> ; <code>on delete cascade</code> ; hors sauvegarde</td></tr>
               <tr><td><code>SystemSetting</code></td><td>Paramètre global</td><td>Clé / valeur, modifiable par le sysadmin</td></tr>
             </tbody>
@@ -585,7 +587,9 @@
           <code>cash_entry</code> ;
           <code>V17__piece_justificative.sql</code> cr&eacute;e <code>cash_document</code> ;
           <code>V18__references_bancaires.sql</code> ajoute la communication structur&eacute;e, l'IBAN et
-          le nom de la contrepartie sur <code>cash_entry</code>.</p>
+          le nom de la contrepartie sur <code>cash_entry</code> ;
+          <code>V19__banque.sql</code> ajoute l'IBAN du club et cree <code>bank_statement</code> et
+          <code>bank_transaction</code>.</p>
           <p>Une règle apprise en chemin : une colonne obligatoire s'ajoute <strong>avec une valeur par défaut</strong>. Sans défaut, la restauration d'une sauvegarde prise avant la migration devient impossible — c'est exactement le cas que <code>RestoreService</code> refuse.</p>
         </div>
 
@@ -1154,6 +1158,39 @@
           <span class="label">Ce que le livre a chang&eacute; ailleurs</span>
           <p><code>cash_entry</code> entre dans <code>BackupService.TABLES</code> — après <code>monitor</code>, dont il référence l'auteur — et dans la remise à zéro. Et <code>ClubService.deleteClub</code> refuse désormais un club dont le livre n'est pas vide : sans cette question, la clé étrangère aurait répondu à notre place, en SQL brut et sur un écran d'erreur.</p>
         </div>
+
+        <h3>La banque : import et rapprochement</h3>
+        <p>
+          <code>V19</code> pose l'IBAN du club, la table des extraits importés
+          (<code>bank_statement</code>) et leurs lignes (<code>bank_transaction</code>).
+          Deux lecteurs : <code>CodaParser</code> et <code>BankCsvParser</code>.
+        </p>
+        <ul class="plain">
+          <li><strong>Le CODA est lu par positions nommées, et <em>testées</em>.</strong> Un décalage d'un caractère ne casse rien : il transforme un montant en un autre montant, tout aussi plausible. <code>CodaParserTest</code> construit ses enregistrements position par position à partir de la norme ; si une constante bouge, il tombe. C'est le seul garde-fou possible contre une erreur qu'aucune relecture ne rattrape.</li>
+          <li><strong>La troisième décimale est arrondie, pas tronquée.</strong> La norme compte en millièmes. En euros la troisième décimale vaut toujours zéro ; le jour où elle ne vaudrait pas zéro, tronquer ferait disparaître de l'argent sans que rien ne le signale.</li>
+          <li><strong>Le CSV reconnaît les colonnes par leur nom, pas par leur position</strong>, sur un dictionnaire de synonymes en français, néerlandais et anglais : une colonne ajoutée au milieu ne décale alors rien. Il détecte le séparateur, respecte les guillemets, et lit aussi bien « 1.234,56 » que « 1234.56 » en tranchant sur le dernier séparateur rencontré. Sans colonne de date ou de montant, il refuse <strong>en nommant les en-têtes qu'il a vus</strong> — c'est ce qui permet d'ajouter le synonyme manquant en une ligne.</li>
+          <li><strong>Le format est déclaré, pas deviné.</strong> Un CSV pris pour un CODA rendrait des lignes vides plutôt qu'une erreur.</li>
+          <li><strong>L'import est un objet, pas un événement.</strong> Chaque fichier laisse une ligne dans <code>bank_statement</code>, et l'écran qui suit l'import montre ce qui vient d'être inscrit : c'est là qu'un décalage de colonnes se voit. Un extrait se supprime, sauf dès qu'une de ses lignes est rapprochée — effacer déferait alors un travail de vérification, en silence.</li>
+          <li><strong>Les doublons sont ignorés, pas fatals.</strong> <code>MouvementBancaire.empreinte()</code> fabrique une clé à partir de la date, du montant, de l'IBAN et de la communication, unique par club. Aucune banque ne garantit d'identifiant stable ; les extraits, eux, se chevauchent par nature.</li>
+          <li><strong>L'encodage est deviné dans le bon sens.</strong> Lecture en UTF-8, repli en ISO-8859-1 si le résultat contient le caractère de remplacement, BOM retiré — sans quoi le premier en-tête du CSV ne serait pas reconnu, et « Dupont Frères » deviendrait du charabia dans tout le livre.</li>
+        </ul>
+        <p>
+          Les colonnes <code>matched_entry_id</code>, <code>matched_at</code> et
+          <code>matched_by_id</code> existent déjà et restent vides : l'écran de rapprochement
+          n'aura pas à migrer la table qu'il vient de remplir.
+        </p>
+
+        <h3>Sortir l'exercice</h3>
+        <p>
+          <code>ExerciceExportService</code> produit un classeur à trois onglets — état annuel dans
+          la forme du modèle légal, livre ligne à ligne, mouvements bancaires — avec
+          <code>XlsxWriter</code>, sans dépendance ajoutée. Chaque montant y est un
+          <strong>nombre</strong> et non un texte : un classeur dont les montants sont des chaînes
+          ne s'additionne pas, et le premier geste du destinataire est justement d'additionner.
+          L'écran <code>/compta/exercice/imprimer</code> donne la même chose en HTML, avec une
+          feuille de style d'impression qui retire la navigation, repasse en noir sur blanc et pose
+          un saut de page avant le livre.
+        </p>
 
         <p>
           Prochaine étape : les <strong>cotisations</strong>, rattachées à une

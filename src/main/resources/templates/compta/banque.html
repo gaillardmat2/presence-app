@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Banque')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{compta/nav :: nav('banque')}"></nav>
+
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${club.displayName}">Club</div>
+            <h1>Banque</h1>
+            <div class="subtitle">
+                Les extraits du compte, importés pour être confrontés au livre.
+            </div>
+        </div>
+    </div>
+
+    <form th:replace="~{compta/nav :: filtres('/compta/banque')}"></form>
+
+    <!-- Sans IBAN sur la fiche du club, on peut importer, mais rien ne dit
+         que le fichier concerne bien ce club-là. -->
+    <div class="card section" th:if="${club.iban == null}">
+        <div class="card-body">
+            <p class="hint" style="margin: 0">
+                Ce club n'a pas encore de <strong>numéro de compte</strong> enregistré. L'import
+                fonctionne quand même, mais rien ne vérifiera qu'un fichier déposé ici concerne
+                bien ce club. Ajoutez-le sur
+                <a th:href="@{'/admin/clubs/' + ${club.id}}">la fiche du club</a>.
+            </p>
+        </div>
+    </div>
+
+    <div class="card section">
+        <div class="card-head">Importer un extrait</div>
+        <div class="card-body">
+            <form method="post" th:action="@{/compta/banque/importer}" enctype="multipart/form-data">
+                <input type="hidden" name="club" th:value="${club.id}">
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="format">Format du fichier</label>
+                        <select id="format" name="format">
+                            <option th:each="f : ${formats}" th:value="${f.name()}"
+                                    th:text="${f.label} + ' — ' + ${f.description}">CODA</option>
+                        </select>
+                        <span class="hint">
+                            Le format est déclaré, pas deviné : un CSV pris pour un CODA rendrait
+                            des lignes vides plutôt qu'une erreur.
+                        </span>
+                    </div>
+                    <div class="field">
+                        <label for="fichier">Fichier</label>
+                        <input type="file" id="fichier" name="fichier" accept=".coda,.cod,.csv,.txt,text/csv">
+                        <span class="hint">Téléchargeable depuis l'espace en ligne de la banque.</span>
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-accent" type="submit">Importer</button>
+                </div>
+            </form>
+            <p class="hint" style="margin: 14px 0 0">
+                Une ligne déjà présente est ignorée : les extraits se chevauchent par nature, et
+                importer « le mois » recouvre les derniers jours du précédent.
+            </p>
+        </div>
+    </div>
+
+    <div class="card section">
+        <div class="card-head">Extraits importés</div>
+        <div class="card-body">
+            <div class="empty" th:if="${extraits.isEmpty()}">
+                Aucun extrait importé pour ce club.
+            </div>
+            <div class="table-wrap" th:unless="${extraits.isEmpty()}">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Importé le</th>
+                        <th>Fichier</th>
+                        <th>Format</th>
+                        <th style="text-align: right">Lignes</th>
+                        <th></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="e : ${extraits}">
+                        <td th:text="${#temporals.format(e.importedAt, 'dd/MM/yyyy HH:mm')}">01/01/2026</td>
+                        <td><a th:href="@{'/compta/banque/extrait/' + ${e.id}}" th:text="${e.fileName}">extrait.coda</a></td>
+                        <td th:text="${e.format.label}">CODA</td>
+                        <td class="num" style="text-align: right" th:text="${e.lineCount}">0</td>
+                        <td class="actions">
+                            <a class="btn btn-outline btn-sm" th:href="@{'/compta/banque/extrait/' + ${e.id}}">Voir</a>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card section">
+        <div class="card-head">Mouvements du compte — exercice <span th:text="${annee}">2026</span></div>
+        <div class="card-body">
+            <div class="empty" th:if="${lignes.isEmpty()}">
+                Aucun mouvement bancaire pour cet exercice.
+            </div>
+            <div class="table-wrap" th:unless="${lignes.isEmpty()}">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Date valeur</th>
+                        <th>Contrepartie</th>
+                        <th>Communication</th>
+                        <th style="text-align: right">Entrée</th>
+                        <th style="text-align: right">Sortie</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="l : ${lignes}">
+                        <td th:text="${#temporals.format(l.valueDate, 'dd/MM/yyyy')}">01/01/2026</td>
+                        <td>
+                            <span th:text="${l.counterpartyName != null} ? ${l.counterpartyName} : '—'">—</span>
+                            <div class="hint" th:if="${l.counterpartyIban != null}" th:text="${l.counterpartyIban}">IBAN</div>
+                        </td>
+                        <td>
+                            <span th:text="${l.communication != null} ? ${l.communication} : '—'">—</span>
+                            <div class="hint" th:if="${l.structuredReference != null}"
+                                 th:text="'+++' + ${l.structuredReference} + '+++'">structurée</div>
+                        </td>
+                        <td class="num montant-recette" style="text-align: right"
+                            th:text="${l.credit} ? ${l.amountLabel} : ''"></td>
+                        <td class="num montant-depense" style="text-align: right"
+                            th:text="${l.credit} ? '' : ${l.amountLabel}"></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="hint" style="margin: 14px 0 0">
+                Le rapprochement — dire quelle facture correspond à quelle ligne — arrive à la
+                prochaine étape. La communication structurée et l'IBAN, déjà lus ici, sont ce qui
+                le rendra fiable.
+            </p>
+        </div>
+    </div>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

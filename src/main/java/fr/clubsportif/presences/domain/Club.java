@@ -30,6 +30,17 @@ public class Club {
     @Column(length = 120)
     private String city;
 
+    /**
+     * Le compte du club. Il identifie les extraits qui le concernent :
+     * importer un CODA dans le mauvais club est le genre d'erreur qu'on ne voit
+     * qu'au moment du depot des comptes.
+     */
+    @Column(length = 40)
+    private String iban;
+
+    @Column(name = "bank_name", length = 80)
+    private String bankName;
+
     @Column(name = "contact_email", length = 180)
     private String contactEmail;
 

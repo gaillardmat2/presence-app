@@ -1555,6 +1555,43 @@
           <p>Un mouvement se modifie&nbsp;: date, montant, rubrique, tout se reprend. La suppression existe pour la ligne <strong>saisie deux fois</strong> — la refuser aurait fait na&icirc;tre l'usage de la « ligne d'annulation &agrave; z&eacute;ro », plus difficile &agrave; relire qu'une correction franche. Elle est d&eacute;finitive et demande une confirmation.</p>
         </div>
 
+        <h3>La banque</h3>
+        <p>
+          L'onglet <strong>Banque</strong> importe les extraits du compte, t&eacute;l&eacute;chargeables depuis
+          l'espace en ligne de la banque. Deux formats&nbsp;:
+        </p>
+        <ul class="plain">
+          <li><strong>CODA</strong> — le format standard belge, propos&eacute; par Belfius, BNP&nbsp;Paribas Fortis, ING et KBC. C'est le plus fiable&nbsp;: ses positions sont fix&eacute;es par la norme, identiques d'une banque &agrave; l'autre.</li>
+          <li><strong>CSV</strong> — l'export courant. Il d&eacute;pend de la banque qui l'a produit&nbsp;; l'application reconna&icirc;t les colonnes par leur nom, en trois langues. Si elle n'y arrive pas, elle <strong>&eacute;crit les en-t&ecirc;tes qu'elle a lus</strong>, ce qui permet de corriger au lieu de deviner.</li>
+        </ul>
+        <p>
+          Le format est <strong>d&eacute;clar&eacute;</strong>, pas devin&eacute;&nbsp;: un CSV pris pour un CODA rendrait des
+          lignes vides plut&ocirc;t qu'une erreur. Apr&egrave;s l'import, l'&eacute;cran montre ce qui vient d'&ecirc;tre
+          inscrit&nbsp;: <strong>parcourez-le tout de suite</strong>. Des montants tous nuls, des dates
+          identiques ou des contreparties vides signalent un fichier mal lu — l'extrait se supprime
+          alors d'un geste, et se r&eacute;importe dans l'autre format.
+        </p>
+        <p>
+          Une ligne d&eacute;j&agrave; pr&eacute;sente est <strong>ignor&eacute;e</strong>, et l'import dit combien il en a saut&eacute;.
+          Les extraits se chevauchent par nature&nbsp;: t&eacute;l&eacute;charger « le mois » recouvre les derniers
+          jours du pr&eacute;c&eacute;dent, et refuser tout le fichier pour cela serait absurde.
+        </p>
+        <p class="hint">
+          Pensez &agrave; renseigner le <strong>num&eacute;ro de compte</strong> du club sur sa fiche
+          (Administration &rarr; Clubs)&nbsp;: c'est lui qui dira, plus tard, qu'un extrait d&eacute;pos&eacute; ici
+          concerne bien ce club.
+        </p>
+
+        <h3>Sortir l'exercice</h3>
+        <p>
+          L'onglet <strong>Exercice</strong> pr&eacute;sente l'&eacute;tat des recettes et d&eacute;penses dans la forme du
+          mod&egrave;le l&eacute;gal, suivi du livre complet. Deux boutons&nbsp;: <strong>Imprimer</strong>, qui sort une
+          feuille propre — sans barre de navigation ni fond sombre, et le livre sur une nouvelle
+          page — et <strong>Exporter (.xlsx)</strong>, qui donne un classeur &agrave; trois onglets&nbsp;: &eacute;tat
+          annuel, livre, banque. Les montants y sont des <em>nombres</em>, pas du texte&nbsp;: le premier
+          geste de celui qui re&ccedil;oit le fichier est d'additionner.
+        </p>
+
         <div class="callout">
           <span class="label">Ce qui n'y est pas encore</span>
           <p>L'exercice est l'<strong>ann&eacute;e civile</strong>. Les soldes affich&eacute;s sont ceux des <em>mouvements</em> de l'exercice, sans le solde d'ouverture au 1<sup>er</sup> janvier&nbsp;: celui-l&agrave; entrera dans l'<strong>&eacute;tat du patrimoine</strong>, qui reste &agrave; &eacute;crire. Les <strong>cotisations</strong> rattach&eacute;es aux personnes, qui alimenteront le livre toutes seules, arrivent ensuite.</p>

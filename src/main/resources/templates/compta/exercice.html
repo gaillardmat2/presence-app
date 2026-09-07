@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Exercice comptable')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{compta/nav :: nav('exercice')}"></nav>
+
+    <div class="page-head no-print">
+        <div>
+            <div class="overline" th:text="${club.displayName}">Club</div>
+            <h1>Exercice <span th:text="${annee}">2026</span></h1>
+            <div class="subtitle">
+                L'état des recettes et dépenses, à imprimer ou à exporter.
+            </div>
+        </div>
+        <div class="page-actions">
+            <button class="btn btn-accent" type="button" onclick="window.print()">Imprimer</button>
+            <a class="btn btn-outline"
+               th:href="@{/compta/exercice.xlsx(club=${club.id}, annee=${annee})}">Exporter (.xlsx)</a>
+        </div>
+    </div>
+
+    <form th:replace="~{compta/nav :: filtres('/compta/exercice/imprimer')}"></form>
+
+    <!-- La feuille imprimée : elle porte son propre en-tête, puisque la barre
+         du haut et les onglets ne s'impriment pas. -->
+    <div class="feuille">
+
+        <header class="feuille-tete">
+            <h2 th:text="${club.displayName}">Club</h2>
+            <p>
+                État des recettes et dépenses — exercice <strong th:text="${annee}">2026</strong>
+                (année civile)
+            </p>
+            <p class="feuille-note">
+                Comptabilité simplifiée d'ASBL. Édité le
+                <span th:text="${#temporals.format(editeLe, 'dd/MM/yyyy')}">date</span>.
+            </p>
+        </header>
+
+        <h3>Recettes</h3>
+        <div class="table-wrap">
+            <table>
+                <tbody>
+                <tr th:each="l : ${recettes}">
+                    <td th:text="${l.libelle}">Rubrique</td>
+                    <td class="num" style="text-align: right; width: 140px" th:text="${l.montant}">0,00</td>
+                </tr>
+                <tr>
+                    <td><strong>Total des recettes</strong></td>
+                    <td class="num montant-recette" style="text-align: right" th:text="${totaux.recettes}">0,00</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h3>Dépenses</h3>
+        <div class="table-wrap">
+            <table>
+                <tbody>
+                <tr th:each="l : ${depenses}">
+                    <td th:text="${l.libelle}">Rubrique</td>
+                    <td class="num" style="text-align: right; width: 140px" th:text="${l.montant}">0,00</td>
+                </tr>
+                <tr>
+                    <td><strong>Total des dépenses</strong></td>
+                    <td class="num montant-depense" style="text-align: right" th:text="${totaux.depenses}">0,00</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h3>Résultat</h3>
+        <div class="table-wrap">
+            <table>
+                <tbody>
+                <tr>
+                    <td><strong th:text="${totaux.deficit} ? 'Déficit de l’exercice' : 'Boni de l’exercice'">Résultat</strong></td>
+                    <td class="num" style="text-align: right; width: 140px"
+                        th:classappend="${totaux.deficit} ? 'montant-depense' : 'montant-recette'"
+                        th:text="${totaux.solde}">0,00</td>
+                </tr>
+                <tr>
+                    <td>dont mouvements sur le compte bancaire</td>
+                    <td class="num" style="text-align: right" th:text="${totaux.banque}">0,00</td>
+                </tr>
+                <tr>
+                    <td>dont mouvements en caisse</td>
+                    <td class="num" style="text-align: right" th:text="${totaux.caisse}">0,00</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <p class="feuille-note">
+            Les soldes ci-dessus sont ceux des <strong>mouvements</strong> de l'exercice. Le solde
+            d'ouverture au 1<sup>er</sup> janvier relève de l'état du patrimoine, qui se dépose
+            séparément et n'est pas encore établi par cette application.
+        </p>
+
+        <h3 class="saut-de-page">Livre des recettes et dépenses</h3>
+        <div class="empty" th:if="${mouvements.isEmpty()}">
+            Aucun mouvement inscrit pour cet exercice.
+        </div>
+        <div class="table-wrap" th:unless="${mouvements.isEmpty()}">
+            <table>
+                <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Libellé</th>
+                    <th>Rubrique</th>
+                    <th>Pièce</th>
+                    <th style="text-align: right">Recette</th>
+                    <th style="text-align: right">Dépense</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="m : ${mouvements}">
+                    <td th:text="${#temporals.format(m.entryDate, 'dd/MM/yyyy')}">01/01/2026</td>
+                    <td th:text="${m.label}">Libellé</td>
+                    <td th:text="${m.category.label}">Rubrique</td>
+                    <td th:text="${m.documentRef != null} ? ${m.documentRef} : '—'">—</td>
+                    <td class="num" style="text-align: right"
+                        th:text="${m.direction.name() == 'RECETTE'} ? ${m.amountLabel} : ''"></td>
+                    <td class="num" style="text-align: right"
+                        th:text="${m.direction.name() == 'DEPENSE'} ? ${m.amountLabel} : ''"></td>
+                </tr>
+                </tbody>
+                <tfoot>
+                <tr>
+                    <td colspan="4" style="text-align: right"><strong>Totaux</strong></td>
+                    <td class="num" style="text-align: right" th:text="${totaux.recettes}">0,00</td>
+                    <td class="num" style="text-align: right" th:text="${totaux.depenses}">0,00</td>
+                </tr>
+                </tfoot>
+            </table>
+        </div>
+
+    </div>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

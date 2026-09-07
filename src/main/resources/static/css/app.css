@@ -898,3 +898,41 @@ td.actions { text-align: right; white-space: nowrap; }
 @media (max-width: 759px) {
     .hide-mobile { display: none !important; }
 }
+
+/* --------------------------------------------------- exercice a imprimer */
+
+.feuille { margin-top: 4px; }
+
+.feuille-tete { margin-bottom: 22px; }
+.feuille-tete h2 { font-family: var(--cond); font-size: 30px; margin: 0 0 6px; letter-spacing: 0.01em; }
+.feuille-tete p { margin: 0 0 4px; font-size: 14px; color: var(--text-second); }
+
+.feuille-note { font-size: 12px; color: var(--faint); line-height: 1.6; margin: 14px 0 0; }
+
+.feuille h3 {
+    font-family: var(--cond); font-size: 20px; letter-spacing: 0.02em;
+    margin: 26px 0 10px;
+}
+
+/* L'impression : on ne garde que la feuille. La barre du haut, les onglets et
+   les boutons ne racontent rien sur du papier, et le fond sombre viderait une
+   cartouche pour rien. */
+@media print {
+    body { background: #fff !important; color: #000 !important; }
+    .topbar, .context-bar, .admin-nav, .bottomnav, .flash-zone,
+    .no-print, .account-notice, .modal-backdrop { display: none !important; }
+    .container { padding: 0 !important; max-width: none !important; }
+
+    .feuille-tete h2, .feuille h3 { color: #000 !important; }
+    .feuille-tete p, .feuille-note { color: #333 !important; }
+
+    .table-wrap { border: 1px solid #999 !important; border-radius: 0 !important; }
+    table { background: #fff !important; }
+    thead th { background: #eee !important; color: #000 !important; }
+    tbody td { border-top: 1px solid #ccc !important; color: #000 !important; }
+    .montant-recette, .montant-depense { color: #000 !important; }
+
+    /* Le livre commence sur une nouvelle page : l'état annuel se lit seul, et
+       c'est lui qu'on dépose. */
+    .saut-de-page { break-before: page; }
+}

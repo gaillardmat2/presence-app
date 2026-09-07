@@ -143,10 +143,28 @@ public class ClubService {
         groupRepository.delete(group);
     }
 
+    /** Un IBAN sans separateurs, en majuscules ; null s'il n'en a pas la forme. */
+    private String ibanPropre(String valeur) {
+        if (valeur == null || valeur.isBlank()) {
+            return null;
+        }
+        String propre = valeur.replaceAll("[^A-Za-z0-9]", "").toUpperCase(java.util.Locale.ROOT);
+        if (!propre.matches("[A-Z]{2}\\d{2}[A-Z0-9]{10,30}")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Ce numero de compte n'a pas la forme d'un IBAN. Exemple : BE68 5390 0754 7034.");
+        }
+        return propre;
+    }
+
     private void applyClub(ClubForm form, Club club) {
         club.setName(form.getName().trim());
         club.setCity(blankToNull(form.getCity()));
         club.setContactEmail(blankToNull(form.getContactEmail()));
+        // L'IBAN est range sans espaces ni points : c'est sous cette forme
+        // qu'il sera compare a celui d'un extrait, et normaliser a la lecture
+        // reviendrait a le refaire a chaque comparaison.
+        club.setIban(ibanPropre(form.getIban()));
+        club.setBankName(blankToNull(form.getBankName()));
         club.setAbsenceThresholdWeeks(form.getAbsenceThresholdWeeks());
         club.setActive(form.isActive());
 

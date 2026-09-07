@@ -25,6 +25,11 @@ public class ClubForm {
     @Min(value = 1, message = "Le seuil doit valoir au moins 1")
     private Integer absenceThresholdWeeks;
 
+    /** Le compte du club : il identifie les extraits bancaires qui le concernent. */
+    private String iban;
+
+    private String bankName;
+
     private boolean active = true;
 
     /** Jours ou le club tient cours, choisis a la creation. */
@@ -93,6 +98,8 @@ public class ClubForm {
         form.setName(club.getName());
         form.setCity(club.getCity());
         form.setContactEmail(club.getContactEmail());
+        form.setIban(club.getIban());
+        form.setBankName(club.getBankName());
         form.setAbsenceThresholdWeeks(club.getAbsenceThresholdWeeks());
         form.setActive(club.isActive());
         form.setDays(nomsDe(club.getDays()));

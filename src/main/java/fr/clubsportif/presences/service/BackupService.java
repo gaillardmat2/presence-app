@@ -72,6 +72,11 @@ public class BackupService {
             // ses pieces. Le club garde ses originaux — l'application est un
             // classeur commode, pas l'archive de reference.
             "cash_entry",
+            // Les extraits bancaires : du texte, leger, et la moitie de la
+            // preuve. Contrairement aux pieces justificatives, rien n'empeche
+            // de les sauvegarder.
+            "bank_statement",
+            "bank_transaction",
             "training_session",
             "student_attendance",
             "monitor_attendance",

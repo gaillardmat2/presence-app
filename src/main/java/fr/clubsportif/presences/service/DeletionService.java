@@ -303,6 +303,10 @@ public class DeletionService {
                 // Les pieces avant les mouvements : la cascade suffirait, mais
                 // elle rendrait la liste incomplete a la lecture, et c'est
                 // cette liste qu'on relit pour savoir ce qui est efface.
+                // Les lignes bancaires avant les mouvements : elles les
+                // referencent par le rapprochement.
+                "delete from bank_transaction",
+                "delete from bank_statement",
                 "delete from cash_document",
                 "delete from cash_entry",
                 "delete from training_session",

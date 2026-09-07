@@ -13,6 +13,10 @@
        th:classappend="${active == 'accueil'} ? 'active' : ''">Tableau de bord</a>
     <a th:href="@{/compta/livre(club=${club.id}, annee=${annee})}"
        th:classappend="${active == 'livre'} ? 'active' : ''">Livre</a>
+    <a th:href="@{/compta/banque(club=${club.id}, annee=${annee})}"
+       th:classappend="${active == 'banque'} ? 'active' : ''">Banque</a>
+    <a th:href="@{/compta/exercice/imprimer(club=${club.id}, annee=${annee})}"
+       th:classappend="${active == 'exercice'} ? 'active' : ''">Exercice</a>
 </nav>
 
 <!--

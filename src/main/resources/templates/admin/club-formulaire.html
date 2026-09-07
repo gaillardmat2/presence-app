@@ -36,6 +36,24 @@
                         <span class="field-error" th:if="${#fields.hasErrors('contactEmail')}"
                               th:errors="*{contactEmail}"></span>
                     </div>
+                    <!--
+                      Le compte du club. Il sert à la comptabilité : c'est lui
+                      qui dit à quel club appartient un extrait importé.
+                    -->
+                    <div class="field">
+                        <label for="iban">Compte bancaire (IBAN)</label>
+                        <input type="text" id="iban" th:field="*{iban}" maxlength="40"
+                               placeholder="BE68 5390 0754 7034">
+                        <span class="hint">
+                            Les espaces sont ignorés. Il identifie les extraits bancaires qui
+                            concernent ce club.
+                        </span>
+                    </div>
+                    <div class="field">
+                        <label for="bankName">Banque</label>
+                        <input type="text" id="bankName" th:field="*{bankName}" maxlength="80"
+                               placeholder="Belfius, BNP Paribas Fortis, ING…">
+                    </div>
                     <div class="field">
                         <label for="absenceThresholdWeeks">Seuil d'absences</label>
                         <input type="number" id="absenceThresholdWeeks" th:field="*{absenceThresholdWeeks}"

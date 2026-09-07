@@ -1,0 +1,255 @@
+package fr.clubsportif.presences.service;
+
+import fr.clubsportif.presences.domain.BankStatement;
+import fr.clubsportif.presences.domain.BankTransaction;
+import fr.clubsportif.presences.domain.Club;
+import fr.clubsportif.presences.domain.Monitor;
+import fr.clubsportif.presences.domain.StatementFormat;
+import fr.clubsportif.presences.repository.BankStatementRepository;
+import fr.clubsportif.presences.repository.BankTransactionRepository;
+import fr.clubsportif.presences.security.AccessGuard;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.io.IOException;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Import d'un extrait bancaire.
+ *
+ * <h2>Un import est un objet, pas un evenement</h2>
+ * Chaque fichier importe laisse une ligne dans {@code bank_statement}. C'est ce
+ * qui permet de le <strong>defaire</strong> : un fichier importe deux fois, ou
+ * dans le mauvais club, se supprime d'un geste au lieu de se traquer ligne par
+ * ligne.
+ *
+ * <h2>Les doublons sont ignores, pas refuses</h2>
+ * Une ligne deja presente — meme empreinte, meme club — est sautee, et l'import
+ * dit combien il en a saute. Refuser tout le fichier serait absurde : les
+ * extraits se chevauchent par nature, on telecharge « le mois » et il recouvre
+ * les derniers jours du precedent.
+ */
+@Service
+public class BankImportService {
+
+    private static final Logger log = LoggerFactory.getLogger(BankImportService.class);
+
+    /** Un extrait est un fichier texte : quelques centaines de kilooctets au plus. */
+    private static final long MAX_BYTES = 4L * 1024 * 1024;
+
+    private final BankStatementRepository statements;
+    private final BankTransactionRepository transactions;
+    private final CodaParser coda;
+    private final BankCsvParser csv;
+    private final AccessGuard guard;
+
+    public BankImportService(BankStatementRepository statements,
+                             BankTransactionRepository transactions,
+                             CodaParser coda,
+                             BankCsvParser csv,
+                             AccessGuard guard) {
+        this.statements = statements;
+        this.transactions = transactions;
+        this.coda = coda;
+        this.csv = csv;
+        this.guard = guard;
+    }
+
+    /** Refus presentable : il dit quoi faire, pas ce qui a plante. */
+    public static class ImportException extends RuntimeException {
+        public ImportException(String message) {
+            super(message);
+        }
+    }
+
+    /** Ce qu'un import a produit, tel qu'on le raconte a l'ecran. */
+    public record Resultat(BankStatement extrait, int inscrits, int doublons) {
+
+        public int getInscrits() {
+            return inscrits;
+        }
+
+        public int getDoublons() {
+            return doublons;
+        }
+    }
+
+    // -------------------------------------------------------------- lecture
+
+    @Transactional(readOnly = true)
+    public List<BankStatement> extraits(Long clubId) {
+        guard.requireClubAccess(clubId);
+        return statements.findByClubIdOrderByImportedAtDesc(clubId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<BankTransaction> lignes(Long clubId, int annee) {
+        guard.requireClubAccess(clubId);
+        return transactions.ofPeriod(clubId, LocalDate.of(annee, 1, 1), LocalDate.of(annee, 12, 31));
+    }
+
+    @Transactional(readOnly = true)
+    public List<BankTransaction> lignesDe(Long statementId) {
+        BankStatement extrait = requireExtrait(statementId);
+        return transactions.findByStatementIdOrderByValueDateAscIdAsc(extrait.getId());
+    }
+
+    @Transactional(readOnly = true)
+    public BankStatement requireExtrait(Long id) {
+        BankStatement extrait = statements.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Extrait introuvable"));
+        guard.requireClubAccess(extrait.getClub().getId());
+        return extrait;
+    }
+
+    @Transactional(readOnly = true)
+    public long nonRapprochees(Long clubId) {
+        return transactions.countByClubIdAndMatchedEntryIsNull(clubId);
+    }
+
+    // ------------------------------------------------------------- ecriture
+
+    /**
+     * Importe un fichier dans le livre d'un club.
+     *
+     * @param format le format annonce par la personne. On ne le devine pas : un
+     *               CSV mal pris pour un CODA rendrait des lignes vides plutot
+     *               qu'une erreur, et personne ne saurait pourquoi.
+     */
+    @Transactional
+    public Resultat importer(Club club, MultipartFile fichier, StatementFormat format, Monitor auteur) {
+        guard.requireClubAccess(club.getId());
+
+        if (fichier == null || fichier.isEmpty()) {
+            throw new ImportException("Aucun fichier n'a ete recu.");
+        }
+        if (fichier.getSize() > MAX_BYTES) {
+            throw new ImportException("Le fichier depasse 4 Mo. Importez un extrait a la fois.");
+        }
+
+        String contenu = texte(fichier);
+        List<MouvementBancaire> mouvements;
+        try {
+            mouvements = format == StatementFormat.CODA ? coda.lire(contenu) : csv.lire(contenu);
+        } catch (CodaParser.CodaException | BankCsvParser.CsvException e) {
+            throw new ImportException(e.getMessage());
+        }
+
+        BankStatement extrait = new BankStatement();
+        extrait.setClub(club);
+        extrait.setFormat(format);
+        extrait.setFileName(nomPropre(fichier.getOriginalFilename(), format));
+        extrait.setImportedAt(Instant.now());
+        extrait.setImportedBy(auteur);
+        extrait.setLineCount(0);
+        statements.save(extrait);
+
+        int inscrits = 0;
+        int doublons = 0;
+        // Les empreintes vues dans CE fichier, en plus de celles deja en base :
+        // un extrait peut se repeter lui-meme, et la contrainte d'unicite
+        // ferait alors echouer toute la transaction au lieu d'une ligne.
+        List<String> vues = new ArrayList<>();
+
+        for (MouvementBancaire mouvement : mouvements) {
+            String empreinte = mouvement.empreinte();
+            if (vues.contains(empreinte)
+                    || transactions.findByClubIdAndExternalRef(club.getId(), empreinte).isPresent()) {
+                doublons++;
+                continue;
+            }
+            vues.add(empreinte);
+
+            BankTransaction ligne = new BankTransaction();
+            ligne.setClub(club);
+            ligne.setStatement(extrait);
+            ligne.setValueDate(mouvement.valeur());
+            ligne.setAmountCents(mouvement.centimesSignes());
+            ligne.setCounterpartyName(mouvement.contrepartie());
+            ligne.setCounterpartyIban(mouvement.iban());
+            ligne.setCommunication(mouvement.communication());
+            ligne.setStructuredReference(mouvement.structuree());
+            ligne.setExternalRef(empreinte);
+            transactions.save(ligne);
+            inscrits++;
+        }
+
+        extrait.setLineCount(inscrits);
+        statements.save(extrait);
+
+        log.info("Extrait {} importe pour le club {} : {} lignes inscrites, {} doublons ignores",
+                extrait.getFileName(), club.getId(), inscrits, doublons);
+        return new Resultat(extrait, inscrits, doublons);
+    }
+
+    /**
+     * Supprime un import et ses lignes.
+     *
+     * <p>Refuse des qu'une ligne est rapprochee : effacer un extrait dont des
+     * lignes ont ete rattachees a des mouvements du livre defairait un travail
+     * de verification, en silence.</p>
+     */
+    @Transactional
+    public void supprimer(Long statementId) {
+        BankStatement extrait = requireExtrait(statementId);
+        long rapprochees = transactions.countByStatementIdAndMatchedEntryIsNotNull(extrait.getId());
+        if (rapprochees > 0) {
+            throw new ImportException("Cet extrait a " + rapprochees
+                    + " ligne(s) deja rapprochee(s) : defaites d'abord ces rapprochements.");
+        }
+        statements.delete(extrait);
+        log.info("Extrait {} supprime", statementId);
+    }
+
+    // -------------------------------------------------------------- outils
+
+    /**
+     * Le fichier, en texte.
+     *
+     * <p>Les CODA sont produits en ISO-8859-1 ; les CSV sont souvent en UTF-8,
+     * parfois avec un BOM. On lit en UTF-8 et on retombe sur le latin quand le
+     * resultat contient le caractere de remplacement — c'est-a-dire quand
+     * l'UTF-8 a echoue. Deviner mal l'encodage n'empeche pas de lire les
+     * montants, mais transforme « Dupont Frères » en charabia dans tout le
+     * livre.</p>
+     */
+    private String texte(MultipartFile fichier) {
+        byte[] octets;
+        try {
+            octets = fichier.getBytes();
+        } catch (IOException e) {
+            throw new ImportException("Le fichier n'a pas pu etre lu.");
+        }
+        String utf8 = new String(octets, StandardCharsets.UTF_8);
+        if (utf8.indexOf('�') >= 0) {
+            return new String(octets, Charset.forName("ISO-8859-1"));
+        }
+        // Le BOM d'UTF-8 se retrouverait dans le premier en-tete du CSV, et la
+        // colonne « Date » ne serait plus reconnue.
+        return utf8.startsWith("﻿") ? utf8.substring(1) : utf8;
+    }
+
+    private String nomPropre(String original, StatementFormat format) {
+        String nom = original == null ? "" : original.trim();
+        int barre = Math.max(nom.lastIndexOf('/'), nom.lastIndexOf('\\'));
+        if (barre >= 0) {
+            nom = nom.substring(barre + 1);
+        }
+        nom = nom.replaceAll("[\\p{Cntrl}]", "").trim();
+        if (nom.isEmpty()) {
+            nom = "extrait." + format.name().toLowerCase(Locale.ROOT);
+        }
+        return nom.length() > 200 ? nom.substring(0, 200) : nom;
+    }
+}
