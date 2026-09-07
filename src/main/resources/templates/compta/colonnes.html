@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Régler les colonnes')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{compta/nav :: nav('banque')}"></nav>
+
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${club.displayName}">Club</div>
+            <h1>Régler les colonnes</h1>
+            <div class="subtitle">
+                Voici votre fichier tel que l'application le découpe. Dites-lui ce que chaque
+                colonne contient : le réglage sera retenu pour ce club.
+            </div>
+        </div>
+    </div>
+
+    <!-- Le fichier tel qu'il est lu. C'est cet aperçu qui permet de désigner
+         les colonnes sans se tromper : on voit les valeurs, pas seulement les
+         titres. -->
+    <div class="card section">
+        <div class="card-head">Ce que l'application a lu</div>
+        <div class="card-body">
+            <p class="hint" style="margin: 0 0 14px">
+                Séparateur détecté : <strong th:text="${apercu.separateur}">;</strong> ·
+                en-têtes pris à la ligne <strong th:text="${ligneEntete}">1</strong>.
+                Si les colonnes ci-dessous sont décalées, revenez en arrière et changez ces deux
+                réglages avant de continuer.
+            </p>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th th:each="e, i : ${apercu.entetes}"
+                            th:text="${i.index} + ' · ' + ${e}">0 · Date</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="ligne : ${apercu.exemples}">
+                        <td th:each="c : ${ligne}" th:text="${c}">valeur</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <form method="post" th:action="@{/compta/banque/colonnes/enregistrer}" th:object="${reglage}">
+        <input type="hidden" name="club" th:value="${club.id}">
+        <input type="hidden" th:field="*{headerLine}" th:value="${ligneEntete}">
+        <input type="hidden" th:field="*{separator}" th:value="${separateur}">
+
+        <div class="card section">
+            <div class="card-head">À quoi correspond chaque colonne</div>
+            <div class="card-body">
+
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="label">Nom de ce réglage</label>
+                        <input type="text" id="label" th:field="*{label}" maxlength="60"
+                               placeholder="Belfius, ING pro…">
+                        <span class="hint">Pour vous y retrouver si votre banque change un jour.</span>
+                    </div>
+
+                    <div class="field">
+                        <label for="dateFormat">Format de date</label>
+                        <input type="text" id="dateFormat" th:field="*{dateFormat}" maxlength="20"
+                               placeholder="dd/MM/yyyy">
+                        <span class="hint">
+                            Facultatif, mais utile : « 03/04/2026 » est ambigu, et seule votre
+                            banque sait si c'est mars ou avril.
+                        </span>
+                    </div>
+
+                    <div class="field">
+                        <label for="colDate">Date</label>
+                        <select id="colDate" th:field="*{colDate}">
+                            <option value="-1">— non utilisée —</option>
+                            <option th:each="e, i : ${apercu.entetes}" th:value="${i.index}"
+                                    th:text="${i.index} + ' · ' + ${e}">0 · Date</option>
+                        </select>
+                        <span class="hint">Obligatoire.</span>
+                    </div>
+
+                    <div class="field">
+                        <label for="colAmount">Montant signé</label>
+                        <select id="colAmount" th:field="*{colAmount}">
+                            <option value="-1">— non utilisée —</option>
+                            <option th:each="e, i : ${apercu.entetes}" th:value="${i.index}"
+                                    th:text="${i.index} + ' · ' + ${e}">1 · Montant</option>
+                        </select>
+                        <span class="hint">
+                            Une seule colonne où les dépenses sont négatives. Si votre banque
+                            sépare débit et crédit, laissez ceci vide et remplissez les deux
+                            champs suivants.
+                        </span>
+                    </div>
+
+                    <div class="field">
+                        <label for="colDebit">Débit (sorties)</label>
+                        <select id="colDebit" th:field="*{colDebit}">
+                            <option value="-1">— non utilisée —</option>
+                            <option th:each="e, i : ${apercu.entetes}" th:value="${i.index}"
+                                    th:text="${i.index} + ' · ' + ${e}">2 · Débit</option>
+                        </select>
+                        <span class="hint">Toujours compté comme une sortie, même écrit sans signe.</span>
+                    </div>
+
+                    <div class="field">
+                        <label for="colCredit">Crédit (entrées)</label>
+                        <select id="colCredit" th:field="*{colCredit}">
+                            <option value="-1">— non utilisée —</option>
+                            <option th:each="e, i : ${apercu.entetes}" th:value="${i.index}"
+                                    th:text="${i.index} + ' · ' + ${e}">3 · Crédit</option>
+                        </select>
+                    </div>
+
+                    <div class="field">
+                        <label for="colCounterparty">Contrepartie</label>
+                        <select id="colCounterparty" th:field="*{colCounterparty}">
+                            <option value="-1">— non utilisée —</option>
+                            <option th:each="e, i : ${apercu.entetes}" th:value="${i.index}"
+                                    th:text="${i.index} + ' · ' + ${e}">4 · Nom</option>
+                        </select>
+                    </div>
+
+                    <div class="field">
+                        <label for="colIban">IBAN de la contrepartie</label>
+                        <select id="colIban" th:field="*{colIban}">
+                            <option value="-1">— non utilisée —</option>
+                            <option th:each="e, i : ${apercu.entetes}" th:value="${i.index}"
+                                    th:text="${i.index} + ' · ' + ${e}">5 · Compte</option>
+                        </select>
+                    </div>
+
+                    <div class="field">
+                        <label for="colCommunication">Communication</label>
+                        <select id="colCommunication" th:field="*{colCommunication}">
+                            <option value="-1">— non utilisée —</option>
+                            <option th:each="e, i : ${apercu.entetes}" th:value="${i.index}"
+                                    th:text="${i.index} + ' · ' + ${e}">6 · Communication</option>
+                        </select>
+                    </div>
+
+                    <div class="field">
+                        <label for="colStructured">Communication structurée</label>
+                        <select id="colStructured" th:field="*{colStructured}">
+                            <option value="-1">— non utilisée —</option>
+                            <option th:each="e, i : ${apercu.entetes}" th:value="${i.index}"
+                                    th:text="${i.index} + ' · ' + ${e}">7 · Comm. structurée</option>
+                        </select>
+                        <span class="hint">
+                            Si elle n'a pas de colonne à elle, elle sera reconnue dans la
+                            communication libre.
+                        </span>
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button class="btn btn-accent" type="submit">Enregistrer le réglage</button>
+                    <a class="btn btn-ghost" th:href="@{/compta/banque(club=${club.id})}">Annuler</a>
+                </div>
+
+                <p class="hint" style="margin: 14px 0 0">
+                    Le réglage ne fait rien tout seul : il s'appliquera au prochain import CSV de ce
+                    club. Rien n'a encore été inscrit.
+                </p>
+            </div>
+        </div>
+    </form>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

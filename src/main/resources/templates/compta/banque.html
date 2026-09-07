@@ -21,6 +21,23 @@
 
     <form th:replace="~{compta/nav :: filtres('/compta/banque')}"></form>
 
+    <!--
+      L'exercice affiché n'est pas celui de l'année en cours : on le dit, sinon
+      la page a l'air de mentir sur la date.
+    -->
+    <div class="flash flash-mail" th:if="${exerciceRedirige}">
+        L'exercice en cours n'a encore aucun mouvement bancaire. Voici
+        l'exercice <strong th:text="${annee}">2025</strong>, le dernier qui en porte.
+    </div>
+
+    <!-- Exercice demandé explicitement, mais vide, alors qu'un autre a des lignes. -->
+    <div class="flash flash-mail"
+         th:if="${lignes.isEmpty() and dernierExercice > 0 and dernierExercice != annee and !exerciceRedirige}">
+        Aucun mouvement sur <span th:text="${annee}">2026</span>.
+        <a th:href="@{/compta/banque(club=${club.id}, annee=${dernierExercice})}"
+           th:text="|Ouvrir l'exercice ${dernierExercice}|">Ouvrir 2025</a>, qui en porte.
+    </div>
+
     <!-- Sans IBAN sur la fiche du club, on peut importer, mais rien ne dit
          que le fichier concerne bien ce club-là. -->
     <div class="card section" th:if="${club.iban == null}">
@@ -57,14 +74,61 @@
                         <span class="hint">Téléchargeable depuis l'espace en ligne de la banque.</span>
                     </div>
                 </div>
+                <div class="form-grid" style="margin-top: 4px">
+                    <div class="field">
+                        <label for="ligneEntete">Ligne des en-têtes (CSV)</label>
+                        <input type="number" id="ligneEntete" name="ligneEntete" value="1" min="1" max="30">
+                        <span class="hint">
+                            1 dans presque tous les cas. Plus, quand la banque écrit quelques
+                            lignes d'information avant le tableau.
+                        </span>
+                    </div>
+                    <div class="field">
+                        <label for="separateur">Séparateur (CSV)</label>
+                        <select id="separateur" name="separateur">
+                            <option value="">Détecter automatiquement</option>
+                            <option value=";">Point-virgule&nbsp;;</option>
+                            <option value=",">Virgule&nbsp;,</option>
+                            <option value="TAB">Tabulation</option>
+                        </select>
+                    </div>
+                </div>
+
                 <div class="form-actions">
                     <button class="btn btn-accent" type="submit">Importer</button>
+                    <button class="btn btn-outline" type="submit"
+                            formaction="/compta/banque/colonnes">Régler les colonnes…</button>
                 </div>
             </form>
+
             <p class="hint" style="margin: 14px 0 0">
                 Une ligne déjà présente est ignorée : les extraits se chevauchent par nature, et
                 importer « le mois » recouvre les derniers jours du précédent.
             </p>
+            <p class="hint" style="margin: 8px 0 0">
+                <strong>Régler les colonnes</strong> n'importe rien : il vous montre votre fichier
+                tel qu'il est lu et vous laisse désigner chaque colonne. Le réglage est ensuite
+                retenu pour ce club — c'est ainsi que l'application s'adapte à votre banque, plutôt
+                qu'avec une liste de banques écrite d'avance que personne ne pourrait corriger.
+            </p>
+
+            <!-- Le réglage en vigueur, s'il y en a un. -->
+            <div class="contact-box" th:if="${reglage != null}" style="margin-top: 16px">
+                <div class="contact-row">
+                    <span class="contact-label">Réglage actif</span>
+                    <span th:text="${reglage.labelOuDefaut}">Belfius</span>
+                </div>
+                <div class="contact-row">
+                    <span class="contact-label">En-têtes ligne</span>
+                    <span th:text="${reglage.headerLine}">1</span>
+                </div>
+            </div>
+            <form method="post" th:if="${reglage != null}" style="margin-top: 12px"
+                  th:action="@{/compta/banque/colonnes/oublier}"
+                  data-confirmer="Oublier ce réglage ? Les colonnes seront de nouveau devinées.">
+                <input type="hidden" name="club" th:value="${club.id}">
+                <button class="btn btn-ghost btn-sm" type="submit">Oublier ce réglage</button>
+            </form>
         </div>
     </div>
 
@@ -123,11 +187,16 @@
     </div>
 
     <div class="card section">
-        <div class="card-head">Extraits importés</div>
+        <div class="card-head">Extraits de l'exercice <span th:text="${annee}">2026</span></div>
         <div class="card-body">
             <div class="empty" th:if="${extraits.isEmpty()}">
-                Aucun extrait importé pour ce club.
+                Aucun extrait ne porte de mouvement sur cet exercice.
             </div>
+            <p class="hint" th:unless="${extraits.isEmpty()}" style="margin: 0 0 14px">
+                Un extrait apparaît dans l'exercice de ses <strong>mouvements</strong>, jamais dans
+                celui de son import : on télécharge en janvier l'extrait de décembre. Un extrait à
+                cheval sur deux années figure dans les deux — il porte des lignes des deux.
+            </p>
             <div class="table-wrap" th:unless="${extraits.isEmpty()}">
                 <table>
                     <thead>
@@ -174,6 +243,7 @@
                         <th>Communication</th>
                         <th style="text-align: right">Entrée</th>
                         <th style="text-align: right">Sortie</th>
+                        <th>Au livre</th>
                     </tr>
                     </thead>
                     <tbody>
@@ -192,15 +262,31 @@
                             th:text="${l.credit} ? ${l.amountLabel} : ''"></td>
                         <td class="num montant-depense" style="text-align: right"
                             th:text="${l.credit} ? '' : ${l.amountLabel}"></td>
+                        <td class="actions">
+                            <a class="btn btn-accent btn-sm" th:unless="${l.matched}"
+                               th:href="@{/compta/livre/nouveau(ligne=${l.id})}">Inscrire au livre</a>
+                            <span class="pill pill-accent" th:if="${l.matched}"
+                                  th:text="${l.matchedEntry.label}">au livre</span>
+                            <form method="post" class="inline" th:if="${l.matched}"
+                                  th:action="@{'/compta/banque/ligne/' + ${l.id} + '/separer'}">
+                                <button class="btn btn-ghost btn-sm" type="submit">Détacher</button>
+                            </form>
+                        </td>
                     </tr>
                     </tbody>
                 </table>
             </div>
-            <p class="hint" style="margin: 14px 0 0">
-                Le rapprochement — dire quelle facture correspond à quelle ligne — arrive à la
-                prochaine étape. La communication structurée et l'IBAN, déjà lus ici, sont ce qui
-                le rendra fiable.
-            </p>
+
+            <div class="card-body" style="padding: 0" th:unless="${lignes.isEmpty()}">
+                <p class="hint" style="margin: 14px 0 0">
+                    <strong>Ces lignes ne sont pas le livre.</strong> La banque dit ce qui s'est
+                    passé sur le compte&nbsp;; le livre est le document dont le club répond, et
+                    c'est vous qui l'écrivez — avec la rubrique légale, le libellé et la pièce
+                    justificative, qu'aucun extrait ne contient. <strong>Inscrire au livre</strong>
+                    ouvre le formulaire pré-rempli depuis la ligne&nbsp;; à l'enregistrement, les
+                    deux sont rapprochés d'un seul geste.
+                </p>
+            </div>
         </div>
     </div>
 

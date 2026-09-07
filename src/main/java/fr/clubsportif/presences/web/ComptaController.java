@@ -9,6 +9,7 @@ import fr.clubsportif.presences.domain.PaymentMethod;
 import fr.clubsportif.presences.security.AccessGuard;
 import fr.clubsportif.presences.security.CurrentUser;
 import fr.clubsportif.presences.service.CashBookService;
+import fr.clubsportif.presences.service.BankImportService;
 import fr.clubsportif.presences.service.CashDocumentService;
 import fr.clubsportif.presences.service.DocumentScanService;
 import fr.clubsportif.presences.service.ClubService;
@@ -66,6 +67,7 @@ public class ComptaController {
     private final ModuleService modules;
     private final CashDocumentService pieces;
     private final DocumentScanService lecture;
+    private final BankImportService banque;
 
     public ComptaController(CashBookService comptabilite,
                             ClubService clubService,
@@ -73,7 +75,8 @@ public class ComptaController {
                             AccessGuard guard,
                             ModuleService modules,
                             CashDocumentService pieces,
-                            DocumentScanService lecture) {
+                            DocumentScanService lecture,
+                            BankImportService banque) {
         this.comptabilite = comptabilite;
         this.clubService = clubService;
         this.currentUser = currentUser;
@@ -81,6 +84,7 @@ public class ComptaController {
         this.modules = modules;
         this.pieces = pieces;
         this.lecture = lecture;
+        this.banque = banque;
     }
 
     // ------------------------------------------------------------- accueil
@@ -142,23 +146,55 @@ public class ComptaController {
 
     // ------------------------------------------------------------ saisie
 
+    /**
+     * Le formulaire d'un nouveau mouvement.
+     *
+     * <p>Avec {@code ligne}, il arrive pre-rempli depuis une ligne d'extrait
+     * bancaire : date, sens, montant, contrepartie, communication. C'est le
+     * chemin le plus court entre « la banque dit que j'ai paye 45 EUR a
+     * l'assurance » et une ligne de livre — et l'enregistrement rapproche les
+     * deux, sans second geste.</p>
+     */
     @GetMapping("/livre/nouveau")
     public String nouveau(@RequestParam(value = "club", required = false) Long clubId,
                           @RequestParam(value = "sens", required = false) String sens,
+                          @RequestParam(value = "ligne", required = false) Long ligneId,
                           Model model) {
 
         List<Club> clubs = clubsVisibles();
         if (clubs.isEmpty()) {
             return "compta/sans-club";
         }
-        Club club = clubChoisi(clubs, clubId);
 
         CashEntryForm form = new CashEntryForm();
+        fr.clubsportif.presences.domain.BankTransaction ligne =
+                ligneId == null ? null : banque.requireLigne(ligneId);
+
+        Club club = ligne != null ? ligne.getClub() : clubChoisi(clubs, clubId);
         form.setClubId(club.getId());
-        form.setDirection("RECETTE".equals(sens) ? CashDirection.RECETTE : CashDirection.DEPENSE);
-        form.setEntryDate(LocalDate.now());
+
+        if (ligne != null) {
+            // Le sens vient du signe de la banque, jamais d'un choix par
+            // defaut : c'est elle qui sait si l'argent est entre ou sorti.
+            form.setDirection(ligne.isCredit() ? CashDirection.RECETTE : CashDirection.DEPENSE);
+            form.setEntryDate(ligne.getValueDate());
+            form.setAmount(ligne.getAmountLabel());
+            form.setCounterpartyName(ligne.getCounterpartyName());
+            form.setCounterpartyIban(ligne.getCounterpartyIban());
+            form.setStructuredReference(ligne.getStructuredReference());
+            form.setBankLineId(ligne.getId());
+            // Le libelle est propose, pas impose : la communication d'un
+            // virement dit rarement ce qui a ete achete.
+            form.setLabel(ligne.getCommunication() != null
+                    ? ligne.getCommunication()
+                    : ligne.getCounterpartyName());
+        } else {
+            form.setDirection("RECETTE".equals(sens) ? CashDirection.RECETTE : CashDirection.DEPENSE);
+            form.setEntryDate(LocalDate.now());
+        }
 
         model.addAttribute("form", form);
+        model.addAttribute("ligneBancaire", ligne);
         preparer(model, club, clubs, null);
         return "compta/mouvement-formulaire";
     }
@@ -233,6 +269,12 @@ public class ComptaController {
                 ? "Mouvement inscrit au livre."
                 : "Mouvement corrigé.")
                 + (attachee == null ? "" : " Pièce jointe : " + attachee.getFileName() + "."));
+
+        // La ligne bancaire d'origine se rattache ici : le livre se remplit et
+        // la banque se pointe du meme geste.
+        if (form.getBankLineId() != null) {
+            banque.rapprocher(form.getBankLineId(), entry, auteur);
+        }
 
         String ailleurs = modules.basculerSiDemande(module, request);
         if (ailleurs != null) {
@@ -336,6 +378,7 @@ public class ComptaController {
         // Sans cle d'API, le bouton de lecture n'apparait pas : proposer une
         // fonction qui repondra « non configuree » ne serait pas la proposer.
         model.addAttribute("lectureDisponible", lecture.isEnabled());
+        model.addAttribute("ligneBancaire", null);
     }
 
     /** Les clubs dont la personne peut voir la comptabilite. */

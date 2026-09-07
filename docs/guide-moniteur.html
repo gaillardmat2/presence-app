@@ -1582,6 +1582,28 @@
           concerne bien ce club.
         </p>
 
+        <div class="callout attention">
+          <span class="label">Si l'&eacute;cran para&icirc;t vide apr&egrave;s un import</span>
+          <p>Regardez l'<strong>exercice</strong> affich&eacute;. Un extrait t&eacute;l&eacute;charg&eacute; en 2026 peut ne contenir que des mouvements de 2025 — et l'&eacute;cran s'ouvre sur l'ann&eacute;e en cours. L'application bascule maintenant d'elle-m&ecirc;me sur le dernier exercice qui porte des mouvements, et le dit en haut de la page&nbsp;; si vous avez demand&eacute; une ann&eacute;e vide, elle vous propose celle qui ne l'est pas.</p>
+        </div>
+
+        <h3>Quand le CSV de votre banque n'est pas reconnu</h3>
+        <p>
+          Le bouton <strong>R&eacute;gler les colonnes</strong>, &agrave; c&ocirc;t&eacute; d'Importer, n'importe rien&nbsp;:
+          il vous montre <em>votre</em> fichier tel que l'application le d&eacute;coupe — vos en-t&ecirc;tes,
+          vos premi&egrave;res lignes, num&eacute;rot&eacute;es — et vous laisse dire ce que chaque colonne contient.
+          Le r&eacute;glage est ensuite retenu pour ce club et appliqu&eacute; &agrave; tous les imports suivants.
+        </p>
+        <ul class="plain">
+          <li><strong>La ligne des en-t&ecirc;tes</strong> se r&egrave;gle aussi. Plusieurs banques &eacute;crivent deux ou trois lignes d'information — num&eacute;ro de compte, p&eacute;riode — avant le tableau&nbsp;; sans ce r&eacute;glage, la premi&egrave;re de ces lignes serait prise pour l'en-t&ecirc;te et rien ne serait reconnu.</li>
+          <li><strong>Le montant a deux formes.</strong> Une colonne unique o&ugrave; les d&eacute;penses sont n&eacute;gatives, ou deux colonnes <em>D&eacute;bit</em> et <em>Cr&eacute;dit</em>. Les deux existent chez les banques belges. Une colonne d&eacute;sign&eacute;e comme d&eacute;bit compte toujours comme une sortie, m&ecirc;me &eacute;crite sans signe.</li>
+          <li><strong>Le format de date</strong> peut &ecirc;tre impos&eacute; (<code>dd/MM/yyyy</code>). « 03/04/2026 » est ambigu, et seule votre banque sait si c'est mars ou avril.</li>
+        </ul>
+        <div class="callout">
+          <span class="label">Pourquoi pas une liste de banques toute faite</span>
+          <p>Un profil « Belfius », un profil « ING » &eacute;crits dans le code auraient l'air plus simples — jusqu'au premier changement d'export&nbsp;: personne, c&ocirc;t&eacute; club, ne pourrait le corriger, et il faudrait une mise en ligne pour un nom de colonne. Ici, c'est vous qui r&eacute;glez, depuis le fichier r&eacute;el, en deux minutes, et vous le refaites le jour o&ugrave; votre banque bouge.</p>
+        </div>
+
         <h3>Recevoir les extraits sans rien faire</h3>
         <p>
           L'application peut relever une <strong>bo&icirc;te mail</strong> chaque nuit et inscrire toute
@@ -1614,6 +1636,29 @@
           a &eacute;cart&eacute;, avec la raison. Un bouton <strong>Relever maintenant</strong> la d&eacute;clenche &agrave; la
           demande&nbsp;: il ne double pas la t&acirc;che de nuit, il la rattrape — le serveur gratuit s'endort,
           et une t&acirc;che planifi&eacute;e ne s'ex&eacute;cute que s'il tourne &agrave; l'heure dite.
+        </p>
+
+        <h3>La banque n'est pas le livre</h3>
+        <p>
+          Les mouvements import&eacute;s <strong>n'apparaissent pas</strong> dans le livre ni sur le
+          tableau de bord, et c'est voulu. La banque dit ce qui s'est pass&eacute; sur le compte&nbsp;; le
+          livre est le document dont le club r&eacute;pond, et c'est vous qui l'&eacute;crivez — avec la
+          rubrique l&eacute;gale, le libell&eacute; et la pi&egrave;ce justificative, qu'aucun extrait ne contient.
+          Recopier automatiquement les lignes bancaires dans le livre reviendrait &agrave; d&eacute;poser au
+          greffe un document que personne n'a relu.
+        </p>
+        <p>
+          Le pont entre les deux est le bouton <strong>Inscrire au livre</strong>, sur chaque ligne
+          de l'&eacute;cran Banque. Il ouvre le formulaire d&eacute;j&agrave; rempli — date, sens, montant,
+          contrepartie, communication — et il ne vous reste que ce que la banque ne sait pas&nbsp;:
+          la rubrique et le libell&eacute;. &Agrave; l'enregistrement, la ligne et le mouvement sont
+          <strong>rapproch&eacute;s</strong>, d'un seul geste. La colonne « Au livre » montre ensuite ce
+          qui est fait et ce qui reste.
+        </p>
+        <p class="hint">
+          Un extrait appara&icirc;t dans l'exercice de ses <strong>mouvements</strong>, jamais dans celui
+          de son import — on t&eacute;l&eacute;charge en janvier l'extrait de d&eacute;cembre. Un extrait &agrave; cheval sur
+          deux ann&eacute;es figure dans les deux&nbsp;: il porte des lignes des deux.
         </p>
 
         <h3>Sortir l'exercice</h3>

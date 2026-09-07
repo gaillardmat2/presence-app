@@ -27,6 +27,41 @@
         <input type="hidden" th:field="*{id}">
         <input type="hidden" th:field="*{clubId}">
         <input type="hidden" name="module" data-module-cible th:value="${moduleEnAttente}">
+        <input type="hidden" th:field="*{bankLineId}">
+
+        <!--
+          Pré-rempli depuis une ligne d'extrait. On le dit : les champs
+          proposés viennent de la banque, et l'enregistrement rapprochera les
+          deux — c'est un geste qui en fait deux, il doit s'annoncer.
+        -->
+        <div class="card section" th:if="${ligneBancaire != null}">
+            <div class="card-head">D'après une ligne de votre compte</div>
+            <div class="card-body">
+                <div class="contact-box">
+                    <div class="contact-row">
+                        <span class="contact-label">Date valeur</span>
+                        <span th:text="${#temporals.format(ligneBancaire.valueDate, 'dd/MM/yyyy')}">date</span>
+                    </div>
+                    <div class="contact-row">
+                        <span class="contact-label">Montant</span>
+                        <span th:text="${ligneBancaire.amountLabel}">0,00</span>
+                    </div>
+                    <div class="contact-row" th:if="${ligneBancaire.counterpartyName != null}">
+                        <span class="contact-label">Contrepartie</span>
+                        <span th:text="${ligneBancaire.counterpartyName}">Nom</span>
+                    </div>
+                    <div class="contact-row" th:if="${ligneBancaire.communication != null}">
+                        <span class="contact-label">Communication</span>
+                        <span th:text="${ligneBancaire.communication}">Communication</span>
+                    </div>
+                </div>
+                <p class="hint" style="margin: 12px 0 0">
+                    Relisez la <strong>rubrique</strong> et le <strong>libellé</strong> : ce sont
+                    les deux choses qu'aucun extrait ne contient, et ce sont elles qui font le
+                    livre. À l'enregistrement, cette ligne bancaire sera rapprochée du mouvement.
+                </p>
+            </div>
+        </div>
 
         <div class="card">
             <div class="card-head">Le mouvement</div>

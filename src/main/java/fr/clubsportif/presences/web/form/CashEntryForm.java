@@ -59,6 +59,13 @@ public class CashEntryForm {
     private String counterpartyName;
 
     /**
+     * La ligne d'extrait bancaire d'ou vient cette saisie, s'il y en a une.
+     * Enregistree, elle rapproche la ligne du mouvement en une seule fois : le
+     * livre se remplit et la banque se pointe du meme geste.
+     */
+    private Long bankLineId;
+
+    /**
      * Le montant en centimes, ou -1 si la saisie n'est pas un montant.
      *
      * <p>Accepte « 12,50 », « 12.50 », « 12 » et les espaces de milliers. Refuse

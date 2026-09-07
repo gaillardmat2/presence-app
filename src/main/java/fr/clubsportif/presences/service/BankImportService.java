@@ -2,9 +2,12 @@ package fr.clubsportif.presences.service;
 
 import fr.clubsportif.presences.domain.BankStatement;
 import fr.clubsportif.presences.domain.BankTransaction;
+import fr.clubsportif.presences.domain.CashEntry;
 import fr.clubsportif.presences.domain.Club;
 import fr.clubsportif.presences.domain.Monitor;
 import fr.clubsportif.presences.domain.StatementFormat;
+import fr.clubsportif.presences.domain.BankCsvMapping;
+import fr.clubsportif.presences.repository.BankCsvMappingRepository;
 import fr.clubsportif.presences.repository.BankStatementRepository;
 import fr.clubsportif.presences.repository.BankTransactionRepository;
 import fr.clubsportif.presences.security.AccessGuard;
@@ -52,17 +55,20 @@ public class BankImportService {
     private final BankTransactionRepository transactions;
     private final CodaParser coda;
     private final BankCsvParser csv;
+    private final BankCsvMappingRepository mappings;
     private final AccessGuard guard;
 
     public BankImportService(BankStatementRepository statements,
                              BankTransactionRepository transactions,
                              CodaParser coda,
                              BankCsvParser csv,
+                             BankCsvMappingRepository mappings,
                              AccessGuard guard) {
         this.statements = statements;
         this.transactions = transactions;
         this.coda = coda;
         this.csv = csv;
+        this.mappings = mappings;
         this.guard = guard;
     }
 
@@ -91,6 +97,49 @@ public class BankImportService {
     public List<BankStatement> extraits(Long clubId) {
         guard.requireClubAccess(clubId);
         return statements.findByClubIdOrderByImportedAtDesc(clubId);
+    }
+
+    /**
+     * Les extraits de l'exercice : ceux qui portent au moins une ligne dans
+     * l'annee affichee.
+     *
+     * <p>Le critere est la date des mouvements, jamais la date d'import — on
+     * importe en janvier l'extrait de decembre. Les extraits sans aucune ligne
+     * (tout etait deja present) sont ajoutes a part : ils n'appartiennent a
+     * aucun exercice, et les cacher completement laisserait croire qu'un import
+     * n'a pas eu lieu.</p>
+     */
+    @Transactional(readOnly = true)
+    public List<BankStatement> extraitsDeLExercice(Long clubId, int annee) {
+        guard.requireClubAccess(clubId);
+        List<BankStatement> liste = new ArrayList<>(statements.ofPeriod(clubId,
+                LocalDate.of(annee, 1, 1), LocalDate.of(annee, 12, 31)));
+        for (BankStatement vide : statements.sansLigne(clubId)) {
+            if (!liste.contains(vide)) {
+                liste.add(vide);
+            }
+        }
+        return liste;
+    }
+
+    /**
+     * Le dernier exercice qui porte des mouvements bancaires, ou 0.
+     *
+     * <p>Ouvrir la banque sur l'annee en cours est le bon defaut jusqu'au jour
+     * ou elle est vide : on vient d'importer une annee entiere, l'ecran affiche
+     * « aucun mouvement », et rien ne dit que les lignes dorment un exercice
+     * plus tot. C'est exactement ce qui s'est passe.</p>
+     */
+    @Transactional(readOnly = true)
+    public int dernierExercice(Long clubId) {
+        LocalDate derniere = transactions.derniereDate(clubId);
+        return derniere == null ? 0 : derniere.getYear();
+    }
+
+    /** Le reglage des colonnes CSV de ce club, ou null. */
+    @Transactional(readOnly = true)
+    public BankCsvMapping reglage(Long clubId) {
+        return mappings.findByClubId(clubId).orElse(null);
     }
 
     @Transactional(readOnly = true)
@@ -159,7 +208,9 @@ public class BankImportService {
                              Monitor auteur) {
         List<MouvementBancaire> mouvements;
         try {
-            mouvements = format == StatementFormat.CODA ? coda.lire(contenu) : csv.lire(contenu);
+            mouvements = format == StatementFormat.CODA
+                    ? coda.lire(contenu)
+                    : csv.lire(contenu, mappings.findByClubId(club.getId()).orElse(null));
         } catch (CodaParser.CodaException | BankCsvParser.CsvException e) {
             throw new ImportException(e.getMessage());
         }
@@ -211,6 +262,45 @@ public class BankImportService {
         log.info("Extrait {} importe pour le club {} : {} lignes inscrites, {} doublons ignores",
                 extrait.getFileName(), club.getId(), inscrits, doublons);
         return new Resultat(extrait, inscrits, doublons);
+    }
+
+    @Transactional(readOnly = true)
+    public BankTransaction requireLigne(Long id) {
+        BankTransaction ligne = transactions.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ligne introuvable"));
+        guard.requireClubAccess(ligne.getClub().getId());
+        return ligne;
+    }
+
+    /**
+     * Rattache une ligne d'extrait a un mouvement du livre.
+     *
+     * <p>C'est le rapprochement, dans le sens ou il se fait le plus souvent :
+     * on part de la ligne bancaire, on inscrit le mouvement qu'elle represente,
+     * et le lien se pose au moment de l'enregistrement. Les deux doivent
+     * appartenir au meme club — rapprocher au travers de deux clubs n'aurait
+     * aucun sens comptable et cacherait une erreur de saisie.</p>
+     */
+    @Transactional
+    public void rapprocher(Long ligneId, CashEntry mouvement, Monitor auteur) {
+        BankTransaction ligne = requireLigne(ligneId);
+        if (!ligne.getClub().getId().equals(mouvement.getClub().getId())) {
+            throw new ImportException("Cette ligne bancaire appartient a un autre club.");
+        }
+        ligne.setMatchedEntry(mouvement);
+        ligne.setMatchedAt(Instant.now());
+        ligne.setMatchedBy(auteur);
+        transactions.save(ligne);
+    }
+
+    /** Defait un rapprochement, sans toucher au mouvement ni a la ligne. */
+    @Transactional
+    public void separer(Long ligneId) {
+        BankTransaction ligne = requireLigne(ligneId);
+        ligne.setMatchedEntry(null);
+        ligne.setMatchedAt(null);
+        ligne.setMatchedBy(null);
+        transactions.save(ligne);
     }
 
     /**

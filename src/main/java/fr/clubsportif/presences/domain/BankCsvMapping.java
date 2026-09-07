@@ -1,0 +1,95 @@
+package fr.clubsportif.presences.domain;
+
+import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.Setter;
+
+import java.time.Instant;
+
+/**
+ * Le reglage des colonnes d'un CSV bancaire, pour un club.
+ *
+ * <h2>Pourquoi un reglage et non un profil par banque</h2>
+ * Ecrire dans le code un profil « Belfius », un profil « ING » et ainsi de
+ * suite aurait l'air plus simple, et le serait jusqu'au premier changement
+ * d'export : personne, cote club, ne pourrait le corriger, et il faudrait une
+ * mise en production pour un nom de colonne. Ici le reglage se fait une fois,
+ * depuis le fichier reel, par celui qui l'a sous les yeux — et il se refait en
+ * deux minutes le jour ou la banque bouge.
+ *
+ * <h2>Le montant a deux formes</h2>
+ * Une colonne signee, ou deux colonnes debit et credit. Les deux existent chez
+ * les banques belges ; n'en accepter qu'une reviendrait a refuser la moitie des
+ * fichiers.
+ */
+@Entity
+@Table(name = "bank_csv_mapping")
+@Getter
+@Setter
+public class BankCsvMapping {
+
+    /** Colonne non utilisee. */
+    public static final int AUCUNE = -1;
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @OneToOne(optional = false, fetch = FetchType.LAZY)
+    @JoinColumn(name = "club_id", nullable = false, unique = true)
+    private Club club;
+
+    @Column(length = 60)
+    private String label;
+
+    /** Separateur force, ou null pour le laisser detecter. */
+    @Column(length = 4)
+    private String separator;
+
+    /** Ligne des en-tetes, 1 pour la premiere. Ce qui precede est du preambule. */
+    @Column(name = "header_line", nullable = false)
+    private int headerLine = 1;
+
+    @Column(name = "col_date", nullable = false)
+    private int colDate = AUCUNE;
+
+    @Column(name = "col_amount", nullable = false)
+    private int colAmount = AUCUNE;
+
+    @Column(name = "col_debit", nullable = false)
+    private int colDebit = AUCUNE;
+
+    @Column(name = "col_credit", nullable = false)
+    private int colCredit = AUCUNE;
+
+    @Column(name = "col_counterparty", nullable = false)
+    private int colCounterparty = AUCUNE;
+
+    @Column(name = "col_iban", nullable = false)
+    private int colIban = AUCUNE;
+
+    @Column(name = "col_communication", nullable = false)
+    private int colCommunication = AUCUNE;
+
+    @Column(name = "col_structured", nullable = false)
+    private int colStructured = AUCUNE;
+
+    @Column(name = "date_format", length = 20)
+    private String dateFormat;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt = Instant.now();
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "updated_by_id")
+    private Monitor updatedBy;
+
+    /** Un reglage sans date ni montant ne sait rien lire. */
+    public boolean isUtilisable() {
+        return colDate != AUCUNE && (colAmount != AUCUNE || colDebit != AUCUNE || colCredit != AUCUNE);
+    }
+
+    public String getLabelOuDefaut() {
+        return label == null || label.isBlank() ? "Réglage enregistré" : label;
+    }
+}

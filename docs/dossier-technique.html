@@ -566,6 +566,7 @@
               <tr><td><code>WeekdayPass</code></td><td>Laissez-passer daté</td><td>Moniteur × groupe × <strong>date</strong>, unique ; demandé par le moniteur, accordé par un admin du club</td></tr>
               <tr><td><code>StudentPhoto</code></td><td>Photo d'un élève</td><td>Même mécanique que <code>MonitorPhoto</code> ; lecture gardée par <code>requireStudentAccess</code></td></tr>
               <tr><td><code>CashEntry</code></td><td>Ligne du livre comptable</td><td>Club, sens, rubrique légale, date, montant <strong>en centimes</strong>, moyen, pièce justificative</td></tr>
+              <tr><td><code>BankCsvMapping</code></td><td>Réglage des colonnes CSV d'un club</td><td>Un par club ; l'emporte sur la reconnaissance par nom</td></tr>
               <tr><td><code>BankStatement</code></td><td>Un extrait importé</td><td>Le dépôt, pas les lignes : c'est ce qui permet de défaire un import</td></tr>
               <tr><td><code>BankTransaction</code></td><td>Une ligne d'extrait</td><td>Montant <strong>signé</strong> (la source est la banque) ; empreinte unique par club ; rapprochement vers <code>CashEntry</code></td></tr>
               <tr><td><code>CashDocument</code></td><td>Pi&egrave;ce justificative d'un mouvement</td><td>Plusieurs par mouvement ; octets en <code>bytea</code> ; <code>on delete cascade</code> ; hors sauvegarde</td></tr>
@@ -591,7 +592,7 @@
           <code>V19__banque.sql</code> ajoute l'IBAN du club et cree <code>bank_statement</code> et
           <code>bank_transaction</code> ;
           <code>V20__extrait_par_boite_mail.sql</code> ajoute l'origine et l'expéditeur d'un
-          extrait.</p>
+          extrait ; <code>V21__colonnes_csv.sql</code> crée <code>bank_csv_mapping</code>.</p>
           <p>Une règle apprise en chemin : une colonne obligatoire s'ajoute <strong>avec une valeur par défaut</strong>. Sans défaut, la restauration d'une sauvegarde prise avant la migration devient impossible — c'est exactement le cas que <code>RestoreService</code> refuse.</p>
         </div>
 
@@ -1181,6 +1182,51 @@
           <code>matched_by_id</code> existent déjà et restent vides : l'écran de rapprochement
           n'aura pas à migrer la table qu'il vient de remplir.
         </p>
+
+        <h3>Le réglage des colonnes CSV</h3>
+        <p>
+          <code>V21</code> crée <code>bank_csv_mapping</code>, un réglage par club :
+          ligne d'en-tête, séparateur, index de chaque colonne, format de date. Le lecteur CSV
+          l'applique quand il existe, et retombe sur la reconnaissance par nom sinon.
+        </p>
+        <ul class="plain">
+          <li><strong>Un réglage plutôt qu'un profil par banque.</strong> Écrire « Belfius », « ING » dans le code aurait l'air plus simple, et le serait jusqu'au premier changement d'export : personne côté club ne pourrait le corriger, et il faudrait une mise en production pour un nom de colonne. Le réglage se pose depuis le fichier réel, par celui qui l'a sous les yeux, et se refait en deux minutes.</li>
+          <li><strong>La ligne d'en-tête est réglable</strong>, parce que plusieurs banques posent un préambule. Sans ce saut, la première ligne d'information est prise pour l'en-tête et rien n'est reconnu — le symptôme est un import qui « ne rend rien » sans erreur.</li>
+          <li><strong>Le montant a deux formes</strong> : une colonne signée, ou un couple débit / crédit. Une colonne désignée comme débit est <em>toujours</em> rendue négative, même écrite sans signe : c'est la colonne qui porte le sens, et le recopier tel quel ferait entrer une dépense comme une recette.</li>
+          <li><strong><code>analyser()</code> ne lit rien en base.</strong> Elle rend les en-têtes et cinq lignes, pour que l'écran de réglage montre des valeurs et pas seulement des titres. On regarde avant de décider.</li>
+        </ul>
+
+        <div class="callout attention">
+          <span class="label">Ce qu'un export ING réel a révélé</span>
+          <p>Trois défauts, qu'aucun test écrit d'avance n'aurait montrés — ils tiennent aux noms que cette banque-là donne à ses colonnes. <strong>Un</strong>&nbsp;: « Compte contrepartie » répondait à la fois à la recherche d'un IBAN et, par sous-chaîne, à celle d'un nom ; la contrepartie devenait un numéro de compte sur toutes les lignes, en silence. Une colonne ne sert désormais qu'une fois, les rôles étant attribués dans l'ordre IBAN, structurée, communication, nom. <strong>Deux</strong>&nbsp;: la communication était prise dans « Détails du mouvement », vide sur les virements, au lieu de « Libellés », qui porte tout le récit — « libelles » est passé en tête des synonymes, et retiré de ceux du <em>nom</em>, où il n'avait rien à faire. <strong>Trois</strong>&nbsp;: ING n'a pas de colonne pour le nom de la contrepartie ; il vit dans la phrase (« Vers: Gaillard Matthys - BE81… »). <code>nomDansLeTexte</code> l'extrait après un mot d'introduction connu et coupe au tiret de l'IBAN ou au mot-clé suivant — et refuse ce qui ressemble à un IBAN, pour ne pas remplir le champ d'un numéro de compte. Le fichier est désormais un cas de <code>BankCsvParserTest</code>.</p>
+        </div>
+
+        <div class="callout attention">
+          <span class="label">Corrigé : l'écran s'ouvrait sur un exercice vide</span>
+          <p>Un extrait téléchargé en 2026 ne contenait que des mouvements de 2025. L'écran, ouvert par défaut sur l'année en cours, affichait « aucun mouvement » alors que 561 lignes dormaient un exercice plus tôt — une impasse silencieuse, et celle qui a été rencontrée. Quand aucune année n'est demandée et que l'exercice courant est vide, l'écran ouvre sur le dernier qui porte des lignes, et l'annonce&nbsp;; quand une année vide est demandée explicitement, il propose celle qui ne l'est pas. <code>derniereDate</code> est une simple agrégation, sans fonction d'extraction d'année : celles-ci se traduisent différemment selon la base, et la requête doit valoir sur H2 comme sur PostgreSQL.</p>
+        </div>
+
+        <h3>La banque n'alimente pas le livre toute seule</h3>
+        <p>
+          C'est la question qui est revenue à l'usage, et la réponse est un choix, pas un oubli :
+          un extrait importé ne crée aucun mouvement de livre. La banque constate ; le livre est le
+          document dont le club répond, et il porte trois choses qu'aucun extrait ne contient — la
+          rubrique légale, le libellé, la pièce. Les recopier automatiquement reviendrait à déposer
+          au greffe un document que personne n'a relu.
+        </p>
+        <p>
+          Le pont est <code>/compta/livre/nouveau?ligne={id}</code> : le formulaire arrive prérempli
+          depuis la ligne — le sens vient du <em>signe</em> de la banque, jamais d'un défaut — et
+          <code>form.bankLineId</code> voyage en champ caché. À l'enregistrement,
+          <code>BankImportService.rapprocher</code> pose le lien. Un seul geste pour l'utilisateur,
+          deux écritures cohérentes en base, et <code>separer()</code> pour défaire sans toucher au
+          mouvement.
+        </p>
+
+        <div class="callout attention">
+          <span class="label">Corrigé : les extraits ignoraient l'exercice affiché</span>
+          <p>La liste des extraits appelait <code>extraits(clubId)</code> — <em>tous</em> les extraits du club — pendant que le tableau des mouvements, lui, filtrait sur l'année. Choisir 2025 montrait donc un import fait en 2026. <code>ofPeriod</code> filtre désormais sur la <strong>date des mouvements</strong> et non sur la date d'import : on télécharge en janvier l'extrait de décembre, et ranger un extrait sur sa date de dépôt le placerait dans le mauvais exercice. Un extrait à cheval sur deux années figure dans les deux — il porte des lignes des deux — et ceux dont toutes les lignes étaient des doublons, n'appartenant à aucun exercice, sont ajoutés à part plutôt que cachés : les masquer laisserait croire qu'un import n'a pas eu lieu.</p>
+        </div>
 
         <h3>La relève par boîte mail</h3>
         <p>

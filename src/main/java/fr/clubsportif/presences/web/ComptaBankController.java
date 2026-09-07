@@ -5,6 +5,9 @@ import fr.clubsportif.presences.domain.Club;
 import fr.clubsportif.presences.domain.StatementFormat;
 import fr.clubsportif.presences.security.AccessGuard;
 import fr.clubsportif.presences.security.CurrentUser;
+import fr.clubsportif.presences.domain.BankCsvMapping;
+import fr.clubsportif.presences.repository.BankCsvMappingRepository;
+import fr.clubsportif.presences.service.BankCsvParser;
 import fr.clubsportif.presences.service.BankImportService;
 import fr.clubsportif.presences.service.BankMailboxService;
 import fr.clubsportif.presences.service.CashBookService;
@@ -48,6 +51,8 @@ public class ComptaBankController {
     private final ClubService clubService;
     private final CurrentUser currentUser;
     private final AccessGuard guard;
+    private final BankCsvParser csv;
+    private final BankCsvMappingRepository reglages;
 
     public ComptaBankController(BankImportService banque,
                                 BankMailboxService boite,
@@ -55,7 +60,9 @@ public class ComptaBankController {
                                 ExerciceExportService export,
                                 ClubService clubService,
                                 CurrentUser currentUser,
-                                AccessGuard guard) {
+                                AccessGuard guard,
+                                BankCsvParser csv,
+                                BankCsvMappingRepository reglages) {
         this.banque = banque;
         this.boite = boite;
         this.comptabilite = comptabilite;
@@ -63,6 +70,8 @@ public class ComptaBankController {
         this.clubService = clubService;
         this.currentUser = currentUser;
         this.guard = guard;
+        this.csv = csv;
+        this.reglages = reglages;
     }
 
     // -------------------------------------------------------------- banque
@@ -79,8 +88,20 @@ public class ComptaBankController {
         Club club = clubChoisi(clubs, clubId);
         int exercice = exercice(annee);
 
+        // Personne n'a demande 2026 : c'est le defaut. Si cet exercice est vide
+        // et qu'un autre porte des mouvements, on ouvre sur celui-la — un ecran
+        // vide alors que 561 lignes dorment un an plus tot est une impasse
+        // silencieuse, et c'est celle qu'on a rencontree.
+        int dernier = banque.dernierExercice(club.getId());
+        if (annee == null && dernier > 0 && banque.lignes(club.getId(), exercice).isEmpty()) {
+            exercice = dernier;
+            model.addAttribute("exerciceRedirige", true);
+        }
+
         contexte(model, club, clubs, exercice);
-        model.addAttribute("extraits", banque.extraits(club.getId()));
+        model.addAttribute("dernierExercice", dernier);
+        model.addAttribute("extraits", banque.extraitsDeLExercice(club.getId(), exercice));
+        model.addAttribute("reglage", banque.reglage(club.getId()));
         model.addAttribute("lignes", banque.lignes(club.getId(), exercice));
         model.addAttribute("formats", StatementFormat.values());
         model.addAttribute("boiteConfiguree", boite.isConfiguree());
@@ -121,6 +142,132 @@ public class ComptaBankController {
             redirect.addFlashAttribute("error", "Format d'extrait inconnu.");
             return "redirect:/compta/banque?club=" + club.getId();
         }
+    }
+
+    // ------------------------------------------------- reglage des colonnes
+
+    /**
+     * Regle les colonnes d'un CSV, depuis le fichier reel.
+     *
+     * <h2>Pourquoi pas un profil par banque</h2>
+     * Ecrire dans le code un profil « Belfius », un profil « ING » et ainsi de
+     * suite aurait l'air plus simple. Ce serait vrai jusqu'au premier
+     * changement d'export : personne, cote club, ne pourrait le corriger, et il
+     * faudrait une mise en production pour un nom de colonne. Ici la personne
+     * depose son fichier, voit ses propres en-tetes et ses propres lignes, et
+     * designe les colonnes. Le reglage est retenu et reapplique.
+     */
+    @PostMapping("/banque/colonnes")
+    public String colonnes(@RequestParam(value = "club", required = false) Long clubId,
+                           @RequestParam("fichier") MultipartFile fichier,
+                           @RequestParam(value = "ligneEntete", defaultValue = "1") int ligneEntete,
+                           @RequestParam(value = "separateur", required = false) String separateur,
+                           Model model,
+                           RedirectAttributes redirect) {
+
+        List<Club> clubs = clubsVisibles();
+        if (clubs.isEmpty()) {
+            return "compta/sans-club";
+        }
+        Club club = clubChoisi(clubs, clubId);
+
+        if (fichier == null || fichier.isEmpty()) {
+            redirect.addFlashAttribute("error", "Choisissez d'abord un fichier CSV.");
+            return "redirect:/compta/banque?club=" + club.getId();
+        }
+
+        BankCsvMapping reglage = banque.reglage(club.getId());
+        BankCsvMapping provisoire = new BankCsvMapping();
+        provisoire.setHeaderLine(Math.max(1, ligneEntete));
+        provisoire.setSeparator(separateur == null || separateur.isBlank() ? null : separateur);
+
+        try {
+            BankCsvParser.Apercu apercu = csv.analyser(banque.texte(fichier.getBytes()), provisoire);
+
+            contexte(model, club, clubs, exercice(null));
+            model.addAttribute("apercu", apercu);
+            model.addAttribute("ligneEntete", provisoire.getHeaderLine());
+            model.addAttribute("separateur", separateur);
+            model.addAttribute("reglage", reglage == null ? new BankCsvMapping() : reglage);
+            return "compta/colonnes";
+
+        } catch (BankCsvParser.CsvException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+            return "redirect:/compta/banque?club=" + club.getId();
+        } catch (java.io.IOException e) {
+            redirect.addFlashAttribute("error", "Le fichier n'a pas pu etre lu.");
+            return "redirect:/compta/banque?club=" + club.getId();
+        }
+    }
+
+    @PostMapping("/banque/colonnes/enregistrer")
+    public String enregistrerColonnes(@RequestParam(value = "club", required = false) Long clubId,
+                                      @ModelAttribute("reglage") BankCsvMapping saisi,
+                                      RedirectAttributes redirect) {
+
+        List<Club> clubs = clubsVisibles();
+        if (clubs.isEmpty()) {
+            return "redirect:/compta";
+        }
+        Club club = clubChoisi(clubs, clubId);
+
+        if (saisi.getColDate() < 0
+                || (saisi.getColAmount() < 0 && saisi.getColDebit() < 0 && saisi.getColCredit() < 0)) {
+            redirect.addFlashAttribute("error",
+                    "Il faut au minimum une colonne de date, et une colonne de montant "
+                            + "(ou un couple debit / credit).");
+            return "redirect:/compta/banque?club=" + club.getId();
+        }
+
+        BankCsvMapping reglage = reglages.findByClubId(club.getId()).orElseGet(BankCsvMapping::new);
+        reglage.setClub(club);
+        reglage.setLabel(saisi.getLabel());
+        reglage.setSeparator(saisi.getSeparator());
+        reglage.setHeaderLine(Math.max(1, saisi.getHeaderLine()));
+        reglage.setColDate(saisi.getColDate());
+        reglage.setColAmount(saisi.getColAmount());
+        reglage.setColDebit(saisi.getColDebit());
+        reglage.setColCredit(saisi.getColCredit());
+        reglage.setColCounterparty(saisi.getColCounterparty());
+        reglage.setColIban(saisi.getColIban());
+        reglage.setColCommunication(saisi.getColCommunication());
+        reglage.setColStructured(saisi.getColStructured());
+        reglage.setDateFormat(saisi.getDateFormat() == null || saisi.getDateFormat().isBlank()
+                ? null : saisi.getDateFormat().trim());
+        reglage.setUpdatedAt(java.time.Instant.now());
+        reglage.setUpdatedBy(currentUser.requireMonitor());
+        reglages.save(reglage);
+
+        redirect.addFlashAttribute("info",
+                "Réglage enregistré. Il sera appliqué aux prochains imports CSV de ce club.");
+        return "redirect:/compta/banque?club=" + club.getId();
+    }
+
+    @PostMapping("/banque/colonnes/oublier")
+    public String oublierColonnes(@RequestParam(value = "club", required = false) Long clubId,
+                                  RedirectAttributes redirect) {
+        List<Club> clubs = clubsVisibles();
+        if (clubs.isEmpty()) {
+            return "redirect:/compta";
+        }
+        Club club = clubChoisi(clubs, clubId);
+        reglages.findByClubId(club.getId()).ifPresent(reglages::delete);
+        redirect.addFlashAttribute("info",
+                "Réglage oublié : les colonnes seront de nouveau reconnues automatiquement.");
+        return "redirect:/compta/banque?club=" + club.getId();
+    }
+
+    // ------------------------------------------------------ rapprochement
+
+    /** Defait un rapprochement. Le mouvement du livre reste, la ligne redevient libre. */
+    @PostMapping("/banque/ligne/{id}/separer")
+    public String separer(@PathVariable Long id, RedirectAttributes redirect) {
+        var ligne = banque.requireLigne(id);
+        Long clubId = ligne.getClub().getId();
+        int annee = ligne.getValueDate().getYear();
+        banque.separer(id);
+        redirect.addFlashAttribute("info", "Rapprochement défait. Le mouvement du livre est conservé.");
+        return "redirect:/compta/banque?club=" + clubId + "&annee=" + annee;
     }
 
     /**

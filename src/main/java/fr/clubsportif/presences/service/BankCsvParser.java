@@ -1,5 +1,6 @@
 package fr.clubsportif.presences.service;
 
+import fr.clubsportif.presences.domain.BankCsvMapping;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -8,7 +9,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Lecteur d'un export CSV de banque.
@@ -47,17 +50,24 @@ public class BankCsvParser {
             "montant", "bedrag", "amount", "montant de l'operation", "transactiebedrag",
             "montant eur", "bedrag eur");
 
+    private static final List<String> DEBITS = List.of(
+            "debit", "debet", "montant debit", "bedrag debet", "sortie", "uitgave");
+
+    private static final List<String> CREDITS = List.of(
+            "credit", "montant credit", "bedrag credit", "entree", "inkomst", "ontvangst");
+
     private static final List<String> CONTREPARTIES = List.of(
-            "contrepartie", "nom de la contrepartie", "tegenpartij", "naam tegenpartij",
-            "counterparty", "beneficiaire", "begunstigde", "nom", "naam", "libelle", "omschrijving");
+            "nom de la contrepartie", "naam tegenpartij", "nom contrepartie", "contrepartie",
+            "tegenpartij", "counterparty", "beneficiaire", "begunstigde");
 
     private static final List<String> IBANS = List.of(
             "compte contrepartie", "iban contrepartie", "rekening tegenpartij", "tegenrekening",
             "counterparty account", "iban", "compte");
 
     private static final List<String> COMMUNICATIONS = List.of(
-            "communication", "mededeling", "details", "description", "communications",
-            "vrije mededeling", "libelle des operations");
+            "communication", "communications", "mededeling", "vrije mededeling",
+            "libelles", "libelle", "libelle des operations", "omschrijving",
+            "details du mouvement", "details", "description");
 
     private static final List<String> STRUCTUREES = List.of(
             "communication structuree", "gestructureerde mededeling", "structured communication");
@@ -70,47 +80,31 @@ public class BankCsvParser {
             DateTimeFormatter.ofPattern("yyyy/MM/dd"),
             DateTimeFormatter.ofPattern("dd/MM/yy"));
 
+    /** Lecture par reconnaissance automatique des en-tetes. */
     public List<MouvementBancaire> lire(String contenu) {
-        if (contenu == null || contenu.isBlank()) {
-            throw new CsvException("Le fichier est vide.");
-        }
+        return lire(contenu, null);
+    }
 
-        List<String> lignes = new ArrayList<>();
-        for (String ligne : contenu.split("\\r?\\n")) {
-            if (!ligne.isBlank()) {
-                lignes.add(ligne);
-            }
-        }
-        if (lignes.size() < 2) {
-            throw new CsvException("Le fichier ne contient qu'une ligne : il manque les mouvements.");
-        }
-
-        char separateur = separateur(lignes.get(0));
-        List<String> entetes = decouper(lignes.get(0), separateur);
-
-        Map<String, Integer> colonnes = new LinkedHashMap<>();
-        for (int i = 0; i < entetes.size(); i++) {
-            colonnes.put(normaliser(entetes.get(i)), i);
-        }
-
-        int iDate = trouver(colonnes, DATES);
-        int iMontant = trouver(colonnes, MONTANTS);
-        if (iDate < 0 || iMontant < 0) {
-            throw new CsvException("Colonnes non reconnues. En-tetes lus : "
-                    + String.join(" | ", entetes)
-                    + ". Il faut au minimum une colonne de date et une colonne de montant.");
-        }
-        int iContrepartie = trouver(colonnes, CONTREPARTIES);
-        int iIban = trouver(colonnes, IBANS);
-        int iCommunication = trouver(colonnes, COMMUNICATIONS);
-        int iStructuree = trouver(colonnes, STRUCTUREES);
+    /**
+     * Lecture d'un CSV bancaire.
+     *
+     * @param reglage le reglage du club, ou null pour reconnaitre les colonnes
+     *                par leur nom. Un reglage l'emporte toujours : il a ete pose
+     *                par quelqu'un qui avait le fichier sous les yeux, et cette
+     *                connaissance-la vaut mieux qu'un dictionnaire de synonymes.
+     */
+    public List<MouvementBancaire> lire(String contenu, BankCsvMapping reglage) {
+        Fichier fichier = decouperFichier(contenu, reglage);
+        Colonnes colonnes = reglage != null && reglage.isUtilisable()
+                ? imposees(reglage)
+                : reconnues(fichier.entetes());
 
         List<MouvementBancaire> mouvements = new ArrayList<>();
-        for (int n = 1; n < lignes.size(); n++) {
-            List<String> cellules = decouper(lignes.get(n), separateur);
+        for (List<String> cellules : fichier.lignes()) {
+            LocalDate date = date(cellule(cellules, colonnes.date()),
+                    reglage == null ? null : reglage.getDateFormat());
+            Long centimes = montant(cellules, colonnes);
 
-            LocalDate date = date(cellule(cellules, iDate));
-            Long centimes = centimes(cellule(cellules, iMontant));
             // Une ligne sans date ni montant exploitables est ignoree plutot
             // que fatale : les exports se terminent souvent par une ligne de
             // total ou une ligne vide, et refuser tout le fichier pour cela
@@ -119,19 +113,176 @@ public class BankCsvParser {
                 continue;
             }
 
+            String communication = cellule(cellules, colonnes.communication());
+            String contrepartie = borne(cellule(cellules, colonnes.contrepartie()), 140);
             mouvements.add(new MouvementBancaire(
                     date,
                     centimes,
-                    borne(cellule(cellules, iContrepartie), 140),
-                    iban(cellule(cellules, iIban)),
-                    borne(cellule(cellules, iCommunication), 300),
-                    structuree(cellule(cellules, iStructuree), cellule(cellules, iCommunication))));
+                    contrepartie != null ? contrepartie : nomDansLeTexte(communication),
+                    iban(cellule(cellules, colonnes.iban())),
+                    borne(communication, 300),
+                    structuree(cellule(cellules, colonnes.structuree()), communication)));
         }
 
         if (mouvements.isEmpty()) {
-            throw new CsvException("Aucune ligne exploitable. Colonnes lues : " + String.join(" | ", entetes));
+            throw new CsvException("Aucune ligne exploitable. Colonnes lues : "
+                    + String.join(" | ", fichier.entetes())
+                    + ". Reglez les colonnes depuis l'ecran Banque si l'en-tete n'est pas sur la "
+                    + "premiere ligne, ou si les colonnes ne portent pas les noms attendus.");
         }
         return mouvements;
+    }
+
+    /**
+     * Ce qu'un fichier contient, pour l'ecran de reglage : ses en-tetes et ses
+     * premieres lignes. Rien n'est importe — on regarde avant de decider.
+     */
+    public Apercu analyser(String contenu, BankCsvMapping reglage) {
+        Fichier fichier = decouperFichier(contenu, reglage);
+        List<List<String>> exemples = new ArrayList<>();
+        for (List<String> ligne : fichier.lignes()) {
+            if (exemples.size() >= 5) {
+                break;
+            }
+            exemples.add(ligne);
+        }
+        return new Apercu(fichier.entetes(), exemples, String.valueOf(fichier.separateur()));
+    }
+
+    /** Les en-tetes d'un fichier et ses premieres lignes. */
+    public record Apercu(List<String> entetes, List<List<String>> exemples, String separateur) {
+
+        public List<String> getEntetes() {
+            return entetes;
+        }
+
+        public List<List<String>> getExemples() {
+            return exemples;
+        }
+
+        public String getSeparateur() {
+            return separateur;
+        }
+    }
+
+    /** Les index de colonne retenus, quelle qu'en soit l'origine. */
+    private record Colonnes(int date, int montant, int debit, int credit,
+                            int contrepartie, int iban, int communication, int structuree) {
+    }
+
+    private record Fichier(List<String> entetes, List<List<String>> lignes, char separateur) {
+    }
+
+    /**
+     * Decoupe le fichier en en-tetes et lignes, en sautant le preambule.
+     *
+     * <p>Plusieurs banques posent quelques lignes d'information — numero de
+     * compte, periode — avant l'en-tete reel. Sans ce saut, la premiere de ces
+     * lignes serait prise pour l'en-tete et rien ne serait reconnu.</p>
+     */
+    private Fichier decouperFichier(String contenu, BankCsvMapping reglage) {
+        if (contenu == null || contenu.isBlank()) {
+            throw new CsvException("Le fichier est vide.");
+        }
+
+        List<String> brutes = new ArrayList<>();
+        for (String ligne : contenu.split("\\r?\\n")) {
+            if (!ligne.isBlank()) {
+                brutes.add(ligne);
+            }
+        }
+
+        int entete = reglage == null ? 1 : Math.max(1, reglage.getHeaderLine());
+        if (brutes.size() < entete + 1) {
+            throw new CsvException("Le fichier ne contient pas de mouvement apres la ligne d'en-tetes ("
+                    + "ligne " + entete + ").");
+        }
+
+        String ligneEntete = brutes.get(entete - 1);
+        char separateur = reglage != null && reglage.getSeparator() != null && !reglage.getSeparator().isBlank()
+                ? separateurDe(reglage.getSeparator())
+                : separateur(ligneEntete);
+
+        List<String> entetes = decouper(ligneEntete, separateur);
+        List<List<String>> lignes = new ArrayList<>();
+        for (int n = entete; n < brutes.size(); n++) {
+            lignes.add(decouper(brutes.get(n), separateur));
+        }
+        return new Fichier(entetes, lignes, separateur);
+    }
+
+    private char separateurDe(String reglage) {
+        String propre = reglage.trim();
+        if ("TAB".equalsIgnoreCase(propre) || "\\t".equals(propre)) {
+            return '\t';
+        }
+        return propre.isEmpty() ? ';' : propre.charAt(0);
+    }
+
+    private Colonnes imposees(BankCsvMapping r) {
+        return new Colonnes(r.getColDate(), r.getColAmount(), r.getColDebit(), r.getColCredit(),
+                r.getColCounterparty(), r.getColIban(), r.getColCommunication(), r.getColStructured());
+    }
+
+    private Colonnes reconnues(List<String> entetes) {
+        Map<String, Integer> colonnes = new LinkedHashMap<>();
+        for (int i = 0; i < entetes.size(); i++) {
+            colonnes.put(normaliser(entetes.get(i)), i);
+        }
+
+        int iDate = trouver(colonnes, DATES);
+        int iMontant = trouver(colonnes, MONTANTS);
+        int iDebit = trouver(colonnes, DEBITS);
+        int iCredit = trouver(colonnes, CREDITS);
+
+        if (iDate < 0 || (iMontant < 0 && iDebit < 0 && iCredit < 0)) {
+            throw new CsvException("Colonnes non reconnues. En-tetes lus : "
+                    + String.join(" | ", entetes)
+                    + ". Il faut au minimum une colonne de date et une colonne de montant. "
+                    + "Reglez les colonnes depuis l'ecran Banque pour les designer vous-meme.");
+        }
+
+        // Une colonne ne sert qu'une fois. Sans cela, « Compte contrepartie »
+        // repondait a la fois a la recherche d'un IBAN et — par « contrepartie »
+        // en sous-chaine — a celle d'un nom : le nom de la contrepartie devenait
+        // alors un numero de compte, sur toutes les lignes, en silence.
+        Set<Integer> prises = new HashSet<>(List.of(iDate, iMontant, iDebit, iCredit));
+        int iIban = trouver(colonnes, IBANS, prises);
+        prises.add(iIban);
+        int iStructuree = trouver(colonnes, STRUCTUREES, prises);
+        prises.add(iStructuree);
+        int iCommunication = trouver(colonnes, COMMUNICATIONS, prises);
+        prises.add(iCommunication);
+        int iContrepartie = trouver(colonnes, CONTREPARTIES, prises);
+
+        return new Colonnes(iDate, iMontant, iDebit, iCredit,
+                iContrepartie, iIban, iCommunication, iStructuree);
+    }
+
+    /**
+     * Le montant, d'une colonne signee ou de deux colonnes debit / credit.
+     *
+     * <p>Un debit est <strong>toujours</strong> rendu negatif, meme quand la
+     * banque l'ecrit sans signe dans sa colonne « Debit » : c'est la colonne qui
+     * porte le sens, et le recopier tel quel ferait entrer une depense comme une
+     * recette.</p>
+     */
+    private Long montant(List<String> cellules, Colonnes colonnes) {
+        if (colonnes.montant() >= 0) {
+            Long signe = centimes(cellule(cellules, colonnes.montant()));
+            if (signe != null) {
+                return signe;
+            }
+        }
+        Long debit = colonnes.debit() >= 0 ? centimes(cellule(cellules, colonnes.debit())) : null;
+        if (debit != null && debit != 0) {
+            return -Math.abs(debit);
+        }
+        Long credit = colonnes.credit() >= 0 ? centimes(cellule(cellules, colonnes.credit())) : null;
+        if (credit != null && credit != 0) {
+            return Math.abs(credit);
+        }
+        return null;
     }
 
     /** Le separateur le plus present sur la ligne d'en-tetes. */
@@ -181,17 +332,26 @@ public class BankCsvParser {
     }
 
     private int trouver(Map<String, Integer> colonnes, List<String> synonymes) {
-        // Egalite d'abord : « date » ne doit pas gagner sur « date valeur »
-        // quand les deux existent.
+        return trouver(colonnes, synonymes, Set.of());
+    }
+
+    /**
+     * L'index d'une colonne, par egalite puis par sous-chaine.
+     *
+     * <p>L'egalite d'abord : « date » ne doit pas gagner sur « date valeur »
+     * quand les deux existent. Les colonnes deja prises sont exclues — une
+     * meme colonne ne peut pas etre a la fois l'IBAN et le nom.</p>
+     */
+    private int trouver(Map<String, Integer> colonnes, List<String> synonymes, Set<Integer> exclues) {
         for (String synonyme : synonymes) {
             Integer index = colonnes.get(synonyme);
-            if (index != null) {
+            if (index != null && !exclues.contains(index)) {
                 return index;
             }
         }
         for (String synonyme : synonymes) {
             for (Map.Entry<String, Integer> colonne : colonnes.entrySet()) {
-                if (colonne.getKey().contains(synonyme)) {
+                if (colonne.getKey().contains(synonyme) && !exclues.contains(colonne.getValue())) {
                     return colonne.getValue();
                 }
             }
@@ -199,11 +359,23 @@ public class BankCsvParser {
         return -1;
     }
 
-    private LocalDate date(String valeur) {
+    private LocalDate date(String valeur, String formatImpose) {
         if (valeur == null) {
             return null;
         }
         String propre = valeur.trim();
+
+        // Un format impose l'emporte : « 03/04/2026 » est ambigu, et seule la
+        // personne qui connait sa banque sait si c'est mars ou avril.
+        if (formatImpose != null && !formatImpose.isBlank()) {
+            try {
+                return LocalDate.parse(propre, DateTimeFormatter.ofPattern(formatImpose.trim()));
+            } catch (RuntimeException ignore) {
+                // Format mal saisi ou inapplicable : on retombe sur les formes
+                // courantes plutot que de rendre le fichier illisible.
+            }
+        }
+
         for (DateTimeFormatter format : FORMATS_DATE) {
             try {
                 return LocalDate.parse(propre, format);
@@ -279,6 +451,49 @@ public class BankCsvParser {
             return chiffres.length() == 12 ? chiffres : null;
         }
         return null;
+    }
+
+    /**
+     * Le nom de la contrepartie, extrait du recit du virement.
+     *
+     * <p>Plusieurs banques — ING notamment — n'ont pas de colonne pour le nom :
+     * il vit dans la phrase, « Virement en euros (SEPA): ING app <strong>Vers:
+     * Gaillard Matthys</strong> - BE81... ». Sans cette extraction, la colonne
+     * Contrepartie du livre reste vide sur tous les virements, et le
+     * rapprochement perd la moitie de ce qui l'aide.</p>
+     *
+     * <p>On ne prend que ce qui suit un mot d'introduction connu, et on
+     * s'arrete au tiret qui precede l'IBAN ou au mot-cle suivant : deviner
+     * au-dela remplirait le champ de phrases entieres.</p>
+     */
+    private String nomDansLeTexte(String texte) {
+        if (texte == null) {
+            return null;
+        }
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("(?i)\\b(?:vers|de|van|naar|beneficiaire|begunstigde)\\s*:\\s*(.+)")
+                .matcher(texte);
+        if (!m.find()) {
+            return null;
+        }
+        String suite = m.group(1).trim();
+
+        // On coupe a ce qui suit le nom : le tiret de l'IBAN, ou le mot-cle
+        // suivant du recit.
+        for (String fin : List.of(" - ", " Communication:", " Mededeling:", " Info personnelle:",
+                " Persoonlijke info:", " Instantane le", " Referentie:", " Reference:")) {
+            int coupe = suite.toLowerCase(Locale.ROOT).indexOf(fin.toLowerCase(Locale.ROOT));
+            if (coupe > 0) {
+                suite = suite.substring(0, coupe);
+            }
+        }
+        suite = suite.trim();
+        // Un « nom » qui est un IBAN n'est pas un nom.
+        if (suite.isEmpty() || suite.length() > 140
+                || suite.replaceAll("[^A-Za-z0-9]", "").matches("[A-Z]{2}\\d{2}[A-Z0-9]{10,30}")) {
+            return null;
+        }
+        return suite;
     }
 
     private String iban(String valeur) {

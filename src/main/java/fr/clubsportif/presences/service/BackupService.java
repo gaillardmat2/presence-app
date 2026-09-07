@@ -77,6 +77,9 @@ public class BackupService {
             // de les sauvegarder.
             "bank_statement",
             "bank_transaction",
+            // Le reglage des colonnes CSV : trois lignes de configuration
+            // qu'il serait penible de refaire apres une restauration.
+            "bank_csv_mapping",
             "training_session",
             "student_attendance",
             "monitor_attendance",

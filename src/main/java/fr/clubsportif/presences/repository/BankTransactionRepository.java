@@ -33,4 +33,15 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
     long countByStatementIdAndMatchedEntryIsNotNull(Long statementId);
 
     long countByClubIdAndMatchedEntryIsNull(Long clubId);
+
+    /**
+     * La date du dernier mouvement connu, tous exercices confondus.
+     *
+     * <p>Sert a ouvrir l'ecran sur un exercice qui a quelque chose a montrer.
+     * Une seule agregation, sans fonction de date : « extraire l'annee » en
+     * JPQL se traduit differemment selon la base, et cette requete-la doit
+     * marcher sur H2 comme sur PostgreSQL.</p>
+     */
+    @Query("select max(t.valueDate) from BankTransaction t where t.club.id = :clubId")
+    LocalDate derniereDate(@Param("clubId") Long clubId);
 }

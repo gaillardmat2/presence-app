@@ -305,6 +305,7 @@ public class DeletionService {
                 // cette liste qu'on relit pour savoir ce qui est efface.
                 // Les lignes bancaires avant les mouvements : elles les
                 // referencent par le rapprochement.
+                "delete from bank_csv_mapping",
                 "delete from bank_transaction",
                 "delete from bank_statement",
                 "delete from cash_document",
