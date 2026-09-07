@@ -241,16 +241,29 @@ public class RestoreService {
      * ne l'est pas.</p>
      */
     private int effacerLesPhotosFantomes() {
-        return jdbc.update("""
-                update monitor set photo_updated_at = null
-                 where photo_updated_at is not null
-                   and id not in (select monitor_id from monitor_photo)
-                """)
-                + jdbc.update("""
-                update student set photo_updated_at = null
-                 where photo_updated_at is not null
-                   and id not in (select student_id from student_photo)
-                """);
+        return reparerPhotos("monitor", "monitor_photo", "monitor_id")
+                + reparerPhotos("student", "student_photo", "student_id");
+    }
+
+    /**
+     * Ne repare que si les deux tables existent reellement.
+     *
+     * <p>Ce service tourne aussi sur des schemas partiels — les tests en
+     * construisent un reduit a ce qu'ils verifient — et la premiere version de
+     * cette reparation supposait toute la base presente : elle a fait echouer
+     * trois tests qui n'avaient rien a voir avec les photos. Ce service lit deja
+     * le schema vivant pour decider ce qu'il restaure ; il peut aussi bien s'en
+     * servir pour savoir sur quoi il a le droit d'ecrire.</p>
+     */
+    private int reparerPhotos(String fiche, String tablePhoto, String colonneLien) {
+        var colonnes = schemaDe(fiche);
+        if (colonnes.isEmpty() || !colonnes.containsKey("photo_updated_at")
+                || schemaDe(tablePhoto).isEmpty()) {
+            return 0;
+        }
+        return jdbc.update("update " + fiche + " set photo_updated_at = null"
+                + " where photo_updated_at is not null"
+                + " and id not in (select " + colonneLien + " from " + tablePhoto + ")");
     }
 
     private int inserer(JsonNode noeud) {
