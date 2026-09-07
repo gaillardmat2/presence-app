@@ -26,8 +26,29 @@
 
     <form th:replace="~{compta/nav :: filtres('/compta/livre')}"></form>
 
-    <div class="empty" th:if="${mouvements.isEmpty()}">
-        Aucun mouvement pour cet exercice. Inscrivez la première recette ou la première dépense.
+    <!--
+      Ce qui reste à faire. Les mouvements venus de la banque entrent en rubrique
+      « Autres » : le total est juste, la ventilation ne l'est pas encore, et
+      c'est elle que le greffe regarde.
+    -->
+    <div class="flash flash-mail" th:if="${aClasser > 0 and !filtreAClasser}">
+        <strong th:text="${aClasser}">12</strong> mouvement(s) inscrits depuis la banque
+        attendent leur rubrique. Ils comptent dans les totaux, mais tous en « Autres ».
+        <a th:href="@{/compta/livre(club=${club.id}, annee=${annee}, filtre='a-classer')}">Les afficher</a>
+    </div>
+
+    <div class="flash flash-mail" th:if="${filtreAClasser}">
+        Seuls les mouvements <strong>à classer</strong> sont affichés ; les totaux ci-dessous
+        restent ceux de l'exercice entier.
+        <a th:href="@{/compta/livre(club=${club.id}, annee=${annee})}">Afficher tout le livre</a>
+    </div>
+
+    <div class="empty" th:if="${mouvements.isEmpty() and !filtreAClasser}">
+        Aucun mouvement pour cet exercice. Inscrivez la première recette ou la première dépense,
+        ou importez un extrait bancaire depuis l'onglet Banque.
+    </div>
+    <div class="empty" th:if="${mouvements.isEmpty() and filtreAClasser}">
+        Plus rien à classer sur cet exercice.
     </div>
 
     <div class="table-wrap" th:unless="${mouvements.isEmpty()}">
@@ -51,7 +72,11 @@
                     <span th:text="${m.label}">Libellé</span>
                     <div class="hint" th:if="${m.notes != null}" th:text="${m.notes}">Note</div>
                 </td>
-                <td th:text="${m.category.label}">Rubrique</td>
+                <td>
+                    <span th:text="${m.category.label}">Rubrique</span>
+                    <span class="pill pill-warn" th:if="${m.toClassify}"
+                          title="Inscrit depuis la banque, rubrique à confirmer">à classer</span>
+                </td>
                 <!--
                   Deux choses dans la même colonne, et c'est voulu : la
                   référence dit de quelle pièce il s'agit, le trombone dit

@@ -84,6 +84,17 @@ public class CashEntry {
     @Column(name = "counterparty_name", length = 120)
     private String counterpartyName;
 
+    /**
+     * Inscrit automatiquement depuis un extrait, et pas encore relu.
+     *
+     * <p>La banque donne la date, le montant et la contrepartie. Elle ne donne
+     * ni la rubrique du modele legal, ni un libelle lisible, ni la piece — les
+     * trois choses qui font le livre. Ce drapeau dit « il manque le jugement
+     * humain » et retombe des que quelqu'un enregistre la fiche.</p>
+     */
+    @Column(name = "to_classify", nullable = false)
+    private boolean toClassify = false;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 

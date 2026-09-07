@@ -113,6 +113,7 @@ public class ComptaController {
         model.addAttribute("recettes", comptabilite.parRubrique(mouvements, CashDirection.RECETTE));
         model.addAttribute("depenses", comptabilite.parRubrique(mouvements, CashDirection.DEPENSE));
         model.addAttribute("nombre", mouvements.size());
+        model.addAttribute("aClasser", comptabilite.aClasser(club.getId(), exercice));
         model.addAttribute("derniers", derniers);
         return "compta/accueil";
     }

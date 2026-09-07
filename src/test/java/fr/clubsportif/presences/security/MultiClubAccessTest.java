@@ -6,6 +6,7 @@ import fr.clubsportif.presences.domain.Role;
 import fr.clubsportif.presences.domain.TrainingGroup;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -114,6 +115,40 @@ class MultiClubAccessTest {
     }
 
     /** Un sysadmin passe partout, y compris dans un club ou il n'est pas. */
+    /**
+     * Le piege qui a fait echouer l'enregistrement d'un responsable de groupe.
+     *
+     * <p>{@code Monitor.getGroup()} rend le groupe du club <em>affiche</em> —
+     * celui que cette personne-la a selectionne pour elle-meme. Une
+     * verification qui s'en sert pour dire « ce moniteur appartient-il a ce
+     * groupe ? » compare le groupe d'un club au groupe d'un autre, et refuse.
+     * La question se pose toujours dans le club du groupe concerne.</p>
+     */
+    @Test
+    void leGroupeDUnMoniteurSeLitDansLeClubConcerneEtNonDansLeClubAffiche() {
+        Club ciney = club(1L, "Ciney");
+        Club namur = club(2L, "Namur");
+
+        Monitor moniteur = new Monitor();
+        moniteur.setId(10L);
+        moniteur.setFirstName("Alex");
+        moniteur.setLastName("Martin");
+
+        moniteur.join(ciney).setGroup(groupe(100L, ciney, "Ados"));
+        moniteur.join(namur).setGroup(groupe(200L, namur, "Adultes"));
+        moniteur.setActiveClubId(namur.getId());
+
+        // Le club affiche est Namur : c'est ce que rend l'accesseur derive.
+        assertEquals(200L, moniteur.getGroup().getId(),
+                "getGroup() suit le club affiche, et c'est bien son role");
+
+        // Mais la question « est-elle rattachee au groupe Ados de Ciney ? » se
+        // pose dans le club de ce groupe-la.
+        assertEquals(100L, moniteur.membershipIn(ciney).getGroup().getId(),
+                "l'appartenance au club concerne donne le bon groupe");
+        assertEquals(200L, moniteur.membershipIn(namur).getGroup().getId());
+    }
+
     @Test
     void leSysadminAdministrePartout() {
         Club ciney = club(1L, "Ciney");

@@ -100,6 +100,7 @@ public class ComptaBankController {
 
         contexte(model, club, clubs, exercice);
         model.addAttribute("dernierExercice", dernier);
+        model.addAttribute("nonInscrites", banque.nonRapprochees(club.getId()));
         model.addAttribute("extraits", banque.extraitsDeLExercice(club.getId(), exercice));
         model.addAttribute("reglage", banque.reglage(club.getId()));
         model.addAttribute("lignes", banque.lignes(club.getId(), exercice));
@@ -257,6 +258,32 @@ public class ComptaBankController {
         return "redirect:/compta/banque?club=" + club.getId();
     }
 
+    /**
+     * Inscrit au livre les lignes de l'exercice qui n'y sont pas encore.
+     *
+     * <p>Pour les extraits importes avant que l'inscription automatique
+     * n'existe. Sans ce bouton, il faudrait supprimer et reimporter.</p>
+     */
+    @PostMapping("/banque/inscrire-tout")
+    public String inscrireTout(@RequestParam(value = "club", required = false) Long clubId,
+                               @RequestParam(value = "annee", required = false) Integer annee,
+                               RedirectAttributes redirect) {
+
+        List<Club> clubs = clubsVisibles();
+        if (clubs.isEmpty()) {
+            return "redirect:/compta";
+        }
+        Club club = clubChoisi(clubs, clubId);
+        int exercice = exercice(annee);
+
+        int crees = banque.inscrireAuLivre(club.getId(), exercice, currentUser.requireMonitor());
+        redirect.addFlashAttribute("info", crees == 0
+                ? "Toutes les lignes de cet exercice sont déjà au livre."
+                : crees + " mouvement(s) inscrits au livre, en rubrique « Autres » et marqués "
+                        + "à classer. Donnez-leur leur rubrique depuis le livre.");
+        return "redirect:/compta/banque?club=" + club.getId() + "&annee=" + exercice;
+    }
+
     // ------------------------------------------------------ rapprochement
 
     /** Defait un rapprochement. Le mouvement du livre reste, la ligne redevient libre. */
@@ -314,8 +341,13 @@ public class ComptaBankController {
         BankStatement extrait = banque.requireExtrait(id);
         Long clubId = extrait.getClub().getId();
         try {
-            banque.supprimer(id);
-            redirect.addFlashAttribute("info", "Extrait supprime, avec ses lignes.");
+            BankImportService.Suppression bilan = banque.supprimer(id);
+            redirect.addFlashAttribute("info", "Extrait supprimé : " + bilan.lignes()
+                    + " ligne(s), " + bilan.mouvementsEffaces() + " mouvement(s) du livre effacés"
+                    + (bilan.mouvementsConserves() == 0
+                       ? "."
+                       : ", " + bilan.mouvementsConserves()
+                         + " conservés parce que vous les aviez déjà relus."));
         } catch (BankImportService.ImportException e) {
             redirect.addFlashAttribute("error", e.getMessage());
         }

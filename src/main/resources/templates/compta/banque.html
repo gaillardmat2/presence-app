@@ -186,6 +186,32 @@
         </div>
     </div>
 
+    <!--
+      Rattrapage pour les extraits importés avant que l'inscription automatique
+      n'existe. Sans lui, il faudrait supprimer et réimporter.
+    -->
+    <div class="card section" th:if="${nonInscrites > 0}">
+        <div class="card-body">
+            <p class="hint" style="margin: 0 0 12px">
+                <strong th:text="${nonInscrites}">561</strong> ligne(s) bancaire(s) ne sont pas
+                encore inscrites au livre — elles ont été importées avant que l'inscription
+                automatique n'existe. Depuis maintenant, chaque import remplit le livre tout seul.
+            </p>
+            <form method="post" th:action="@{/compta/banque/inscrire-tout}">
+                <input type="hidden" name="club" th:value="${club.id}">
+                <input type="hidden" name="annee" th:value="${annee}">
+                <button class="btn btn-accent" type="submit">
+                    Inscrire au livre les mouvements de cet exercice
+                </button>
+            </form>
+            <p class="hint" style="margin: 12px 0 0">
+                Ils arriveront en rubrique « Autres », marqués <strong>à classer</strong> : la
+                banque ne connaît pas les rubriques du modèle légal. Le livre vous montrera ce qui
+                reste à leur donner.
+            </p>
+        </div>
+    </div>
+
     <div class="card section">
         <div class="card-head">Extraits de l'exercice <span th:text="${annee}">2026</span></div>
         <div class="card-body">

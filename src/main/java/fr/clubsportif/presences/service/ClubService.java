@@ -1,6 +1,7 @@
 package fr.clubsportif.presences.service;
 
 import fr.clubsportif.presences.domain.Club;
+import fr.clubsportif.presences.domain.ClubMembership;
 import fr.clubsportif.presences.domain.Monitor;
 import fr.clubsportif.presences.domain.TrainingGroup;
 import fr.clubsportif.presences.repository.*;
@@ -215,10 +216,27 @@ public class ClubService {
         } else {
             Monitor responsible = monitorRepository.findById(form.getResponsibleMonitorId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Moniteur introuvable"));
-            if (responsible.getGroup() == null || group.getId() == null
-                    || !responsible.getGroup().getId().equals(group.getId())) {
+
+            // Le rattachement se lit dans l'appartenance AU CLUB DE CE GROUPE,
+            // et non dans le club affiche.
+            //
+            // Monitor.getGroup() rend le groupe de l'appartenance ACTIVE — le
+            // club que cette personne-la a selectionne pour elle-meme. Une
+            // monitrice qui encadre a Ciney et a Namur, et qui avait Namur
+            // affiche, ne pouvait donc pas etre designee responsable de son
+            // groupe de Ciney : la verification comparait son groupe namurois
+            // au groupe cinacien, et refusait. C'est la meme confusion que
+            // celle corrigee dans AccessGuard, restee ici.
+            ClubMembership membership = group.getClub() == null
+                    ? null : responsible.membershipIn(group.getClub());
+            TrainingGroup groupeIci = membership == null ? null : membership.getGroup();
+
+            if (groupeIci == null || group.getId() == null || !groupeIci.getId().equals(group.getId())) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "Le responsable doit d'abord etre rattache a ce groupe");
+                        group.getId() == null
+                            ? "Enregistrez d'abord le groupe, puis rattachez-y ce moniteur avant "
+                              + "d'en faire le responsable."
+                            : "Le responsable doit d'abord etre rattache a ce groupe.");
             }
             group.setResponsibleMonitor(responsible);
         }

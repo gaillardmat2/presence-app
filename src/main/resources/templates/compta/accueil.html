@@ -21,6 +21,13 @@
 
     <form th:replace="~{compta/nav :: filtres('/compta')}"></form>
 
+    <div class="flash flash-mail" th:if="${aClasser > 0}">
+        <strong th:text="${aClasser}">12</strong> mouvement(s) venus de la banque sont en
+        rubrique « Autres » et attendent leur classement. Les totaux sont justes ; la ventilation
+        par rubrique, celle que le greffe regarde, ne l'est pas encore.
+        <a th:href="@{/compta/livre(club=${club.id}, annee=${annee}, filtre='a-classer')}">Les classer</a>
+    </div>
+
     <div class="stat-grid">
         <div class="stat stat-accent">
             <span class="stat-label">Recettes</span>

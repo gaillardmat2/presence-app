@@ -592,7 +592,8 @@
           <code>V19__banque.sql</code> ajoute l'IBAN du club et cree <code>bank_statement</code> et
           <code>bank_transaction</code> ;
           <code>V20__extrait_par_boite_mail.sql</code> ajoute l'origine et l'expéditeur d'un
-          extrait ; <code>V21__colonnes_csv.sql</code> crée <code>bank_csv_mapping</code>.</p>
+          extrait ; <code>V21__colonnes_csv.sql</code> crée <code>bank_csv_mapping</code> ;
+          <code>V22__mouvements_a_classer.sql</code> ajoute <code>cash_entry.to_classify</code>.</p>
           <p>Une règle apprise en chemin : une colonne obligatoire s'ajoute <strong>avec une valeur par défaut</strong>. Sans défaut, la restauration d'une sauvegarde prise avant la migration devient impossible — c'est exactement le cas que <code>RestoreService</code> refuse.</p>
         </div>
 
@@ -1206,7 +1207,34 @@
           <p>Un extrait téléchargé en 2026 ne contenait que des mouvements de 2025. L'écran, ouvert par défaut sur l'année en cours, affichait « aucun mouvement » alors que 561 lignes dormaient un exercice plus tôt — une impasse silencieuse, et celle qui a été rencontrée. Quand aucune année n'est demandée et que l'exercice courant est vide, l'écran ouvre sur le dernier qui porte des lignes, et l'annonce&nbsp;; quand une année vide est demandée explicitement, il propose celle qui ne l'est pas. <code>derniereDate</code> est une simple agrégation, sans fonction d'extraction d'année : celles-ci se traduisent différemment selon la base, et la requête doit valoir sur H2 comme sur PostgreSQL.</p>
         </div>
 
-        <h3>La banque n'alimente pas le livre toute seule</h3>
+        <h3>L'import alimente le livre, en « à classer »</h3>
+        <p>
+          Position initiale : un extrait ne créait aucun mouvement, parce que le livre porte trois
+          choses qu'aucun extrait ne contient — la rubrique légale, le libellé, la pièce. À
+          l'usage, elle était intenable : personne ne ressaisit à la main cinq cents lignes que la
+          banque a déjà écrites, et le livre restait vide.
+        </p>
+        <p>
+          <code>V22</code> ajoute <code>cash_entry.to_classify</code>, et l'import crée désormais un
+          mouvement par ligne, rapproché aussitôt. Le compromis tient dans ce drapeau : le mouvement
+          entre en rubrique « Autres » et <em>se signale comme non jugé</em>. Les totaux sont justes
+          dès l'import ; la ventilation, celle que le greffe regarde, est marquée incomplète tant
+          qu'un humain n'a pas relu. Deviner la rubrique d'après un libellé de virement aurait
+          produit un état plausible et faux — que personne n'aurait relu, puisqu'il aurait eu l'air
+          fini. Le drapeau tombe à l'enregistrement de la fiche : enregistrer, c'est avoir lu.
+        </p>
+
+        <div class="callout attention">
+          <span class="label">Ce que ce choix a cassé, et qu'il fallait rattraper</span>
+          <p>La suppression d'un extrait refusait « dès qu'une ligne est rapprochée », parce qu'un rapprochement était alors un geste humain. Depuis que l'import rapproche tout, cette règle aurait rendu <em>tout</em> extrait indestructible — y compris celui qu'on vient de déposer sur le mauvais club. Le critère est devenu la <strong>relecture</strong>, pas le rapprochement : un mouvement encore « à classer » n'existe que par cet import et part avec lui ; un mouvement relu reste, détaché. Effacer le travail de quelqu'un parce qu'il supprime un fichier serait la pire des surprises, et c'est exactement ce que la règle naïve aurait fait.</p>
+        </div>
+
+        <div class="callout attention">
+          <span class="label">Corrigé : impossible d'enregistrer un responsable de groupe</span>
+          <p>Encore la confusion entre le club <em>concerné</em> et le club <em>affiché</em>, restée dans <code>ClubService.applyGroup</code> après la correction du même défaut dans <code>AccessGuard</code>. La vérification « ce moniteur est-il rattaché à ce groupe ? » lisait <code>Monitor.getGroup()</code>, qui rend le groupe de l'appartenance <strong>active</strong> — le club que cette personne-là a sélectionné pour elle-même. Une monitrice qui encadre à Ciney et à Namur, Namur affiché, ne pouvait pas être désignée responsable de son groupe cinacien : on comparait son groupe namurois au groupe visé. La question se pose désormais dans <code>membershipIn(group.getClub())</code>, et <code>MultiClubAccessTest</code> verrouille la distinction entre les deux accesseurs.</p>
+        </div>
+
+        <h3>Le pont ligne par ligne</h3>
         <p>
           C'est la question qui est revenue à l'usage, et la réponse est un choix, pas un oubli :
           un extrait importé ne crée aucun mouvement de livre. La banque constate ; le livre est le

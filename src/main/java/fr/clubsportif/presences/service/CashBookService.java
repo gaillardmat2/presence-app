@@ -162,7 +162,71 @@ public class CashBookService {
         entry.setStructuredReference(vide(form.getStructuredReference()));
         entry.setCounterpartyIban(vide(form.getCounterpartyIban()));
         entry.setCounterpartyName(vide(form.getCounterpartyName()));
+
+        // Enregistrer la fiche, c'est avoir lu la rubrique proposee et l'avoir
+        // gardee ou changee. Le drapeau « a classer » n'a plus lieu d'etre.
+        entry.setToClassify(false);
         return repository.save(entry);
+    }
+
+    /**
+     * Cree un mouvement de livre a partir d'une ligne d'extrait bancaire.
+     *
+     * <h2>Ce que la banque sait, et ce qu'elle ignore</h2>
+     * Elle donne la date, le sens, le montant, la contrepartie et la
+     * communication : tout cela est repris tel quel. Elle ignore la
+     * <strong>rubrique</strong> du modele legal — la ligne entre donc en
+     * « Autres », marquee <em>a classer</em>, et c'est ce marquage qui empeche
+     * de deposer au greffe un etat dont la moitie des montants sont en
+     * « Autres » sans que personne l'ait vu.
+     *
+     * <p>Le libelle est repris de la communication, ou du nom de la
+     * contrepartie a defaut. Il est rarement bon ; il est toujours mieux que
+     * vide, et il se corrige a la relecture.</p>
+     */
+    @Transactional
+    public CashEntry depuisLigne(fr.clubsportif.presences.domain.BankTransaction ligne, Monitor auteur) {
+        CashEntry entry = new CashEntry();
+        entry.setClub(ligne.getClub());
+        entry.setDirection(ligne.isCredit() ? CashDirection.RECETTE : CashDirection.DEPENSE);
+        entry.setCategory(ligne.isCredit() ? CashCategory.AUTRES_RECETTES : CashCategory.AUTRES_DEPENSES);
+        entry.setEntryDate(ligne.getValueDate());
+        entry.setAmountCents(Math.abs(ligne.getAmountCents()));
+        entry.setPaymentMethod(PaymentMethod.BANQUE);
+        entry.setLabel(libelleDe(ligne));
+        entry.setCounterpartyName(ligne.getCounterpartyName());
+        entry.setCounterpartyIban(ligne.getCounterpartyIban());
+        entry.setStructuredReference(ligne.getStructuredReference());
+        entry.setToClassify(true);
+        entry.setCreatedAt(Instant.now());
+        entry.setCreatedBy(auteur);
+        return repository.save(entry);
+    }
+
+    /** Les mouvements de l'exercice qui attendent encore une rubrique. */
+    @Transactional(readOnly = true)
+    public long aClasser(Long clubId, int annee) {
+        long compte = 0;
+        for (CashEntry entry : livre(clubId, annee)) {
+            if (entry.isToClassify()) {
+                compte++;
+            }
+        }
+        return compte;
+    }
+
+    /**
+     * Un libelle de depart. La communication d'abord — c'est ce que la personne
+     * a ecrit au moment du virement — puis le nom d'en face.
+     */
+    private String libelleDe(fr.clubsportif.presences.domain.BankTransaction ligne) {
+        String texte = ligne.getCommunication() != null && !ligne.getCommunication().isBlank()
+                ? ligne.getCommunication()
+                : ligne.getCounterpartyName();
+        if (texte == null || texte.isBlank()) {
+            texte = ligne.isCredit() ? "Recette bancaire" : "Depense bancaire";
+        }
+        return texte.length() > 200 ? texte.substring(0, 200) : texte;
     }
 
     @Transactional

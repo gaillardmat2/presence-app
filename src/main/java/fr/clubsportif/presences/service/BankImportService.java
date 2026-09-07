@@ -56,6 +56,7 @@ public class BankImportService {
     private final CodaParser coda;
     private final BankCsvParser csv;
     private final BankCsvMappingRepository mappings;
+    private final CashBookService livre;
     private final AccessGuard guard;
 
     public BankImportService(BankStatementRepository statements,
@@ -63,12 +64,14 @@ public class BankImportService {
                              CodaParser coda,
                              BankCsvParser csv,
                              BankCsvMappingRepository mappings,
+                             CashBookService livre,
                              AccessGuard guard) {
         this.statements = statements;
         this.transactions = transactions;
         this.coda = coda;
         this.csv = csv;
         this.mappings = mappings;
+        this.livre = livre;
         this.guard = guard;
     }
 
@@ -152,6 +155,36 @@ public class BankImportService {
     public List<BankTransaction> lignesDe(Long statementId) {
         BankStatement extrait = requireExtrait(statementId);
         return transactions.findByStatementIdOrderByValueDateAscIdAsc(extrait.getId());
+    }
+
+    /**
+     * Inscrit au livre les lignes d'un exercice qui n'y sont pas encore.
+     *
+     * <p>Pour les extraits importes avant que l'inscription automatique
+     * n'existe : sans ce rattrapage, il faudrait supprimer et reimporter, ce
+     * qui emporterait au passage tout travail deja fait sur ces lignes.</p>
+     *
+     * @return le nombre de mouvements crees
+     */
+    @Transactional
+    public int inscrireAuLivre(Long clubId, int annee, Monitor auteur) {
+        guard.requireClubAccess(clubId);
+        int crees = 0;
+        for (BankTransaction ligne : transactions.ofPeriod(clubId,
+                LocalDate.of(annee, 1, 1), LocalDate.of(annee, 12, 31))) {
+            if (ligne.isMatched()) {
+                continue;
+            }
+            CashEntry mouvement = livre.depuisLigne(ligne, auteur);
+            ligne.setMatchedEntry(mouvement);
+            ligne.setMatchedAt(Instant.now());
+            ligne.setMatchedBy(auteur);
+            transactions.save(ligne);
+            crees++;
+        }
+        log.info("Rattrapage : {} mouvement(s) inscrits au livre pour le club {} ({})",
+                crees, clubId, annee);
+        return crees;
     }
 
     @Transactional(readOnly = true)
@@ -253,6 +286,18 @@ public class BankImportService {
             ligne.setStructuredReference(mouvement.structuree());
             ligne.setExternalRef(empreinte);
             transactions.save(ligne);
+
+            // Le livre se remplit dans la foulee, et la ligne est rapprochee du
+            // mouvement qu'elle vient de creer. Le mouvement arrive en rubrique
+            // « Autres », marque A CLASSER : la banque ne connait pas les
+            // rubriques du modele legal, et personne ne doit pouvoir deposer un
+            // etat sans avoir relu les siennes.
+            CashEntry mouvement = livre.depuisLigne(ligne, auteur);
+            ligne.setMatchedEntry(mouvement);
+            ligne.setMatchedAt(Instant.now());
+            ligne.setMatchedBy(auteur);
+            transactions.save(ligne);
+
             inscrits++;
         }
 
@@ -303,23 +348,68 @@ public class BankImportService {
         transactions.save(ligne);
     }
 
+    /** Ce qu'une suppression d'extrait a emporte, et ce qu'elle a laisse. */
+    public record Suppression(int lignes, int mouvementsEffaces, int mouvementsConserves) {
+
+        public int getMouvementsEffaces() {
+            return mouvementsEffaces;
+        }
+
+        public int getMouvementsConserves() {
+            return mouvementsConserves;
+        }
+    }
+
     /**
-     * Supprime un import et ses lignes.
+     * Supprime un import, ses lignes, et les mouvements de livre qu'il avait
+     * cree — <strong>ceux que personne n'a relus</strong>.
      *
-     * <p>Refuse des qu'une ligne est rapprochee : effacer un extrait dont des
-     * lignes ont ete rattachees a des mouvements du livre defairait un travail
-     * de verification, en silence.</p>
+     * <h2>Pourquoi la regle a change</h2>
+     * Elle etait « on refuse des qu'une ligne est rapprochee », parce qu'un
+     * rapprochement etait alors un geste humain. Depuis que l'import inscrit au
+     * livre, toutes les lignes sont rapprochees des la seconde ou elles
+     * arrivent : garder cette regle aurait rendu tout extrait indestructible, y
+     * compris celui qu'on vient de deposer sur le mauvais club.
+     *
+     * <p>Le bon critere n'est plus le rapprochement mais la <em>relecture</em>.
+     * Un mouvement encore marque « a classer » n'existe que par cet import et
+     * part avec lui. Un mouvement relu — rubrique choisie, libelle corrige,
+     * piece jointe — est devenu la comptabilite du club : il reste, simplement
+     * detache. Effacer le travail de quelqu'un parce qu'il a supprime un
+     * fichier serait la pire des surprises.</p>
      */
     @Transactional
-    public void supprimer(Long statementId) {
+    public Suppression supprimer(Long statementId) {
         BankStatement extrait = requireExtrait(statementId);
-        long rapprochees = transactions.countByStatementIdAndMatchedEntryIsNotNull(extrait.getId());
-        if (rapprochees > 0) {
-            throw new ImportException("Cet extrait a " + rapprochees
-                    + " ligne(s) deja rapprochee(s) : defaites d'abord ces rapprochements.");
+
+        List<BankTransaction> lignes = transactions.findByStatementIdOrderByValueDateAscIdAsc(extrait.getId());
+        List<CashEntry> aEffacer = new ArrayList<>();
+        int conserves = 0;
+
+        for (BankTransaction ligne : lignes) {
+            CashEntry mouvement = ligne.getMatchedEntry();
+            if (mouvement == null) {
+                continue;
+            }
+            if (mouvement.isToClassify()) {
+                aEffacer.add(mouvement);
+            } else {
+                conserves++;
+            }
+            // Le lien part avant le mouvement : la cle etrangere le mettrait a
+            // null de toute facon, mais l'ecrire ici rend l'ordre lisible.
+            ligne.setMatchedEntry(null);
+            transactions.save(ligne);
         }
+
         statements.delete(extrait);
-        log.info("Extrait {} supprime", statementId);
+        for (CashEntry mouvement : aEffacer) {
+            livre.supprimer(mouvement.getId());
+        }
+
+        log.info("Extrait {} supprime : {} ligne(s), {} mouvement(s) effaces, {} conserves",
+                statementId, lignes.size(), aEffacer.size(), conserves);
+        return new Suppression(lignes.size(), aEffacer.size(), conserves);
     }
 
     // -------------------------------------------------------------- outils
