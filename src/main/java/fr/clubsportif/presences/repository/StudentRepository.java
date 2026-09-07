@@ -18,6 +18,9 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
 
     long countByGroupAndActiveTrue(TrainingGroup group);
 
+    /** Tous les eleves du groupe, desactives compris : c'est la cle etrangere qui compte. */
+    long countByGroup(TrainingGroup group);
+
     @Query("select s from Student s where s.group.club.id = :clubId order by s.lastName asc, s.firstName asc")
     List<Student> findByClubId(@Param("clubId") Long clubId);
 

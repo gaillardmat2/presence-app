@@ -1677,6 +1677,14 @@ mvn spring-boot:run
             <p>Après les littéraux, les classes statiques. <code>${T(TrainingDays).ALLOWED}</code> passé en argument de fragment a donné « access to static classes is forbidden » sur la fiche club — la même expression étant licite dans un <code>th:text</code> ordinaire. La liste vient maintenant d'une propriété du formulaire, et les libellés de jours d'un attribut de modèle : une construction dont la validité dépend du contexte d'évaluation n'a pas sa place dans un fragment appelé depuis sept pages.</p>
           </div>
           <div>
+            <h4>Le club validé ne vaut pas l'objet validé</h4>
+            <p>Une revue a trouvé quatre points où le contrôle portait sur le club <em>reçu en paramètre</em> et l'action sur un objet chargé par son seul identifiant. Le plus grave permettait à un gérant de club de réécrire l'adresse e-mail du compte système, puis de s'en emparer par « mot de passe oublié ». Les trois autres exposaient les élèves d'un autre club — coordonnées du responsable légal comprises —, la fiche de n'importe quel moniteur, et permettaient de détourner les destinataires d'alertes d'un club voisin. Le correctif est le même partout : recharger l'objet et vérifier <code>requireClubAccess</code> sur <strong>son</strong> club. <code>MonitorService.requireManageable</code> porte la règle pour les comptes, et y ajoute celle qui manquait — un administrateur système ne se modifie que par un administrateur système, le compte d'amorçage appartenant au premier club.</p>
+          </div>
+          <div>
+            <h4>Un refus vaut mieux qu'une violation de clé étrangère</h4>
+            <p>Trois suppressions promettaient un message et rendaient une page 500 : <code>StudentService.delete</code> annonçait dans sa propre javadoc de refuser un élève ayant un historique sans le vérifier ; <code>ClubService.deleteGroup</code> ne comptait que les élèves <em>actifs</em>, si bien que supprimer un groupe après avoir désactivé ses élèves — ce que l'application recommande — butait sur la base ; <code>MonitorService.delete</code> ne protégeait qu'une des cinq tables référençant un moniteur. Une règle métier qui existe doit être vérifiée dans le code, pas espérée.</p>
+          </div>
+          <div>
             <h4>Schéma figé en production, généré en développement</h4>
             <p>Flyway et <code>validate</code> en production pour éviter toute modification implicite ; <code>update</code> en développement pour itérer vite. Le prix à payer est une migration à écrire à chaque changement d'entité.</p>
           </div>
@@ -1690,10 +1698,16 @@ mvn spring-boot:run
         <h3>À corriger</h3>
         <ul class="plain">
           <li>
-            <strong>Contrainte de clé étrangère sur <code>invitation_token</code>.</strong> Supprimer ou
-            modifier un moniteur qui possède encore une invitation lève
-            <code>violates foreign key constraint invitation_token_monitor_id_fkey</code>. Il manque une
-            suppression en cascade, ou un nettoyage explicite des jetons avant la suppression.
+            <strong>La restauration ignore les contraintes d'unicité.</strong> <code>RestoreService</code>
+            ne teste que la collision d'identifiant. Effacer une période, laisser les moniteurs
+            ressaisir une séance, puis restaurer la sauvegarde prise avant l'effacement viole
+            <code>uk_session_group_date</code> — et comme tout est dans une transaction, la
+            restauration entière échoue alors que l'aperçu l'annonçait applicable.
+          </li>
+          <li>
+            <strong><code>person</code> chargée en <code>EAGER</code> sur deux relations.</strong>
+            Une feuille d'appel de trente élèves émet trente et une requêtes. Il faudra un
+            <code>join fetch</code> ou un <code>@EntityGraph</code> sur les listes.
           </li>
           <li>
             <strong>Envoi d'e-mail synchrone.</strong> L'envoi a lieu dans le fil de la requête web. Un

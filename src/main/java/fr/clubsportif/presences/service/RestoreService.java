@@ -222,8 +222,35 @@ public class RestoreService {
             total += inserees;
         }
 
-        log.info("Restauration : {} lignes reinserees ({})", total, parTable);
+        int fantomes = effacerLesPhotosFantomes();
+
+        log.info("Restauration : {} lignes reinserees ({}), {} photo(s) fantome(s) corrigee(s)",
+                total, parTable, fantomes);
         return new RestoreResult(total, parTable);
+    }
+
+    /**
+     * Une fiche restauree peut annoncer une photo qui n'existe plus.
+     *
+     * <p>Les images ne sont pas sauvegardees — elles pesent trop — mais la
+     * colonne {@code photo_updated_at} de la fiche, elle, l'est. Une fiche
+     * revenait donc avec {@code hasPhoto()} a vrai, les gabarits demandaient
+     * l'image, et le controleur ne trouvait rien : un cadre vide, sans que rien
+     * n'explique pourquoi. On remet la date a nul quand l'image manque
+     * reellement — dire « pas de photo » est exact, promettre une photo absente
+     * ne l'est pas.</p>
+     */
+    private int effacerLesPhotosFantomes() {
+        return jdbc.update("""
+                update monitor set photo_updated_at = null
+                 where photo_updated_at is not null
+                   and id not in (select monitor_id from monitor_photo)
+                """)
+                + jdbc.update("""
+                update student set photo_updated_at = null
+                 where photo_updated_at is not null
+                   and id not in (select student_id from student_photo)
+                """);
     }
 
     private int inserer(JsonNode noeud) {

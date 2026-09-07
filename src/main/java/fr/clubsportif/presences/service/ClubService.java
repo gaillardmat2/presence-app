@@ -120,9 +120,15 @@ public class ClubService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Ce groupe a un historique de seances. Desactivez-le plutot que de le supprimer.");
         }
-        if (studentRepository.countByGroupAndActiveTrue(group) > 0 || monitorRepository.countByGroup(group) > 0) {
+        // TOUS les eleves, pas seulement les actifs. Un eleve desactive garde sa
+        // ligne et sa cle etrangere vers le groupe : ne compter que les actifs
+        // rendait la suppression possible juste apres avoir desactive tout le
+        // monde — ce que l'application recommande — et la base la refusait par
+        // une page 500.
+        if (studentRepository.countByGroup(group) > 0 || monitorRepository.countByGroup(group) > 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Ce groupe contient encore des eleves ou des moniteurs.");
+                    "Ce groupe contient encore des eleves ou des moniteurs, actifs ou non. "
+                            + "Desactivez le groupe plutot que de le supprimer.");
         }
         groupRepository.delete(group);
     }

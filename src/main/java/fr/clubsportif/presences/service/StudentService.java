@@ -6,7 +6,9 @@ import fr.clubsportif.presences.domain.BeltChange;
 import fr.clubsportif.presences.domain.Monitor;
 import fr.clubsportif.presences.domain.Student;
 import fr.clubsportif.presences.domain.TrainingGroup;
+import fr.clubsportif.presences.repository.AlertRepository;
 import fr.clubsportif.presences.repository.BeltChangeRepository;
+import fr.clubsportif.presences.repository.StudentAttendanceRepository;
 import fr.clubsportif.presences.repository.StudentRepository;
 import fr.clubsportif.presences.repository.TrainingGroupRepository;
 import fr.clubsportif.presences.security.AccessGuard;
@@ -31,17 +33,23 @@ public class StudentService {
     private final AccessGuard guard;
     private final PersonService personService;
     private final BeltChangeRepository beltChangeRepository;
+    private final StudentAttendanceRepository attendanceRepository;
+    private final AlertRepository alertRepository;
 
     public StudentService(StudentRepository studentRepository,
                           TrainingGroupRepository groupRepository,
                           AccessGuard guard,
                           PersonService personService,
-                          BeltChangeRepository beltChangeRepository) {
+                          BeltChangeRepository beltChangeRepository,
+                          StudentAttendanceRepository attendanceRepository,
+                          AlertRepository alertRepository) {
         this.studentRepository = studentRepository;
         this.groupRepository = groupRepository;
         this.guard = guard;
         this.personService = personService;
         this.beltChangeRepository = beltChangeRepository;
+        this.attendanceRepository = attendanceRepository;
+        this.alertRepository = alertRepository;
     }
 
     @Transactional(readOnly = true)
@@ -109,12 +117,24 @@ public class StudentService {
 
     /**
      * Suppression definitive, reservee a l'administration. Refusee si l'eleve a
-     * un historique de presence : on desactive dans ce cas.
+     * un historique : on desactive dans ce cas.
+     *
+     * <p>La verification manquait, alors que cette phrase etait deja ecrite
+     * ici. Le resultat n'etait pas une suppression silencieuse mais une page
+     * 500 — la cle etrangere de {@code student_attendance} refusait — et
+     * l'application semblait cassee la ou elle avait une regle a expliquer.</p>
      */
     @Transactional
     public void delete(Long id) {
         Student student = require(id);
         guard.requireGroupAccess(student.getGroup().getId());
+
+        if (!attendanceRepository.findByStudentOrderBySession_DateDesc(student).isEmpty()
+                || !alertRepository.findByStudentOrderByCreatedAtDesc(student).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Cet eleve a un historique de presences ou d'alertes. "
+                            + "Retirez-le du groupe plutot que de le supprimer : son historique est conserve.");
+        }
         studentRepository.delete(student);
     }
 

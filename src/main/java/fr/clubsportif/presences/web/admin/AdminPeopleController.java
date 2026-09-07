@@ -93,7 +93,10 @@ public class AdminPeopleController {
     public String editMonitor(@PathVariable Long id,
                               @RequestParam(value = "club", required = false) Long clubId,
                               Model model) {
-        var monitor = monitorService.require(id);
+        // Le compte est garde avant toute lecture : sans cela, « ?club=le mien »
+        // suffisait a ouvrir la fiche de n'importe quel moniteur de
+        // l'organisation, avec son e-mail et la liste de ses clubs.
+        var monitor = monitorService.requireManageable(id);
         Long cible = clubId != null ? clubId
                 : (monitor.getMemberships().isEmpty() ? null : monitor.getMemberships().get(0).getClubId());
         Club club = support.prepare(model, cible);
@@ -154,7 +157,7 @@ public class AdminPeopleController {
             model.addAttribute("groups", clubService.groupsOf(club));
             model.addAttribute("roles", availableRoles());
             if (form.getId() != null) {
-                model.addAttribute("monitor", monitorService.require(form.getId()));
+                model.addAttribute("monitor", monitorService.requireManageable(form.getId()));
             }
             return "admin/moniteur-formulaire";
         }
@@ -240,6 +243,12 @@ public class AdminPeopleController {
                            @RequestParam(value = "groupe", required = false) Long groupId,
                            Model model) {
         Club club = support.prepare(model, clubId);
+        // Le club etait verifie, le groupe ne l'etait pas : « ?club=le mien
+        // &groupe=42 » affichait les eleves d'un autre club, coordonnees du
+        // responsable legal comprises. Le filtre doit etre garde comme le reste.
+        if (groupId != null) {
+            guard.requireGroupAccess(groupId);
+        }
         model.addAttribute("groups", clubService.groupsOf(club));
         model.addAttribute("selectedGroupId", groupId);
         model.addAttribute("students", groupId == null

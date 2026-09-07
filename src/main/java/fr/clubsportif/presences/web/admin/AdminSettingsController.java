@@ -83,9 +83,21 @@ public class AdminSettingsController {
             model.addAttribute("threshold", settingsService.absenceThreshold(club));
             return "admin/destinataires";
         }
-        AlertRecipient recipient = form.getId() == null
-                ? new AlertRecipient()
-                : recipientRepository.findById(form.getId()).orElse(new AlertRecipient());
+        // Le club etait verifie, la ligne modifiee ne l'etait pas : poster
+        // l'identifiant d'un destinataire d'un autre club le rattachait au sien,
+        // et ce club cessait silencieusement de recevoir ses alertes. On ne
+        // reprend une ligne existante que si elle appartient deja a ce club.
+        AlertRecipient recipient = new AlertRecipient();
+        if (form.getId() != null) {
+            AlertRecipient existant = recipientRepository.findById(form.getId()).orElse(null);
+            if (existant != null) {
+                if (existant.getClub() == null || !existant.getClub().getId().equals(club.getId())) {
+                    throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                            "Ce destinataire ne releve pas de ce club");
+                }
+                recipient = existant;
+            }
+        }
         recipient.setClub(club);
         recipient.setLabel(form.getLabel().trim());
         recipient.setEmail(form.getEmail().trim().toLowerCase());
@@ -132,7 +144,9 @@ public class AdminSettingsController {
                              @RequestParam(value = "club", required = false) Long clubId,
                              RedirectAttributes redirect) {
         Club club = support.resolveClub(clubId);
-        Monitor monitor = monitorService.require(monitorId);
+        // Le compte est garde, pas seulement le club : un administrateur
+        // systeme ne change de role que par un administrateur systeme.
+        Monitor monitor = monitorService.requireManageable(monitorId);
         ClubMembership membership = requireMembership(monitor, club);
         membership.setRole(Role.CLUB_ADMIN);
         monitorRepository.save(monitor);
@@ -148,7 +162,7 @@ public class AdminSettingsController {
                               @RequestParam(value = "club", required = false) Long clubId,
                               RedirectAttributes redirect) {
         Club club = support.resolveClub(clubId);
-        Monitor monitor = monitorService.require(id);
+        Monitor monitor = monitorService.requireManageable(id);
         ClubMembership membership = requireMembership(monitor, club);
         membership.setRole(Role.MONITOR);
         monitorRepository.save(monitor);

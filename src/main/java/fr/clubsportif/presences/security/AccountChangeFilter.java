@@ -137,6 +137,16 @@ public class AccountChangeFilter extends OncePerRequestFilter {
      * nom ou sa photo continuerait a voir les anciens dans la barre du haut
      * jusqu'a sa prochaine connexion.
      */
+    /**
+     * <p>La derniere comparaison porte sur la liste complete des appartenances,
+     * et elle a longtemps manque. Toutes les autres decrivent le club
+     * <strong>affiche</strong> ; or c'est la liste, et elle seule, que lit
+     * {@code AccessGuard} pour decider ce qu'une personne peut faire dans
+     * chacun de ses clubs. Retirer a quelqu'un l'administration d'un club qui
+     * n'etait pas celui affiche ne changeait donc rien a sa session — jusqu'a
+     * trente jours avec le « se souvenir de moi ». Les appartenances etant des
+     * records, l'egalite de liste compare bien leur contenu.</p>
+     */
     private boolean outdated(MonitorPrincipal before, MonitorPrincipal after) {
         return before.getRole() != after.getRole()
                 || !Objects.equals(before.getClubId(), after.getClubId())
@@ -145,7 +155,8 @@ public class AccountChangeFilter extends OncePerRequestFilter {
                 || !Objects.equals(before.getEmail(), after.getEmail())
                 || !Objects.equals(before.getFullName(), after.getFullName())
                 || before.isStatsAllGroups() != after.isStatsAllGroups()
-                || !Objects.equals(before.getPhotoVersion(), after.getPhotoVersion());
+                || !Objects.equals(before.getPhotoVersion(), after.getPhotoVersion())
+                || !Objects.equals(before.getClubs(), after.getClubs());
     }
 
     private MonitorPrincipal currentPrincipal() {

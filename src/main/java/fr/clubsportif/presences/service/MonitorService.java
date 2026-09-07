@@ -38,6 +38,7 @@ public class MonitorService {
     private final AccountJournal journal;
     private final ClubMembershipRepository membershipRepository;
     private final PersonService personService;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     public MonitorService(MonitorRepository monitorRepository,
                           ClubRepository clubRepository,
@@ -49,7 +50,8 @@ public class MonitorService {
                           AccessGuard guard,
                           AccountJournal journal,
                           ClubMembershipRepository membershipRepository,
-                          PersonService personService) {
+                          PersonService personService,
+                          org.springframework.jdbc.core.JdbcTemplate jdbc) {
         this.monitorRepository = monitorRepository;
         this.clubRepository = clubRepository;
         this.groupRepository = groupRepository;
@@ -61,6 +63,7 @@ public class MonitorService {
         this.journal = journal;
         this.membershipRepository = membershipRepository;
         this.personService = personService;
+        this.jdbc = jdbc;
     }
 
     @Transactional(readOnly = true)
@@ -193,7 +196,10 @@ public class MonitorService {
      */
     @Transactional
     public Monitor update(Long id, MonitorForm form) {
-        Monitor monitor = require(id);
+        // Le compte d'abord, le club du formulaire ensuite : verifier le second
+        // seul revenait a laisser choisir a l'appelant la porte par laquelle il
+        // entre. Voir requireManageable.
+        Monitor monitor = requireManageable(id);
         Club club = requireClub(form.getClubId());
         guard.requireClubAccess(club.getId());
 
@@ -306,15 +312,13 @@ public class MonitorService {
     /** Renvoi d'un lien d'inscription depuis l'administration. */
     @Transactional
     public void resendInvitation(Long id, Monitor author) {
-        Monitor monitor = require(id);
-        requireSomeClubAccess(monitor);
+        Monitor monitor = requireManageable(id);
         accountService.invite(monitor, author);
     }
 
     @Transactional
     public void setEnabled(Long id, boolean enabled) {
-        Monitor monitor = require(id);
-        requireSomeClubAccess(monitor);
+        Monitor monitor = requireManageable(id);
         boolean avant = monitor.isEnabled();
         monitor.setEnabled(enabled);
         monitorRepository.save(monitor);
@@ -335,12 +339,16 @@ public class MonitorService {
      */
     @Transactional
     public void delete(Long id) {
-        Monitor monitor = require(id);
-        requireSomeClubAccess(monitor);
+        Monitor monitor = requireManageable(id);
 
-        if (!monitorAttendanceRepository.findByMonitorOrderBySession_DateDesc(monitor).isEmpty()) {
+        // Cinq tables referencent un moniteur, pas une seule. N'en verifier
+        // qu'une donnait une violation de cle etrangere — donc une page 500 —
+        // la ou l'application croyait pouvoir dire « desactivez-le plutot ».
+        if (!monitorAttendanceRepository.findByMonitorOrderBySession_DateDesc(monitor).isEmpty()
+                || aLaisseDesTraces(monitor)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Ce moniteur a un historique de presence. Desactivez son compte plutot que de le supprimer.");
+                    "Ce moniteur a un historique dans l'application : presences, appels valides, "
+                            + "eleves inscrits ou alertes. Desactivez son compte plutot que de le supprimer.");
         }
         // Un groupe ne peut pas rester avec un responsable supprime — et le
         // moniteur a pu en encadrer un dans chacun de ses clubs.
@@ -382,8 +390,7 @@ public class MonitorService {
      */
     @Transactional
     public Monitor setBelt(Long id, BeltCategory categorie, Belt grade, Monitor author) {
-        Monitor monitor = require(id);
-        requireSomeClubAccess(monitor);
+        Monitor monitor = requireManageable(id);
         personService.ensureFor(monitor);
         personService.setBelt(monitor.getPerson(), categorie, grade, author, null);
         return monitorRepository.save(monitor);
@@ -598,6 +605,50 @@ public class MonitorService {
      * sans aucun club n'est joignable que par un administrateur systeme : personne
      * d'autre ne le revendique.
      */
+    /**
+     * Le garde a appliquer avant toute action sur un compte : c'est
+     * {@link #requireSomeClubAccess} plus une regle que celui-ci ne portait pas.
+     *
+     * <h2>La faille qu'il ferme</h2>
+     * {@code update} chargeait n'importe quel moniteur par son identifiant, puis
+     * verifiait le club <em>envoye dans le formulaire</em>. Un gerant du club X
+     * pouvait donc poster l'identifiant d'un compte d'un autre club — ou du
+     * compte systeme — avec son propre club, et en reecrire l'adresse e-mail.
+     * Un « mot de passe oublie » plus tard, il en avait la main. Le controle
+     * portait sur A, l'action sur B.
+     *
+     * <h2>Le compte systeme est a part</h2>
+     * Le compte d'amorcage appartient au premier club : {@code requireSomeClubAccess}
+     * seul laisserait donc un gerant de ce club le modifier. Un administrateur
+     * systeme ne se modifie que par un administrateur systeme.
+     */
+    public Monitor requireManageable(Long id) {
+        Monitor monitor = require(id);
+        requireSomeClubAccess(monitor);
+        if (monitor.isSysadmin()) {
+            guard.requireSysadmin();
+        }
+        return monitor;
+    }
+
+    /**
+     * Ce compte est-il reference ailleurs que dans ses propres presences ?
+     *
+     * <p>Une seule requete, en SQL : les cinq colonnes concernees vivent dans
+     * cinq tables differentes, et cinq depots de plus dans ce service auraient
+     * coute plus cher a lire qu'a ecrire.</p>
+     */
+    private boolean aLaisseDesTraces(Monitor monitor) {
+        Long id = monitor.getId();
+        Long compte = jdbc.queryForObject("""
+                select (select count(*) from student where created_by_id = ?)
+                     + (select count(*) from student_attendance where recorded_by_id = ?)
+                     + (select count(*) from training_session where validated_by_id = ?)
+                     + (select count(*) from alert where target_monitor_id = ? or monitor_id = ?)
+                """, Long.class, id, id, id, id, id);
+        return compte != null && compte > 0;
+    }
+
     private void requireSomeClubAccess(Monitor monitor) {
         if (monitor.getMemberships().isEmpty()) {
             guard.requireSysadmin();
