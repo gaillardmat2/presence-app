@@ -509,6 +509,36 @@
         <h2 class="section">Modèle de données</h2>
         <p class="section-note">Un club contient des groupes, un groupe contient des élèves et des moniteurs.</p>
 
+        <h3>L'identité a quitté les fiches</h3>
+        <p>
+          <code>Monitor</code> et <code>Student</code> étaient deux tables sans le moindre lien. La
+          même personne — monitrice le dimanche, élève le mardi — y existait deux fois, avec deux
+          noms à tenir à jour et deux photos, et rien ne disait que c'était la même. « Moniteur » et
+          « élève » sont des rôles ; l'identité, elle, n'en est pas un. Elle a donc sa table :
+          <code>person</code> porte le nom, la date de naissance et les coordonnées personnelles ;
+          <code>Monitor</code> garde ce qui fait un compte, <code>Student</code> ce qui fait une
+          inscription.
+        </p>
+        <p>
+          <code>V12</code> est <strong>purement additive</strong>, et c'est délibéré : aucune colonne
+          n'est supprimée, <code>person_id</code> reste nullable, et une sauvegarde antérieure se
+          restaure telle quelle — ses lignes se retrouvant simplement sans personne rattachée, cas
+          que les accesseurs traitent en retombant sur les colonnes de la fiche. La migration crée
+          une personne par fiche existante et n'en fusionne aucune : décider que deux fiches
+          désignent la même personne est un jugement humain, et une migration ne peut pas se tromper
+          à moitié.
+        </p>
+        <div class="callout attention">
+          <span class="label">La duplication assumée, et pourquoi elle est temporaire</span>
+          <p>Le nom fait autorité sur la personne, mais reste <em>recopié</em> sur chaque fiche, parce que plusieurs requêtes trient encore sur <code>monitor.last_name</code> et <code>student.last_name</code>. Les accesseurs lisent la personne et écrivent aux deux endroits, et <code>PersonService.propager</code> réaligne toutes les fiches d'une même personne après un changement de nom. Sans cela, renommer quelqu'un depuis sa fiche moniteur laisserait sa fiche élève classée sous l'ancien nom — une incohérence invisible sur l'écran de la fiche, et visible seulement dans un tri. <code>PersonIdentityTest</code> verrouille les deux moitiés de la règle. Les colonnes disparaîtront avec les tris, pas avant.</p>
+        </div>
+        <p>
+          Deux étapes suivront, séparément et vérifiables chacune : les inscriptions multiples — un
+          élève dans plusieurs groupes, avec ses jours propres à chacun, sur le modèle de
+          <code>ClubMembership</code> — puis le nettoyage des colonnes dupliquées et un écran de
+          fusion pour les doublons déjà créés.
+        </p>
+
         <div class="table-scroll">
           <table>
             <thead><tr><th scope="col">Entité</th><th scope="col">Rôle</th><th scope="col">Relations notables</th></tr></thead>

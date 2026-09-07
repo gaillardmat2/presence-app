@@ -37,6 +37,7 @@ public class MonitorService {
     private final AccessGuard guard;
     private final AccountJournal journal;
     private final ClubMembershipRepository membershipRepository;
+    private final PersonService personService;
 
     public MonitorService(MonitorRepository monitorRepository,
                           ClubRepository clubRepository,
@@ -47,7 +48,8 @@ public class MonitorService {
                           AccountService accountService,
                           AccessGuard guard,
                           AccountJournal journal,
-                          ClubMembershipRepository membershipRepository) {
+                          ClubMembershipRepository membershipRepository,
+                          PersonService personService) {
         this.monitorRepository = monitorRepository;
         this.clubRepository = clubRepository;
         this.groupRepository = groupRepository;
@@ -58,6 +60,7 @@ public class MonitorService {
         this.guard = guard;
         this.journal = journal;
         this.membershipRepository = membershipRepository;
+        this.personService = personService;
     }
 
     @Transactional(readOnly = true)
@@ -355,6 +358,15 @@ public class MonitorService {
         monitor.setEmail(email);
         monitor.setPhone(form.getPhone() == null || form.getPhone().isBlank() ? null : form.getPhone().trim());
         monitor.setEnabled(form.isEnabled());
+
+        // La personne est creee ou mise a jour EN DERNIER, et l'ordre compte.
+        // Creee avant, elle serait ecrite en base avec un nom nul — la colonne
+        // est obligatoire — et la creation echouerait. Creee ici, elle reprend
+        // les valeurs que les accesseurs viennent de poser sur la fiche ; si
+        // elle existait deja, ceux-ci l'ont deja mise a jour et l'appel ne fait
+        // rien.
+        personService.ensureFor(monitor);
+        personService.propager(monitor.getPerson());
     }
 
     /** Role, groupe et statistiques : tout cela ne vaut que dans un club donne. */

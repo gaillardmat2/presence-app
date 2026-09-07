@@ -136,6 +136,33 @@
       clubs de l'organisation, avec un rôle différent dans chacun ; au sein d'un
       club, il n'a qu'un seul groupe.
     -->
+    <!--
+      La même personne, côté élève. Une monitrice du dimanche peut suivre les
+      cours du mardi : sa fiche élève porte le groupe, les jours et le
+      responsable légal, mais c'est bien la même identité.
+    -->
+    <div class="card" th:if="${elevesLies != null and !elevesLies.isEmpty()}" style="margin-top: 24px">
+        <div class="card-head">Aussi élève</div>
+        <div class="card-body">
+            <div class="contact-box">
+                <div class="contact-row" th:each="e : ${elevesLies}">
+                    <span class="contact-label" th:text="${e.group.name}">Groupe</span>
+                    <span class="row-inline">
+                        <span th:text="${e.group.club.name}">Club</span>
+                        <span th:text="${e.daysLabel}">jours</span>
+                        <a class="btn btn-ghost btn-sm"
+                           th:href="@{/admin/eleves/{id}(id=${e.id})}">Ouvrir la fiche</a>
+                    </span>
+                </div>
+            </div>
+            <p class="hint" style="margin: 12px 0 0">
+                L'identité est commune : le nom et les coordonnées modifiés ici valent aussi
+                là-bas. Le groupe, les jours et le responsable légal restent propres à la fiche
+                élève.
+            </p>
+        </div>
+    </div>
+
     <div class="card" th:if="${monitor != null}" style="margin-top: 24px">
         <div class="card-head">Ses clubs</div>
         <div class="card-body">

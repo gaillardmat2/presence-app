@@ -25,13 +25,16 @@ public class StudentService {
     private final StudentRepository studentRepository;
     private final TrainingGroupRepository groupRepository;
     private final AccessGuard guard;
+    private final PersonService personService;
 
     public StudentService(StudentRepository studentRepository,
                           TrainingGroupRepository groupRepository,
-                          AccessGuard guard) {
+                          AccessGuard guard,
+                          PersonService personService) {
         this.studentRepository = studentRepository;
         this.groupRepository = groupRepository;
         this.guard = guard;
+        this.personService = personService;
     }
 
     @Transactional(readOnly = true)
@@ -119,6 +122,11 @@ public class StudentService {
         student.setGuardianEmail(trim(form.getGuardianEmail()));
         student.setNotes(trim(form.getNotes()));
         student.setActive(form.isActive());
+
+        // En dernier : voir MonitorService.applyIdentity. Une personne creee
+        // avant les accesseurs partirait en base avec un nom nul.
+        personService.ensureFor(student);
+        personService.propager(student.getPerson());
 
         // La restriction appartient au club, pas au code : ses jours, et sa
         // repartition en deux groupes. Elle est verifiee ici et non dans le

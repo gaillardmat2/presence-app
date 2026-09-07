@@ -27,6 +27,25 @@ public class Student {
     @JoinColumn(name = "group_id", nullable = false)
     private TrainingGroup group;
 
+    /**
+     * La personne inscrite. C'est elle qui porte l'identite ; cette fiche ne
+     * porte que l'inscription — le groupe, les jours, le responsable legal.
+     * Deux fiches qui pointent la meme personne sont la meme personne : c'est
+     * ainsi qu'une monitrice du dimanche peut etre eleve du mardi sans exister
+     * deux fois.
+     *
+     * <p>Nullable, pour qu'une sauvegarde anterieure se restaure telle quelle ;
+     * les accesseurs retombent alors sur les colonnes de la fiche.</p>
+     */
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "person_id")
+    private Person person;
+
+    /**
+     * Recopiees depuis la personne, qui fait autorite. Elles restent la parce
+     * que des requetes trient encore dessus : voir la note equivalente sur
+     * {@link Monitor}.
+     */
     @NotBlank(message = "Le prenom est obligatoire")
     @Column(name = "first_name", nullable = false, length = 80)
     private String firstName;
@@ -44,6 +63,85 @@ public class Student {
     @Email(message = "Adresse e-mail invalide")
     @Column(name = "student_email", length = 180)
     private String studentEmail;
+
+    public String getFirstName() {
+        return person != null ? person.getFirstName() : firstName;
+    }
+
+    public void setFirstName(String valeur) {
+        this.firstName = valeur;
+        if (person != null) {
+            person.setFirstName(valeur);
+        }
+    }
+
+    public String getLastName() {
+        return person != null ? person.getLastName() : lastName;
+    }
+
+    public void setLastName(String valeur) {
+        this.lastName = valeur;
+        if (person != null) {
+            person.setLastName(valeur);
+        }
+    }
+
+    public LocalDate getBirthDate() {
+        return person != null ? person.getBirthDate() : birthDate;
+    }
+
+    public void setBirthDate(LocalDate valeur) {
+        this.birthDate = valeur;
+        if (person != null) {
+            person.setBirthDate(valeur);
+        }
+    }
+
+    public String getStudentPhone() {
+        return person != null ? person.getPhone() : studentPhone;
+    }
+
+    public void setStudentPhone(String valeur) {
+        this.studentPhone = valeur;
+        if (person != null) {
+            person.setPhone(valeur);
+        }
+    }
+
+    public String getStudentEmail() {
+        return person != null ? person.getEmail() : studentEmail;
+    }
+
+    public void setStudentEmail(String valeur) {
+        this.studentEmail = valeur;
+        if (person != null) {
+            person.setEmail(valeur);
+        }
+    }
+
+    /** Recopie l'identite de la personne. Voir {@link Monitor#reprendreIdentite()}. */
+    /**
+     * La valeur reellement ecrite dans la colonne de la fiche, sans passer par
+     * la personne. C'est elle que voient les tris SQL — et c'est donc elle
+     * qu'il faut regarder pour verifier que la recopie a bien eu lieu.
+     */
+    public String nomEnColonne() {
+        return lastName;
+    }
+
+    public String prenomEnColonne() {
+        return firstName;
+    }
+
+    public void reprendreIdentite() {
+        if (person != null) {
+            this.firstName = person.getFirstName();
+            this.lastName = person.getLastName();
+            this.birthDate = person.getBirthDate();
+            this.studentPhone = person.getPhone();
+            this.studentEmail = person.getEmail();
+        }
+    }
 
     @Column(name = "guardian_name", length = 160)
     private String guardianName;
@@ -114,12 +212,14 @@ public class Student {
     private Monitor createdBy;
 
     public String getFullName() {
-        return firstName + " " + lastName;
+        return getFirstName() + " " + getLastName();
     }
 
     public String getInitials() {
-        String a = firstName == null || firstName.isBlank() ? "" : firstName.substring(0, 1);
-        String b = lastName == null || lastName.isBlank() ? "" : lastName.substring(0, 1);
+        String prenom = getFirstName();
+        String nom = getLastName();
+        String a = prenom == null || prenom.isBlank() ? "" : prenom.substring(0, 1);
+        String b = nom == null || nom.isBlank() ? "" : nom.substring(0, 1);
         return (a + b).toUpperCase();
     }
 
@@ -130,7 +230,7 @@ public class Student {
     public boolean isContactComplete() {
         boolean hasName = guardianName != null && !guardianName.isBlank();
         boolean hasReach = notBlank(guardianPhone) || notBlank(guardianEmail)
-                || notBlank(studentPhone) || notBlank(studentEmail);
+                || notBlank(getStudentPhone()) || notBlank(getStudentEmail());
         return hasName && hasReach;
     }
 

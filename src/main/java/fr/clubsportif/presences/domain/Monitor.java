@@ -63,6 +63,27 @@ public class Monitor {
     @Column(nullable = false)
     private boolean sysadmin = false;
 
+    /**
+     * La personne derriere le compte. L'identite vit la : une personne peut
+     * etre monitrice ici et eleve ailleurs, et n'a pas a exister deux fois.
+     *
+     * <p>Nullable, et ce n'est pas un oubli. Une sauvegarde prise avant que
+     * cette table n'existe se restaure sans personne rattachee ; les accesseurs
+     * ci-dessous retombent alors sur les colonnes de la fiche, et rien ne
+     * casse.</p>
+     */
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "person_id")
+    private Person person;
+
+    /**
+     * Prenom et nom sont <strong>ecrits aux deux endroits</strong> : ils font
+     * autorite sur la personne, et restent recopies ici parce que plusieurs
+     * requetes trient encore sur ces colonnes. Une valeur figee de ce cote
+     * ferait apparaitre un moniteur renomme au mauvais endroit d'une liste, et
+     * personne ne verrait pourquoi. La duplication disparaitra avec les tris,
+     * pas avant.
+     */
     @NotBlank(message = "Le prenom est obligatoire")
     @Column(name = "first_name", nullable = false, length = 80)
     private String firstName;
@@ -70,6 +91,65 @@ public class Monitor {
     @NotBlank(message = "Le nom est obligatoire")
     @Column(name = "last_name", nullable = false, length = 80)
     private String lastName;
+
+    public String getFirstName() {
+        return person != null ? person.getFirstName() : firstName;
+    }
+
+    public void setFirstName(String valeur) {
+        this.firstName = valeur;
+        if (person != null) {
+            person.setFirstName(valeur);
+        }
+    }
+
+    public String getLastName() {
+        return person != null ? person.getLastName() : lastName;
+    }
+
+    public void setLastName(String valeur) {
+        this.lastName = valeur;
+        if (person != null) {
+            person.setLastName(valeur);
+        }
+    }
+
+    public String getPhone() {
+        return person != null ? person.getPhone() : phone;
+    }
+
+    public void setPhone(String valeur) {
+        this.phone = valeur;
+        if (person != null) {
+            person.setPhone(valeur);
+        }
+    }
+
+    /**
+     * Recopie l'identite de la personne dans les colonnes de la fiche. A appeler
+     * apres avoir rattache une fiche a une personne existante : sans cela, les
+     * listes triees continueraient d'afficher l'ancien nom.
+     */
+    /**
+     * La valeur reellement ecrite dans la colonne de la fiche, sans passer par
+     * la personne. C'est elle que voient les tris SQL — et c'est donc elle
+     * qu'il faut regarder pour verifier que la recopie a bien eu lieu.
+     */
+    public String nomEnColonne() {
+        return lastName;
+    }
+
+    public String prenomEnColonne() {
+        return firstName;
+    }
+
+    public void reprendreIdentite() {
+        if (person != null) {
+            this.firstName = person.getFirstName();
+            this.lastName = person.getLastName();
+            this.phone = person.getPhone();
+        }
+    }
 
     @Email(message = "Adresse e-mail invalide")
     @NotBlank(message = "L'adresse e-mail est obligatoire")
@@ -213,7 +293,7 @@ public class Monitor {
     // ------------------------------------------------------------- identite
 
     public String getFullName() {
-        return firstName + " " + lastName;
+        return getFirstName() + " " + getLastName();
     }
 
     /**
@@ -239,12 +319,14 @@ public class Monitor {
      */
     public String getNameWithClubs() {
         String clubs = getClubNames();
-        return firstName + " " + lastName + (clubs.isEmpty() ? " — aucun club" : " — " + clubs);
+        return getFullName() + (clubs.isEmpty() ? " — aucun club" : " — " + clubs);
     }
 
     public String getInitials() {
-        String a = firstName == null || firstName.isBlank() ? "" : firstName.substring(0, 1);
-        String b = lastName == null || lastName.isBlank() ? "" : lastName.substring(0, 1);
+        String prenom = getFirstName();
+        String nom = getLastName();
+        String a = prenom == null || prenom.isBlank() ? "" : prenom.substring(0, 1);
+        String b = nom == null || nom.isBlank() ? "" : nom.substring(0, 1);
         return (a + b).toUpperCase();
     }
 

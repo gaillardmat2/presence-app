@@ -131,6 +131,62 @@
         </div>
     </form>
 
+    <!--
+      Une personne, une fiche. Une monitrice du dimanche peut suivre les cours
+      du mardi : les deux fiches restent distinctes — elles ne portent pas les
+      mêmes données — mais elles désignent la même personne, et le nom, la date
+      de naissance et les coordonnées ne se tiennent plus à jour deux fois.
+    -->
+    <div class="card section" th:if="${studentForm.id != null}">
+        <div class="card-head">Identité</div>
+        <div class="card-body">
+
+            <div th:if="${monitorLie != null}">
+                <div class="contact-box">
+                    <div class="contact-row">
+                        <span class="contact-label">Aussi monitrice ou moniteur</span>
+                        <span class="row-inline">
+                            <a th:href="@{/admin/moniteurs/{id}(id=${monitorLie.id})}"
+                               th:text="${monitorLie.nameWithClubs}">Nom — Club</a>
+                        </span>
+                    </div>
+                </div>
+                <p class="hint" style="margin: 12px 0">
+                    C'est la même personne. L'identité suivie est celle du compte moniteur :
+                    modifier le nom ici le change des deux côtés.
+                </p>
+                <form method="post" th:action="@{/admin/eleves/{id}/delier(id=${studentForm.id})}"
+                      data-confirmer="Détacher cette fiche du compte moniteur ? Elle redeviendra une personne distincte.">
+                    <button class="btn btn-danger-outline btn-sm" type="submit">Détacher</button>
+                </form>
+            </div>
+
+            <div th:if="${monitorLie == null}">
+                <div th:if="${candidatsIdentite != null and !candidatsIdentite.isEmpty()}">
+                    <p class="hint" style="margin: 0 0 12px">
+                        Un compte moniteur porte le même nom. S'il s'agit de la même personne,
+                        reliez les deux fiches : le nom et les coordonnées n'auront plus qu'un
+                        seul endroit où être tenus à jour.
+                    </p>
+                    <form method="post" th:action="@{/admin/eleves/{id}/lier(id=${studentForm.id})}">
+                        <div class="field" style="max-width: 420px">
+                            <label for="monitorId">Compte moniteur correspondant</label>
+                            <select id="monitorId" name="monitorId" required>
+                                <option th:each="m : ${candidatsIdentite}" th:value="${m.id}"
+                                        th:text="${m.nameWithClubs}">Prénom Nom — Club</option>
+                            </select>
+                        </div>
+                        <button class="btn btn-outline" type="submit">C'est la même personne</button>
+                    </form>
+                </div>
+                <div class="empty" th:if="${candidatsIdentite == null or candidatsIdentite.isEmpty()}">
+                    Aucun compte moniteur ne correspond à ce nom dans ce club.
+                </div>
+            </div>
+
+        </div>
+    </div>
+
 </main>
 
 <div th:replace="~{fragments/layout :: popup}"></div>

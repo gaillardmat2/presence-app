@@ -100,6 +100,9 @@ public interface MonitorRepository extends JpaRepository<Monitor, Long> {
 
     List<Monitor> findAllByOrderByLastNameAscFirstNameAsc();
 
+    /** Les comptes rattaches a cette personne. Au plus un, en pratique. */
+    List<Monitor> findByPerson_Id(Long personId);
+
     /** Administrateurs systeme actifs : a prevenir d'une demande de rattachement. */
     List<Monitor> findBySysadminTrueAndEnabledTrueOrderByLastNameAsc();
 

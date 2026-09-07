@@ -2,6 +2,7 @@ package fr.clubsportif.presences.config;
 
 import fr.clubsportif.presences.domain.*;
 import fr.clubsportif.presences.repository.*;
+import fr.clubsportif.presences.service.PersonService;
 import fr.clubsportif.presences.service.SettingsService;
 import fr.clubsportif.presences.service.SessionCalendar;
 import org.slf4j.Logger;
@@ -38,6 +39,7 @@ public class DataInitializer implements CommandLineRunner {
     private final SettingsService settingsService;
     private final PasswordEncoder passwordEncoder;
     private final SessionCalendar calendar;
+    private final PersonService personService;
 
     @Value("${presences.demo-data:false}")
     private boolean demoData;
@@ -57,7 +59,8 @@ public class DataInitializer implements CommandLineRunner {
                            AlertRecipientRepository recipientRepository,
                            SettingsService settingsService,
                            PasswordEncoder passwordEncoder,
-                           SessionCalendar calendar) {
+                           SessionCalendar calendar,
+                           PersonService personService) {
         this.clubRepository = clubRepository;
         this.groupRepository = groupRepository;
         this.monitorRepository = monitorRepository;
@@ -68,6 +71,7 @@ public class DataInitializer implements CommandLineRunner {
         this.settingsService = settingsService;
         this.passwordEncoder = passwordEncoder;
         this.calendar = calendar;
+        this.personService = personService;
     }
 
     @Override
@@ -105,6 +109,10 @@ public class DataInitializer implements CommandLineRunner {
         sysadmin.setSysadmin(true);
         sysadmin.join(club).setRole(Role.CLUB_ADMIN);
         sysadmin.setPasswordHash(passwordEncoder.encode(bootstrapPassword));
+        // Une identite des le depart : sans elle, le compte d'amorcage serait le
+        // seul de la base a ne pas en avoir, et le rattachement a une fiche
+        // eleve n'aurait rien a quoi s'accrocher tant qu'on ne l'a pas modifie.
+        personService.ensureFor(sysadmin);
         monitorRepository.save(sysadmin);
 
         log.warn("=====================================================================");
@@ -191,6 +199,7 @@ public class DataInitializer implements CommandLineRunner {
         ClubMembership membership = monitor.join(club);
         membership.setRole(role);
         membership.setGroup(group);
+        personService.ensureFor(monitor);
         return monitorRepository.save(monitor);
     }
 
@@ -204,6 +213,7 @@ public class DataInitializer implements CommandLineRunner {
         student.setGuardianName(guardian);
         student.setGuardianPhone(phone);
         student.setGuardianEmail(email);
+        personService.ensureFor(student);
         return studentRepository.save(student);
     }
 

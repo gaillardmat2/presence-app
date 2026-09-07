@@ -305,7 +305,15 @@ public class DeletionService {
                 "delete from password_reset_token",
                 "delete from monitor_photo where monitor_id in (select id from monitor where sysadmin = false)",
                 "delete from monitor where sysadmin = false",
-                "delete from club")) {
+                "delete from club",
+                // Les identites que plus aucune fiche ne reclame. En dernier :
+                // tant qu'un moniteur ou un eleve les reference, la cle
+                // etrangere refuse la suppression — et c'est tant mieux.
+                """
+                delete from person
+                 where id not in (select person_id from monitor where person_id is not null)
+                   and id not in (select person_id from student where person_id is not null)
+                """)) {
             lignes += jdbc.update(suppression);
         }
 

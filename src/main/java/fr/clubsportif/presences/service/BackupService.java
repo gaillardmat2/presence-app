@@ -53,6 +53,9 @@ public class BackupService {
      */
     static final List<String> TABLES = List.of(
             "club",
+            // L'identite avant les fiches qui la portent : monitor et student
+            // referencent person, et l'ordre inverse ferait echouer les cles.
+            "person",
             "monitor",
             "training_group",
             "club_membership",

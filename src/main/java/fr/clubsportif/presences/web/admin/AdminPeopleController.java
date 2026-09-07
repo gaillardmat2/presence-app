@@ -8,6 +8,7 @@ import fr.clubsportif.presences.security.AccessGuard;
 import fr.clubsportif.presences.security.CurrentUser;
 import fr.clubsportif.presences.service.ProfilePhotoService;
 import fr.clubsportif.presences.service.ClubService;
+import fr.clubsportif.presences.service.PersonService;
 import fr.clubsportif.presences.service.MonitorService;
 import fr.clubsportif.presences.service.StudentService;
 import fr.clubsportif.presences.web.form.MonitorForm;
@@ -37,6 +38,7 @@ public class AdminPeopleController {
     private final AccessGuard guard;
 
     private final ProfilePhotoService photoService;
+    private final PersonService personService;
 
     public AdminPeopleController(MonitorService monitorService,
                                  StudentService studentService,
@@ -45,7 +47,8 @@ public class AdminPeopleController {
                                  AdminSupport support,
                                  CurrentUser currentUser,
                                  AccessGuard guard,
-                                   ProfilePhotoService photoService) {
+                                 ProfilePhotoService photoService,
+                                 PersonService personService) {
         this.monitorService = monitorService;
         this.studentService = studentService;
         this.clubService = clubService;
@@ -54,6 +57,7 @@ public class AdminPeopleController {
         this.currentUser = currentUser;
         this.guard = guard;
         this.photoService = photoService;
+        this.personService = personService;
     }
 
     // ------------------------------------------------------------ moniteurs
@@ -97,6 +101,9 @@ public class AdminPeopleController {
         model.addAttribute("roles", availableRoles());
         model.addAttribute("memberships", monitor.getMemberships());
         model.addAttribute("joinableClubs", joinableClubs(monitor));
+        // La meme personne peut suivre les cours ailleurs : le dire ici evite de
+        // recreer une fiche eleve en double sans le savoir.
+        model.addAttribute("elevesLies", personService.studentsOf(monitor));
         return "admin/moniteur-formulaire";
     }
 
@@ -212,7 +219,37 @@ public class AdminPeopleController {
         model.addAttribute("studentForm", StudentForm.of(student));
         model.addAttribute("student", student);
         model.addAttribute("groups", clubService.groupsOf(club));
+        identitePartagee(model, student);
         return "admin/eleve-formulaire";
+    }
+
+    /**
+     * De quoi dire, sur la fiche, que cette personne a aussi un compte moniteur
+     * — ou qu'un compte lui ressemble beaucoup.
+     */
+    private void identitePartagee(Model model, Student student) {
+        model.addAttribute("monitorLie", personService.monitorOf(student));
+        model.addAttribute("candidatsIdentite", personService.candidats(student));
+    }
+
+    /** Declare que cette fiche eleve et ce compte moniteur sont la meme personne. */
+    @PostMapping("/eleves/{id}/lier")
+    public String lierIdentite(@PathVariable Long id,
+                               @RequestParam("monitorId") Long monitorId,
+                               RedirectAttributes redirect) {
+        personService.lier(id, monitorId);
+        redirect.addFlashAttribute("info",
+                "Les deux fiches designent desormais la meme personne. "
+                        + "L'identite suivie est celle du compte moniteur.");
+        return "redirect:/admin/eleves/" + id;
+    }
+
+    @PostMapping("/eleves/{id}/delier")
+    public String delierIdentite(@PathVariable Long id, RedirectAttributes redirect) {
+        personService.delier(id);
+        redirect.addFlashAttribute("info",
+                "Fiche detachee du compte moniteur : elle redevient une personne distincte.");
+        return "redirect:/admin/eleves/" + id;
     }
 
     @PostMapping("/eleves")
@@ -230,6 +267,9 @@ public class AdminPeopleController {
             // aurait propose les mauvais groupes et les mauvais jours.
             Club club = support.prepare(model, clubDuGroupe(form.getGroupId()));
             model.addAttribute("groups", clubService.groupsOf(club));
+            if (form.getId() != null) {
+                identitePartagee(model, studentService.require(form.getId()));
+            }
             return "admin/eleve-formulaire";
         }
         Student student;
