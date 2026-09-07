@@ -15,6 +15,8 @@ public class AppProperties {
 
     private final Scan scan = new Scan();
 
+    private final BankMail bankMail = new BankMail();
+
     public String getBaseUrl() {
         return baseUrl;
     }
@@ -29,6 +31,116 @@ public class AppProperties {
 
     public Scan getScan() {
         return scan;
+    }
+
+    public BankMail getBankMail() {
+        return bankMail;
+    }
+
+    /**
+     * La boite mail ou la banque depose les extraits.
+     *
+     * <h2>Une boite mail est une porte ouverte</h2>
+     * N'importe qui connaissant l'adresse peut y envoyer un fichier. Sans
+     * filtre, un inconnu ecrirait dans la comptabilite du club. C'est pourquoi
+     * {@link #senders} n'a <strong>pas</strong> de valeur par defaut : sans
+     * expediteur autorise, la releve refuse de traiter quoi que ce soit et le
+     * dit. Une liste vide qui laisserait tout passer serait le pire des
+     * defauts — celui qui a l'air de marcher.
+     */
+    public static class BankMail {
+
+        /** Faux tant que la boite n'est pas configuree. */
+        private boolean enabled = false;
+
+        private String host = "";
+
+        private int port = 993;
+
+        private String user = "";
+
+        private String password = "";
+
+        /** Le dossier a relever. La racine dans la quasi-totalite des cas. */
+        private String folder = "INBOX";
+
+        /**
+         * Les expediteurs autorises, separes par des virgules. Une entree vaut
+         * pour une adresse exacte ou pour un domaine entier (« @codabox.com »).
+         */
+        private String senders = "";
+
+        public boolean isEnabled() {
+            return enabled && !host.isBlank() && !user.isBlank() && !password.isBlank();
+        }
+
+        /** Configuree mais sans expediteur autorise : etat volontairement inerte. */
+        public boolean isSansExpediteur() {
+            return isEnabled() && senders.isBlank();
+        }
+
+        public java.util.List<String> expediteursAutorises() {
+            java.util.List<String> liste = new java.util.ArrayList<>();
+            for (String entree : senders.split(",")) {
+                String propre = entree.trim().toLowerCase(java.util.Locale.ROOT);
+                if (!propre.isEmpty()) {
+                    liste.add(propre);
+                }
+            }
+            return liste;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public String getHost() {
+            return host;
+        }
+
+        public void setHost(String host) {
+            this.host = host;
+        }
+
+        public int getPort() {
+            return port;
+        }
+
+        public void setPort(int port) {
+            this.port = port;
+        }
+
+        public String getUser() {
+            return user;
+        }
+
+        public void setUser(String user) {
+            this.user = user;
+        }
+
+        public String getPassword() {
+            return password;
+        }
+
+        public void setPassword(String password) {
+            this.password = password;
+        }
+
+        public String getFolder() {
+            return folder;
+        }
+
+        public void setFolder(String folder) {
+            this.folder = folder;
+        }
+
+        public String getSenders() {
+            return senders;
+        }
+
+        public void setSenders(String senders) {
+            this.senders = senders;
+        }
     }
 
     /**

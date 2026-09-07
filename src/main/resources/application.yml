@@ -55,6 +55,18 @@ app:
     api-key: ${ANTHROPIC_API_KEY:}
     model: ${ANTHROPIC_MODEL:claude-haiku-4-5-20251001}
     timeout-seconds: 60
+  bank-mail:
+    # Boite mail ou la banque depose les extraits CODA. Relevee chaque nuit.
+    # Sans expediteur autorise, la releve ne traite RIEN : une boite mail est
+    # une porte ouverte, et un filtre vide qui laisse tout passer serait le
+    # pire des defauts — celui qui a l'air de marcher.
+    enabled: ${BANK_MAIL_ENABLED:false}
+    host: ${BANK_MAIL_HOST:}
+    port: ${BANK_MAIL_PORT:993}
+    user: ${BANK_MAIL_USER:}
+    password: ${BANK_MAIL_PASSWORD:}
+    folder: ${BANK_MAIL_FOLDER:INBOX}
+    senders: ${BANK_MAIL_SENDERS:}
 
 logging:
   level:

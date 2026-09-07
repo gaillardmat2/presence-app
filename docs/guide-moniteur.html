@@ -1582,6 +1582,40 @@
           concerne bien ce club.
         </p>
 
+        <h3>Recevoir les extraits sans rien faire</h3>
+        <p>
+          L'application peut relever une <strong>bo&icirc;te mail</strong> chaque nuit et inscrire toute
+          seule les extraits qu'elle y trouve. C'est le compromis entre le d&eacute;p&ocirc;t manuel et une
+          connexion bancaire directe — qui, elle, exige un agr&eacute;ment r&eacute;glementaire hors de port&eacute;e
+          d'un club, ou un contrat avec un agr&eacute;gateur.
+        </p>
+
+        <h4>Ce qu'il faut mettre en place, dans cet ordre</h4>
+        <ol class="steps">
+          <li><p><strong>Une adresse d&eacute;di&eacute;e</strong>, par exemple <code>coda@votre-club.be</code>, ou une bo&icirc;te Gmail cr&eacute;&eacute;e pour cela. Elle ne sert qu'&agrave; recevoir des extraits.</p></li>
+          <li><p><strong>Un mot de passe d'application</strong> pour cette bo&icirc;te — pas le mot de passe du compte. Chez Gmail&nbsp;: compte Google &rarr; S&eacute;curit&eacute; &rarr; Validation en deux &eacute;tapes &rarr; Mots de passe des applications.</p></li>
+          <li><p><strong>Le CODA chez votre banque.</strong> Sur BelfiusWeb (comptes ASBL), dans l'espace professionnel de BNP, ING ou KBC, ou via Codabox, qui distribue les CODA de treize banques belges et permet de <em>mandater un destinataire</em>. Demandez que les fichiers soient livr&eacute;s &agrave; l'adresse ci-dessus.</p></li>
+          <li><p><strong>L'IBAN du club sur sa fiche</strong> (Administration &rarr; Clubs). C'est lui, et rien d'autre, qui d&eacute;cide dans quel livre atterrit un fichier&nbsp;: l'application le cherche dans l'extrait re&ccedil;u.</p></li>
+          <li><p><strong>Les r&eacute;glages du serveur</strong>, &agrave; poser dans Render&nbsp;: <code>BANK_MAIL_ENABLED</code>, <code>BANK_MAIL_HOST</code>, <code>BANK_MAIL_PORT</code>, <code>BANK_MAIL_USER</code>, <code>BANK_MAIL_PASSWORD</code> et <code>BANK_MAIL_SENDERS</code>.</p></li>
+        </ol>
+
+        <div class="callout attention">
+          <span class="label">L'exp&eacute;diteur autoris&eacute; n'est pas un d&eacute;tail</span>
+          <p>Une bo&icirc;te mail est une porte ouverte&nbsp;: qui conna&icirc;t l'adresse peut y envoyer un fichier. <code>BANK_MAIL_SENDERS</code> liste les exp&eacute;diteurs accept&eacute;s, s&eacute;par&eacute;s par des virgules — une adresse exacte, ou un domaine entier &eacute;crit <code>@codabox.com</code>. <strong>Tant qu'elle est vide, la rel&egrave;ve ne traite rien du tout</strong>, et l'&eacute;cran le dit. Un filtre vide qui laisserait tout passer serait le pire des d&eacute;fauts&nbsp;: celui qui a l'air de marcher.</p>
+        </div>
+
+        <div class="callout">
+          <span class="label">CODA seulement, et pourquoi</span>
+          <p>La rel&egrave;ve n'accepte que des CODA. Un CSV ne dit pas &agrave; qui appartient le compte&nbsp;: rien ne permettrait de choisir le club, et deviner placerait un jour les mouvements dans le mauvais livre. Le CSV reste donc un d&eacute;p&ocirc;t manuel, o&ugrave; c'est une personne qui choisit.</p>
+        </div>
+
+        <p>
+          L'&eacute;cran <strong>Banque</strong> montre la derni&egrave;re rel&egrave;ve, ce qu'elle a inscrit et ce qu'elle
+          a &eacute;cart&eacute;, avec la raison. Un bouton <strong>Relever maintenant</strong> la d&eacute;clenche &agrave; la
+          demande&nbsp;: il ne double pas la t&acirc;che de nuit, il la rattrape — le serveur gratuit s'endort,
+          et une t&acirc;che planifi&eacute;e ne s'ex&eacute;cute que s'il tourne &agrave; l'heure dite.
+        </p>
+
         <h3>Sortir l'exercice</h3>
         <p>
           L'onglet <strong>Exercice</strong> pr&eacute;sente l'&eacute;tat des recettes et d&eacute;penses dans la forme du

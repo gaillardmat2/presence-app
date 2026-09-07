@@ -589,7 +589,9 @@
           <code>V18__references_bancaires.sql</code> ajoute la communication structur&eacute;e, l'IBAN et
           le nom de la contrepartie sur <code>cash_entry</code> ;
           <code>V19__banque.sql</code> ajoute l'IBAN du club et cree <code>bank_statement</code> et
-          <code>bank_transaction</code>.</p>
+          <code>bank_transaction</code> ;
+          <code>V20__extrait_par_boite_mail.sql</code> ajoute l'origine et l'expéditeur d'un
+          extrait.</p>
           <p>Une règle apprise en chemin : une colonne obligatoire s'ajoute <strong>avec une valeur par défaut</strong>. Sans défaut, la restauration d'une sauvegarde prise avant la migration devient impossible — c'est exactement le cas que <code>RestoreService</code> refuse.</p>
         </div>
 
@@ -1180,6 +1182,30 @@
           n'aura pas à migrer la table qu'il vient de remplir.
         </p>
 
+        <h3>La relève par boîte mail</h3>
+        <p>
+          <code>BankMailboxService</code> relève une boîte IMAP, prend les pièces jointes qui
+          ressemblent à un CODA et les inscrit. <code>BankMailboxScheduler</code> l'appelle à
+          4&nbsp;h&nbsp;30. Aucune dépendance ajoutée : <code>jakarta.mail</code> vient déjà avec
+          <code>spring-boot-starter-mail</code>, et son fournisseur <code>imaps</code> avec.
+        </p>
+        <ul class="plain">
+          <li><strong>L'expéditeur autorisé est obligatoire, et son absence rend la relève inerte.</strong> Une boîte mail est une porte ouverte : sans filtre, un inconnu écrirait dans la comptabilité d'un club. <code>senders</code> n'a donc <em>pas</em> de valeur par défaut, et une liste vide fait refuser tout traitement — avec un message à l'écran. Un filtre vide qui laisse tout passer est le pire des défauts : celui qui a l'air de marcher.</li>
+          <li><strong>C'est l'IBAN qui route, pas l'expéditeur.</strong> <code>clubDe()</code> cherche l'IBAN de chaque club dans le fichier entier, aplati de sa ponctuation. Chercher plutôt que décoder l'enregistrement d'ouverture évite une position de plus à se tromper, pour une seule valeur. Le seul faux positif possible — l'IBAN du club en contrepartie — désigne ce même club et tombe juste ; deux clubs trouvés ne sont pas tranchables et le fichier est écarté.</li>
+          <li><strong>CODA seulement.</strong> Un CSV ne porte pas le compte du titulaire : rien ne permettrait de choisir le club. Le CSV reste un dépôt manuel, où une personne choisit.</li>
+          <li><strong><code>relever()</code> ne lève jamais.</strong> Une boîte injoignable est un incident d'exploitation, pas une panne applicative. Tout est dans le <code>Rapport</code>, et le rapport est à l'écran — y compris les pièces écartées, avec la raison. Le mot de passe ne figure dans aucun message.</li>
+          <li><strong>Le bouton « Relever maintenant » rattrape, il ne double pas.</strong> L'instance gratuite s'endort ; une tâche planifiée ne s'exécute que si le service tourne à l'heure dite, et personne ne peut le garantir.</li>
+          <li><strong><code>V20</code> ajoute <code>source</code> et <code>sender</code> sur l'extrait.</strong> Quand une ligne paraît fausse, la première question est « qui a mis ce fichier là », et la réponse doit être en base plutôt que dans un journal qui aura tourné.</li>
+        </ul>
+        <p>
+          <code>BankImportService.inscrire()</code> est le chemin commun aux deux dépôts, et il est
+          <em>sans garde d'accès</em> : le dépôt manuel vérifie que la personne administre le club,
+          la relève n'a personne devant l'écran — c'est l'IBAN du fichier qui a désigné le club, et
+          aucun droit humain n'entre en jeu. La distinction est écrite dans la javadoc de la
+          méthode, parce qu'une méthode publique sans garde est exactement ce qu'on relit de
+          travers six mois plus tard.
+        </p>
+
         <h3>Sortir l'exercice</h3>
         <p>
           <code>ExerciceExportService</code> produit un classeur à trois onglets — état annuel dans
@@ -1408,6 +1434,8 @@
               <tr><td><code>PRESENCES_BOOTSTRAP_PASSWORD</code></td><td>Son mot de passe, généré par Render</td><td><span class="req req-opt">1<sup>er</sup> démarrage</span></td></tr>
               <tr><td><code>MAIL_HOST</code> <code>MAIL_PORT</code> <code>MAIL_USER</code> <code>MAIL_PASSWORD</code></td><td>Repli SMTP, inutilisé tant que <code>BREVO_API_KEY</code> est renseignée</td><td><span class="req req-opt">optionnel</span></td></tr>
               <tr><td><code>ANTHROPIC_API_KEY</code></td><td>Active la lecture automatique des pièces justificatives. Absente, le bouton n'est pas rendu et la saisie manuelle continue</td><td><span class="req req-opt">optionnel</span></td></tr>
+              <tr><td><code>BANK_MAIL_ENABLED</code> <code>BANK_MAIL_HOST</code> <code>BANK_MAIL_PORT</code> <code>BANK_MAIL_USER</code> <code>BANK_MAIL_PASSWORD</code></td><td>La boîte relevée chaque nuit pour y prendre les extraits CODA</td><td><span class="req req-opt">optionnel</span></td></tr>
+              <tr><td><code>BANK_MAIL_SENDERS</code></td><td>Expéditeurs autorisés, séparés par des virgules (adresse exacte ou <code>@domaine</code>). <strong>Vide, la relève ne traite rien</strong></td><td><span class="req req-opt">optionnel, mais requis dès que la relève est active</span></td></tr>
               <tr><td><code>ANTHROPIC_MODEL</code></td><td>Identifiant du modèle appelé pour la lecture. Défaut : <code>claude-haiku-4-5-20251001</code>. Configurable parce que les identifiants changent plus vite que cette application</td><td><span class="req req-opt">optionnel</span></td></tr>
             </tbody>
           </table>

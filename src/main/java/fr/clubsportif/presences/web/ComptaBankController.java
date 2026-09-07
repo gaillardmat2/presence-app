@@ -6,6 +6,7 @@ import fr.clubsportif.presences.domain.StatementFormat;
 import fr.clubsportif.presences.security.AccessGuard;
 import fr.clubsportif.presences.security.CurrentUser;
 import fr.clubsportif.presences.service.BankImportService;
+import fr.clubsportif.presences.service.BankMailboxService;
 import fr.clubsportif.presences.service.CashBookService;
 import fr.clubsportif.presences.service.ClubService;
 import fr.clubsportif.presences.service.ExerciceExportService;
@@ -41,6 +42,7 @@ import java.util.List;
 public class ComptaBankController {
 
     private final BankImportService banque;
+    private final BankMailboxService boite;
     private final CashBookService comptabilite;
     private final ExerciceExportService export;
     private final ClubService clubService;
@@ -48,12 +50,14 @@ public class ComptaBankController {
     private final AccessGuard guard;
 
     public ComptaBankController(BankImportService banque,
+                                BankMailboxService boite,
                                 CashBookService comptabilite,
                                 ExerciceExportService export,
                                 ClubService clubService,
                                 CurrentUser currentUser,
                                 AccessGuard guard) {
         this.banque = banque;
+        this.boite = boite;
         this.comptabilite = comptabilite;
         this.export = export;
         this.clubService = clubService;
@@ -79,6 +83,9 @@ public class ComptaBankController {
         model.addAttribute("extraits", banque.extraits(club.getId()));
         model.addAttribute("lignes", banque.lignes(club.getId(), exercice));
         model.addAttribute("formats", StatementFormat.values());
+        model.addAttribute("boiteConfiguree", boite.isConfiguree());
+        model.addAttribute("boiteSansExpediteur", boite.isSansExpediteur());
+        model.addAttribute("derniereReleve", boite.getDernier());
         return "compta/banque";
     }
 
@@ -114,6 +121,31 @@ public class ComptaBankController {
             redirect.addFlashAttribute("error", "Format d'extrait inconnu.");
             return "redirect:/compta/banque?club=" + club.getId();
         }
+    }
+
+    /**
+     * Releve la boite mail a la demande.
+     *
+     * <p>Le bouton ne double pas la tache nocturne : il la rattrape. Sur une
+     * instance gratuite qui s'endort, une tache planifiee ne s'execute que si
+     * le service tourne a l'heure dite — et personne ne peut le garantir.</p>
+     */
+    @PostMapping("/banque/relever")
+    public String relever(@RequestParam(value = "club", required = false) Long clubId,
+                          RedirectAttributes redirect) {
+
+        List<Club> clubs = clubsVisibles();
+        if (clubs.isEmpty()) {
+            return "redirect:/compta";
+        }
+        Club club = clubChoisi(clubs, clubId);
+
+        BankMailboxService.Rapport rapport = boite.relever();
+        redirect.addFlashAttribute("info", rapport.extraits() == 0
+                ? "Releve terminee : aucun extrait inscrit."
+                : "Releve terminee : " + rapport.extraits() + " extrait(s), "
+                        + rapport.lignes() + " ligne(s) inscrite(s).");
+        return "redirect:/compta/banque?club=" + club.getId();
     }
 
     /** Ce qu'un import vient de produire : on le lit avant de s'y fier. */

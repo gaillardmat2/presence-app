@@ -40,6 +40,18 @@ public class BankStatement {
     @Column(name = "line_count", nullable = false)
     private int lineCount;
 
+    /**
+     * Depot manuel ou releve automatique. Une ligne suspecte se remonte a son
+     * fichier, et un fichier a celui qui l'a mis la.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private StatementSource source = StatementSource.MANUEL;
+
+    /** L'expediteur du message, pour un extrait venu d'une boite mail. */
+    @Column(length = 180)
+    private String sender;
+
     @Column(name = "imported_at", nullable = false)
     private Instant importedAt = Instant.now();
 

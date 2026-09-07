@@ -17,6 +17,8 @@
                 <span th:text="${extrait.format.label}">CODA</span> ·
                 <span th:text="${extrait.lineCount}">0</span> ligne(s) ·
                 importé le <span th:text="${#temporals.format(extrait.importedAt, 'dd/MM/yyyy à HH:mm')}">date</span>
+                · <span th:text="${extrait.source.label}">Déposé à la main</span><span
+                  th:if="${extrait.sender != null}" th:text="' — ' + ${extrait.sender}"></span>
             </div>
         </div>
         <div class="page-actions">

@@ -129,16 +129,34 @@ public class BankImportService {
      */
     @Transactional
     public Resultat importer(Club club, MultipartFile fichier, StatementFormat format, Monitor auteur) {
-        guard.requireClubAccess(club.getId());
-
         if (fichier == null || fichier.isEmpty()) {
             throw new ImportException("Aucun fichier n'a ete recu.");
         }
         if (fichier.getSize() > MAX_BYTES) {
             throw new ImportException("Le fichier depasse 4 Mo. Importez un extrait a la fois.");
         }
+        guard.requireClubAccess(club.getId());
+        return inscrire(club, texte(fichier), format,
+                nomPropre(fichier.getOriginalFilename(), format),
+                fr.clubsportif.presences.domain.StatementSource.MANUEL, null, auteur);
+    }
 
-        String contenu = texte(fichier);
+    /**
+     * Inscrit un extrait deja lu.
+     *
+     * <p>Sans garde d'acces : elle est faite par les appelants, chacun a sa
+     * facon. Le depot manuel verifie que la personne administre le club ; la
+     * releve automatique, elle, n'a personne devant l'ecran — c'est l'IBAN du
+     * fichier qui a designe le club, et aucun droit humain n'entre en jeu.</p>
+     */
+    @Transactional
+    public Resultat inscrire(Club club,
+                             String contenu,
+                             StatementFormat format,
+                             String nomFichier,
+                             fr.clubsportif.presences.domain.StatementSource source,
+                             String expediteur,
+                             Monitor auteur) {
         List<MouvementBancaire> mouvements;
         try {
             mouvements = format == StatementFormat.CODA ? coda.lire(contenu) : csv.lire(contenu);
@@ -149,7 +167,9 @@ public class BankImportService {
         BankStatement extrait = new BankStatement();
         extrait.setClub(club);
         extrait.setFormat(format);
-        extrait.setFileName(nomPropre(fichier.getOriginalFilename(), format));
+        extrait.setFileName(nomFichier);
+        extrait.setSource(source);
+        extrait.setSender(expediteur);
         extrait.setImportedAt(Instant.now());
         extrait.setImportedBy(auteur);
         extrait.setLineCount(0);
@@ -225,12 +245,15 @@ public class BankImportService {
      * livre.</p>
      */
     private String texte(MultipartFile fichier) {
-        byte[] octets;
         try {
-            octets = fichier.getBytes();
+            return texte(fichier.getBytes());
         } catch (IOException e) {
             throw new ImportException("Le fichier n'a pas pu etre lu.");
         }
+    }
+
+    /** Publique : la releve par boite mail travaille sur des octets, pas sur un depot. */
+    public String texte(byte[] octets) {
         String utf8 = new String(octets, StandardCharsets.UTF_8);
         if (utf8.indexOf('�') >= 0) {
             return new String(octets, Charset.forName("ISO-8859-1"));
@@ -240,7 +263,7 @@ public class BankImportService {
         return utf8.startsWith("﻿") ? utf8.substring(1) : utf8;
     }
 
-    private String nomPropre(String original, StatementFormat format) {
+    public String nomPropre(String original, StatementFormat format) {
         String nom = original == null ? "" : original.trim();
         int barre = Math.max(nom.lastIndexOf('/'), nom.lastIndexOf('\\'));
         if (barre >= 0) {

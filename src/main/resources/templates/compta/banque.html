@@ -68,6 +68,60 @@
         </div>
     </div>
 
+    <!--
+      La relève automatique. Elle est affichée même quand elle n'est pas
+      configurée : une fonction silencieuse qui n'existe pas se confond avec
+      une fonction silencieuse qui est en panne.
+    -->
+    <div class="card section">
+        <div class="card-head">Relève automatique</div>
+        <div class="card-body">
+
+            <div th:if="${!boiteConfiguree}">
+                <p class="hint" style="margin: 0">
+                    Aucune boîte mail n'est configurée sur ce serveur. Une fois qu'elle le sera,
+                    les extraits déposés par la banque seront relevés chaque nuit et inscrits
+                    tout seuls. En attendant, l'import ci-dessus reste la voie normale.
+                </p>
+            </div>
+
+            <div th:if="${boiteConfiguree}">
+                <!-- Configurée mais sans expéditeur autorisé : volontairement inerte. -->
+                <div class="flash flash-error" th:if="${boiteSansExpediteur}" style="margin: 0 0 14px">
+                    Aucun expéditeur autorisé n'est déclaré : par sécurité, la relève ne traite
+                    rien. Une boîte mail est une porte ouverte, et un filtre vide laisserait
+                    n'importe qui écrire dans la comptabilité.
+                </div>
+
+                <p class="hint" style="margin: 0 0 14px">
+                    La boîte est relevée chaque nuit à 4&nbsp;h&nbsp;30. Seuls les CODA envoyés par
+                    un expéditeur autorisé sont inscrits, et c'est <strong>l'IBAN du club</strong>
+                    trouvé dans le fichier qui décide dans quel livre ils atterrissent.
+                </p>
+
+                <form method="post" th:action="@{/compta/banque/relever}" class="inline">
+                    <input type="hidden" name="club" th:value="${club.id}">
+                    <button class="btn btn-outline" type="submit">Relever maintenant</button>
+                </form>
+
+                <div class="contact-box" th:if="${derniereReleve != null}" style="margin-top: 16px">
+                    <div class="contact-row">
+                        <span class="contact-label">Dernière relève</span>
+                        <span th:text="${#temporals.format(derniereReleve.quand, 'dd/MM/yyyy à HH:mm')}">date</span>
+                    </div>
+                    <div class="contact-row">
+                        <span class="contact-label">Résultat</span>
+                        <span th:text="|${derniereReleve.messages} message(s), ${derniereReleve.extraits} extrait(s), ${derniereReleve.lignes} ligne(s)|">—</span>
+                    </div>
+                </div>
+
+                <ul class="plain" th:if="${derniereReleve != null}" style="margin: 12px 0 0">
+                    <li th:each="n : ${derniereReleve.notes}" th:text="${n}" class="hint">note</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
     <div class="card section">
         <div class="card-head">Extraits importés</div>
         <div class="card-body">
@@ -80,7 +134,7 @@
                     <tr>
                         <th>Importé le</th>
                         <th>Fichier</th>
-                        <th>Format</th>
+                        <th>Format / origine</th>
                         <th style="text-align: right">Lignes</th>
                         <th></th>
                     </tr>
@@ -89,7 +143,11 @@
                     <tr th:each="e : ${extraits}">
                         <td th:text="${#temporals.format(e.importedAt, 'dd/MM/yyyy HH:mm')}">01/01/2026</td>
                         <td><a th:href="@{'/compta/banque/extrait/' + ${e.id}}" th:text="${e.fileName}">extrait.coda</a></td>
-                        <td th:text="${e.format.label}">CODA</td>
+                        <td>
+                            <span th:text="${e.format.label}">CODA</span>
+                            <div class="hint" th:if="${e.sender != null}"
+                                 th:text="'reçu de ' + ${e.sender}">expéditeur</div>
+                        </td>
                         <td class="num" style="text-align: right" th:text="${e.lineCount}">0</td>
                         <td class="actions">
                             <a class="btn btn-outline btn-sm" th:href="@{'/compta/banque/extrait/' + ${e.id}}">Voir</a>
