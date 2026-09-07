@@ -1037,6 +1037,27 @@
           <p>La bascule dépose <code>SELF_SWITCH_ATTRIBUTE</code> en session pour que le rafraîchissement du principal se fasse <em>en silence</em> — la personne sait ce qu'elle vient de faire. Mais ce marqueur n'est consommé que si <code>AccountChangeFilter.outdated()</code> juge le principal périmé. Sans le module dans cette comparaison, le marqueur restait en session et étouffait le <strong>prochain vrai</strong> changement de droits, celui-là qu'il faut annoncer. Le module ne donne aucun droit et figure pourtant dans la liste : c'est le prix de la cohérence entre les deux mécanismes.</p>
         </div>
 
+        <h3>Basculer sans perdre la saisie en cours</h3>
+        <p>
+          Le bouton de bascule est une navigation : il emporte ce qui n'est pas encore parti en
+          base. Sur la feuille d'appel, c'est <em>tout</em> l'appel — les statuts vivent dans la
+          page jusqu'à la validation, par choix ; sur un mouvement comptable, c'est la ligne en
+          cours de frappe. La bascule enregistre donc <strong>avant</strong> de changer de côté, et
+          l'enregistrement passe par le formulaire lui-même : c'est lui qui sait ce qu'il contient.
+          Le module demandé voyage dans un champ caché, et <code>ModuleService.basculerSiDemande</code>
+          bascule une fois la sauvegarde faite.
+        </p>
+
+        <div class="callout attention">
+          <span class="label">Enregistrer n'est pas valider</span>
+          <p><code>POST /appel/{date}/enregistrer</code> appelle <code>applyBatch</code> et <strong>pas</strong> <code>validate</code> : les présences partent en base, la séance reste <code>IN_PROGRESS</code>, aucun contrôle d'absences répétées ne se déclenche, et la feuille se reprend sans qu'un administrateur ait à la rouvrir. La distinction est tout l'intérêt de l'endpoint : valider à la place du moniteur aurait été un acte métier commis par un bouton de navigation. Un mouvement comptable incomplet, lui, ne s'enregistre pas — la page revient avec ses erreurs et garde le module demandé dans <code>moduleEnAttente</code>, pour basculer une fois la ligne complète.</p>
+        </div>
+
+        <div class="callout">
+          <span class="label">Le script détourne, il ne remplace pas</span>
+          <p><code>requestSubmit()</code> déclenche l'évènement <code>submit</code>, où la feuille d'appel ajoute ses statuts en champs cachés ; <code>submit()</code> ne le déclenche pas et les perdrait. Là où <code>requestSubmit</code> manque, le script ne détourne donc <em>rien</em> : la bascule a lieu immédiatement et le garde-fou <code>beforeunload</code> prévient, comme avant. Un repli qui perd des données serait pire que pas de repli du tout.</p>
+        </div>
+
         <p>
           <code>HomeController</code> lit le module <strong>sur la fiche</strong> et non sur le
           principal : juste après une bascule, la session porte encore l'ancien choix. Module

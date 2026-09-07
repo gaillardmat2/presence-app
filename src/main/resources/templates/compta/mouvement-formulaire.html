@@ -17,9 +17,15 @@
         </div>
     </div>
 
-    <form method="post" th:action="@{/compta/livre}" th:object="${form}">
+    <!--
+      data-saisie-en-cours : ce formulaire contient un travail qu'une bascule de
+      module emporterait. Le script l'enregistre avant de changer de côté, et le
+      champ ci-dessous lui dit où aller ensuite.
+    -->
+    <form method="post" th:action="@{/compta/livre}" th:object="${form}" data-saisie-en-cours>
         <input type="hidden" th:field="*{id}">
         <input type="hidden" th:field="*{clubId}">
+        <input type="hidden" name="module" data-module-cible th:value="${moduleEnAttente}">
 
         <div class="card">
             <div class="card-head">Le mouvement</div>
@@ -111,6 +117,16 @@
                         <textarea id="notes" th:field="*{notes}" rows="2" maxlength="500"></textarea>
                     </div>
                 </div>
+
+                <!--
+                  Une bascule a été demandée pendant la saisie, mais le
+                  mouvement était incomplet : on le dit, plutôt que de laisser
+                  croire que le bouton d'en-tête n'a rien fait.
+                -->
+                <p class="saisie-en-attente" th:if="${moduleEnAttente != null}">
+                    Complétez ce mouvement : il sera enregistré, puis vous
+                    basculerez vers l'autre application.
+                </p>
 
                 <div class="form-actions">
                     <button class="btn btn-accent" type="submit">Inscrire au livre</button>

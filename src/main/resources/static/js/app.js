@@ -464,4 +464,82 @@
 
     surveillerActivite();
 
+    // -------------------------------------- bascule de module et saisie en cours
+    //
+    // Le bouton de bascule de l'en-tête est une navigation : il emporte ce qui
+    // n'est pas encore parti en base. Sur la feuille d'appel c'est tout
+    // l'appel, puisque les statuts vivent dans la page jusqu'à la validation ;
+    // sur un mouvement comptable, c'est la ligne en cours de frappe.
+    //
+    // On enregistre donc AVANT de basculer, et l'enregistrement passe par le
+    // formulaire lui-même : c'est lui qui sait ce qu'il contient. Le module
+    // demandé voyage dans un champ caché, et le serveur bascule une fois la
+    // sauvegarde faite.
+    //
+    // Sans script, les boutons restent de simples envois : la bascule a lieu
+    // immédiatement, et le garde-fou « beforeunload » de la feuille d'appel
+    // prévient comme avant. Moins confortable, jamais silencieux.
+
+    function equiperBasculeModule() {
+        var bascule = document.querySelector('form.module-switch');
+        if (!bascule) {
+            return;
+        }
+
+        var saisie = document.querySelector('form[data-saisie-en-cours]');
+        if (!saisie) {
+            return;
+        }
+
+        var champModule = saisie.querySelector('[data-module-cible]');
+        if (!champModule) {
+            return;
+        }
+
+        // Le formulaire porte-t-il vraiment quelque chose ? Sur la feuille
+        // d'appel, la question a déjà sa réponse — le compteur de saisies en
+        // attente. Ailleurs, on observe la frappe : un formulaire jamais
+        // touché ne mérite pas de retenir la bascule.
+        var touche = false;
+        saisie.addEventListener('input', function () { touche = true; });
+        saisie.addEventListener('change', function () { touche = true; });
+
+        function enCours() {
+            if (saisie.id === 'form-validation') {
+                return saisieEnAttente() > 0;
+            }
+            return touche;
+        }
+
+        bascule.querySelectorAll('button[name=module]').forEach(function (bouton) {
+            bouton.addEventListener('click', function (evenement) {
+                // requestSubmit déclenche l'évènement « submit » ; submit() ne
+                // le déclenche pas, et la feuille d'appel y perdrait ses
+                // statuts, qui sont justement ajoutés à ce moment-là. Sans
+                // requestSubmit on ne détourne donc rien : la bascule a lieu
+                // normalement, et le garde-fou du navigateur prévient.
+                if (bouton.classList.contains('active')
+                        || !enCours()
+                        || typeof saisie.requestSubmit !== 'function') {
+                    return;
+                }
+                evenement.preventDefault();
+
+                champModule.value = bouton.value;
+
+                // La feuille d'appel s'envoie ailleurs que d'habitude :
+                // enregistrer n'est pas valider, et le bouton de navigation
+                // n'a pas à valider un appel à la place du moniteur.
+                var ailleurs = saisie.getAttribute('data-action-enregistrer');
+                if (ailleurs) {
+                    saisie.setAttribute('action', ailleurs);
+                }
+
+                saisie.requestSubmit();
+            });
+        });
+    }
+
+    equiperBasculeModule();
+
 })();

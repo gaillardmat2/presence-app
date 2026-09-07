@@ -7,6 +7,7 @@ import fr.clubsportif.presences.service.AccountJournal;
 import fr.clubsportif.presences.service.AttendanceService;
 import fr.clubsportif.presences.service.GroupActivityService;
 import fr.clubsportif.presences.service.ClubService;
+import fr.clubsportif.presences.service.ModuleService;
 import fr.clubsportif.presences.service.MonitorService;
 import fr.clubsportif.presences.service.SessionCalendar;
 import fr.clubsportif.presences.service.WeekdayPassService;
@@ -37,6 +38,7 @@ public class AttendanceController {
     private final MonitorService monitorService;
     private final GroupActivityService activityService;
     private final WeekdayPassService passService;
+    private final ModuleService modules;
 
     public AttendanceController(AttendanceService attendanceService,
                                 ClubService clubService,
@@ -46,7 +48,8 @@ public class AttendanceController {
                                 AccountJournal journal,
                                 MonitorService monitorService,
                                 GroupActivityService activityService,
-                                WeekdayPassService passService) {
+                                WeekdayPassService passService,
+                                ModuleService modules) {
         this.attendanceService = attendanceService;
         this.clubService = clubService;
         this.currentUser = currentUser;
@@ -56,6 +59,7 @@ public class AttendanceController {
         this.monitorService = monitorService;
         this.activityService = activityService;
         this.passService = passService;
+        this.modules = modules;
     }
 
     /**
@@ -223,6 +227,50 @@ public class AttendanceController {
      * enregistres un par un et la carte de saisies arrive vide — le meme code
      * couvre les deux cas.
      */
+    /**
+     * Enregistre la saisie <strong>sans valider</strong>.
+     *
+     * <h2>Pourquoi cet endpoint existe</h2>
+     * Le script retient les statuts dans la page et ne les envoie qu'a la
+     * validation. C'etait tenable tant que quitter la feuille voulait dire
+     * quitter l'application ; la bascule vers la comptabilite a change cela —
+     * un bouton d'en-tete, un clic, et une feuille a moitie remplie
+     * disparaissait.
+     *
+     * <p>Enregistrer n'est pas valider, et la distinction est tout l'interet :
+     * les presences partent en base, la seance reste <em>en cours</em>, aucun
+     * controle d'absences repetees ne se declenche, et la feuille se reprend
+     * plus tard sans qu'un administrateur ait a la rouvrir. Valider a la place
+     * du moniteur aurait ete un acte metier commis par un bouton de
+     * navigation.</p>
+     *
+     * <p>Le parametre {@code module} permet d'enchainer : on enregistre, puis
+     * on bascule. Absent, on revient simplement sur la feuille.</p>
+     */
+    @PostMapping("/{date}/enregistrer")
+    public String enregistrer(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                              @RequestParam(value = "groupe", required = false) Long groupId,
+                              @RequestParam(value = "module", required = false) String module,
+                              @RequestParam Map<String, String> saisies,
+                              jakarta.servlet.http.HttpServletRequest request,
+                              RedirectAttributes redirect) {
+
+        TrainingGroup group = resolveGroup(groupId);
+        guard.requireSessionAccess(group, date);
+        TrainingSession session = attendanceService.getOrCreateSession(group, date);
+        Monitor auteur = currentUser.requireMonitor();
+
+        int lignes = attendanceService.applyBatch(session, saisies, auteur, date.isAfter(LocalDate.now()));
+
+        redirect.addFlashAttribute("info", lignes == 0
+                ? "Rien a enregistrer : la feuille du " + date + " est inchangee."
+                : lignes + " saisie(s) enregistree(s) pour le " + date
+                        + ". L'appel n'est pas valide : reprenez-le quand vous voulez.");
+
+        String ailleurs = modules.basculerSiDemande(module, request);
+        return ailleurs != null ? "redirect:" + ailleurs : redirectToSheet(date, groupId);
+    }
+
     @PostMapping("/{date}/valider")
     public String validate(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                            @RequestParam(value = "groupe", required = false) Long groupId,

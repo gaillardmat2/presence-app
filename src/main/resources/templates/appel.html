@@ -264,8 +264,18 @@
           contraire serait faux.
         -->
         <p id="appel-en-attente" class="saisie-en-attente" hidden></p>
-        <form id="form-validation" method="post" th:action="@{'/appel/' + ${date} + '/valider'}">
+        <!--
+          data-action-enregistrer : la même feuille, envoyée ailleurs. Une
+          bascule de module enregistre les présences saisies sans valider
+          l'appel — la séance reste en cours, aucun contrôle d'absences ne se
+          déclenche, et on la reprend plus tard. Valider à la place du moniteur
+          aurait été un acte métier commis par un bouton de navigation.
+        -->
+        <form id="form-validation" method="post" th:action="@{'/appel/' + ${date} + '/valider'}"
+              data-saisie-en-cours
+              th:attr="data-action-enregistrer=@{'/appel/' + ${date} + '/enregistrer'}">
             <input type="hidden" name="groupe" th:if="${param.groupe}" th:value="${param.groupe}">
+            <input type="hidden" name="module" data-module-cible value="">
             <button class="btn btn-accent btn-lg btn-block" type="submit">VALIDER L'APPEL</button>
         </form>
         <p style="text-align: center; font-size: 12px; color: var(--faint); margin-top: 8px">

@@ -9,6 +9,7 @@ import fr.clubsportif.presences.security.AccessGuard;
 import fr.clubsportif.presences.security.CurrentUser;
 import fr.clubsportif.presences.service.CashBookService;
 import fr.clubsportif.presences.service.ClubService;
+import fr.clubsportif.presences.service.ModuleService;
 import fr.clubsportif.presences.web.form.CashEntryForm;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -53,15 +54,18 @@ public class ComptaController {
     private final ClubService clubService;
     private final CurrentUser currentUser;
     private final AccessGuard guard;
+    private final ModuleService modules;
 
     public ComptaController(CashBookService comptabilite,
                             ClubService clubService,
                             CurrentUser currentUser,
-                            AccessGuard guard) {
+                            AccessGuard guard,
+                            ModuleService modules) {
         this.comptabilite = comptabilite;
         this.clubService = clubService;
         this.currentUser = currentUser;
         this.guard = guard;
+        this.modules = modules;
     }
 
     // ------------------------------------------------------------- accueil
@@ -151,9 +155,22 @@ public class ComptaController {
         return "compta/mouvement-formulaire";
     }
 
+    /**
+     * Inscrit ou corrige un mouvement.
+     *
+     * <p>Le parametre {@code module} permet d'enchainer sur une bascule : on
+     * enregistre ce qu'on avait commence, puis on change de cote. Si le
+     * mouvement est <strong>incomplet</strong>, la bascule n'a pas lieu et la
+     * page revient avec ses erreurs — un mouvement sans libelle ni montant
+     * n'existe pas, et le retenir a moitie serait pire que de le perdre. Le
+     * champ garde alors le module demande, pour que le bouton d'enregistrement
+     * bascule une fois la saisie complete.</p>
+     */
     @PostMapping("/livre")
     public String enregistrer(@Valid @ModelAttribute("form") CashEntryForm form,
                               BindingResult binding,
+                              @RequestParam(value = "module", required = false) String module,
+                              jakarta.servlet.http.HttpServletRequest request,
                               Model model,
                               RedirectAttributes redirect) {
 
@@ -172,6 +189,7 @@ public class ComptaController {
             List<Club> clubs = clubsVisibles();
             Club club = clubChoisi(clubs, form.getClubId());
             preparer(model, club, clubs, form.getId() == null ? null : comptabilite.require(form.getId()));
+            model.addAttribute("moduleEnAttente", module);
             return "compta/mouvement-formulaire";
         }
 
@@ -179,6 +197,11 @@ public class ComptaController {
         redirect.addFlashAttribute("info", form.getId() == null
                 ? "Mouvement inscrit au livre."
                 : "Mouvement corrigé.");
+
+        String ailleurs = modules.basculerSiDemande(module, request);
+        if (ailleurs != null) {
+            return "redirect:" + ailleurs;
+        }
         return "redirect:/compta/livre?club=" + entry.getClub().getId()
                 + "&annee=" + entry.getEntryDate().getYear();
     }
@@ -204,6 +227,7 @@ public class ComptaController {
         model.addAttribute("rubriquesDepense", CashCategory.of(CashDirection.DEPENSE));
         model.addAttribute("moyens", PaymentMethod.values());
         model.addAttribute("existant", existant);
+        model.addAttribute("moduleEnAttente", null);
     }
 
     /** Les clubs dont la personne peut voir la comptabilite. */

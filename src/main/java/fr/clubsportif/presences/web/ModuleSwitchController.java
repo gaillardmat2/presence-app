@@ -1,19 +1,14 @@
 package fr.clubsportif.presences.web;
 
-import fr.clubsportif.presences.domain.AppModule;
-import fr.clubsportif.presences.domain.Monitor;
-import fr.clubsportif.presences.repository.MonitorRepository;
-import fr.clubsportif.presences.security.AccountChangeFilter;
 import fr.clubsportif.presences.security.CurrentUser;
 import fr.clubsportif.presences.security.MonitorPrincipal;
+import fr.clubsportif.presences.service.ModuleService;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Le choix du module, et la bascule de l'un a l'autre.
@@ -25,21 +20,20 @@ import org.springframework.web.server.ResponseStatusException;
  * personne ne lit en entier. La porte d'entree pose donc la question une fois,
  * et l'en-tete garde la bascule a portee.
  *
- * <h2>Le choix est retenu sur le compte</h2>
- * Comme le club actif, et pour la meme raison : le filtre de securite recharge
- * le moniteur par identifiant, sans acces a la session. Retenu en session, le
- * module serait perdu a la premiere reconnexion — et un tresorier retomberait
- * chaque matin sur la feuille d'appel.
+ * <h2>Ou vit la regle</h2>
+ * Dans {@link ModuleService}, et non ici : la bascule part aussi de la fin d'un
+ * enregistrement, quand on sauve ce qu'on avait commence avant de changer de
+ * cote. Deux copies de la meme verification auraient fini par diverger.
  */
 @Controller
 public class ModuleSwitchController {
 
     private final CurrentUser currentUser;
-    private final MonitorRepository monitorRepository;
+    private final ModuleService modules;
 
-    public ModuleSwitchController(CurrentUser currentUser, MonitorRepository monitorRepository) {
+    public ModuleSwitchController(CurrentUser currentUser, ModuleService modules) {
         this.currentUser = currentUser;
-        this.monitorRepository = monitorRepository;
+        this.modules = modules;
     }
 
     /**
@@ -61,34 +55,6 @@ public class ModuleSwitchController {
     public String basculer(@RequestParam("module") String nom,
                            @RequestParam(value = "retour", required = false) String retour,
                            HttpServletRequest request) {
-
-        AppModule module = AppModule.parse(nom);
-        if (module == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Module inconnu");
-        }
-
-        Monitor monitor = currentUser.requireMonitor();
-        MonitorPrincipal me = currentUser.requirePrincipal();
-        if (!me.canUse(module)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Ce module ne vous est pas ouvert");
-        }
-
-        monitor.setActiveModule(module);
-        monitorRepository.save(monitor);
-
-        // Le principal en session porte encore l'ancien module : le filtre le
-        // rafraichira a la requete suivante. Ce marqueur lui dit de le faire en
-        // silence — la personne sait ce qu'elle vient de faire.
-        request.getSession().setAttribute(AccountChangeFilter.SELF_SWITCH_ATTRIBUTE, Boolean.TRUE);
-
-        return "redirect:" + destination(module, retour);
-    }
-
-    /** N'accepte qu'une redirection interne ; a defaut, l'accueil du module. */
-    private String destination(AppModule module, String retour) {
-        if (retour != null && retour.startsWith("/") && !retour.startsWith("//")) {
-            return retour;
-        }
-        return module.getHome();
+        return "redirect:" + modules.basculer(nom, retour, request);
     }
 }
