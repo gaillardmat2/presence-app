@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Mouvement')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{compta/nav :: nav('livre')}"></nav>
+
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${club.displayName}">Club</div>
+            <h1 th:if="${existant == null}">Nouveau mouvement</h1>
+            <h1 th:unless="${existant == null}">Corriger un mouvement</h1>
+        </div>
+    </div>
+
+    <form method="post" th:action="@{/compta/livre}" th:object="${form}">
+        <input type="hidden" th:field="*{id}">
+        <input type="hidden" th:field="*{clubId}">
+
+        <div class="card">
+            <div class="card-head">Le mouvement</div>
+            <div class="card-body">
+
+                <div class="field">
+                    <label>Sens</label>
+                    <div class="jours-choix">
+                        <label class="jour-case">
+                            <input type="radio" th:field="*{direction}" value="RECETTE">
+                            <span>Recette — de l'argent entre</span>
+                        </label>
+                        <label class="jour-case">
+                            <input type="radio" th:field="*{direction}" value="DEPENSE">
+                            <span>Dépense — de l'argent sort</span>
+                        </label>
+                    </div>
+                    <span class="hint">
+                        Le montant reste toujours positif : c'est le sens qui porte le signe.
+                    </span>
+                </div>
+
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="entryDate">Date</label>
+                        <input type="date" id="entryDate" th:field="*{entryDate}">
+                        <span class="field-error" th:if="${#fields.hasErrors('entryDate')}"
+                              th:errors="*{entryDate}">Erreur</span>
+                    </div>
+
+                    <div class="field">
+                        <label for="amount">Montant (€)</label>
+                        <input type="text" id="amount" th:field="*{amount}" inputmode="decimal"
+                               placeholder="12,50">
+                        <span class="hint">Virgule ou point, les deux passent.</span>
+                        <span class="field-error" th:if="${#fields.hasErrors('amount')}"
+                              th:errors="*{amount}">Erreur</span>
+                    </div>
+
+                    <div class="field full">
+                        <label for="label">Libellé</label>
+                        <input type="text" id="label" th:field="*{label}" maxlength="200"
+                               placeholder="Cotisation trimestre 1 — famille Dupont">
+                        <span class="hint">
+                            Ce que la ligne dit à qui la relira dans un an, sans le reste du dossier.
+                        </span>
+                        <span class="field-error" th:if="${#fields.hasErrors('label')}"
+                              th:errors="*{label}">Erreur</span>
+                    </div>
+
+                    <div class="field">
+                        <label for="category">Rubrique</label>
+                        <select id="category" th:field="*{category}">
+                            <optgroup label="Recettes">
+                                <option th:each="r : ${rubriquesRecette}" th:value="${r.name()}"
+                                        th:text="${r.label}">Rubrique</option>
+                            </optgroup>
+                            <optgroup label="Dépenses">
+                                <option th:each="r : ${rubriquesDepense}" th:value="${r.name()}"
+                                        th:text="${r.label}">Rubrique</option>
+                            </optgroup>
+                        </select>
+                        <span class="hint">
+                            Les rubriques sont celles du modèle légal : l'état annuel déposé au
+                            greffe les reprend telles quelles.
+                        </span>
+                        <span class="field-error" th:if="${#fields.hasErrors('category')}"
+                              th:errors="*{category}">Erreur</span>
+                    </div>
+
+                    <div class="field">
+                        <label for="paymentMethod">Moyen</label>
+                        <select id="paymentMethod" th:field="*{paymentMethod}">
+                            <option th:each="p : ${moyens}" th:value="${p.name()}"
+                                    th:text="${p.label}">Banque</option>
+                        </select>
+                        <span class="hint">Banque ou caisse : l'état du patrimoine les distingue.</span>
+                    </div>
+
+                    <div class="field">
+                        <label for="documentRef">Pièce justificative</label>
+                        <input type="text" id="documentRef" th:field="*{documentRef}" maxlength="80"
+                               placeholder="Facture 2026-014">
+                        <span class="hint">Facultatif, mais c'est elle qu'on cherche un an plus tard.</span>
+                    </div>
+
+                    <div class="field full">
+                        <label for="notes">Note</label>
+                        <textarea id="notes" th:field="*{notes}" rows="2" maxlength="500"></textarea>
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button class="btn btn-accent" type="submit">Inscrire au livre</button>
+                    <a class="btn btn-ghost" th:href="@{/compta/livre(club=${club.id})}">Annuler</a>
+                </div>
+            </div>
+        </div>
+    </form>
+
+    <!--
+      La suppression vit dans son propre formulaire : imbriquée dans celui du
+      dessus, elle n'aurait pas été postée du tout.
+    -->
+    <div class="card section" th:unless="${existant == null}">
+        <div class="card-head">Supprimer</div>
+        <div class="card-body">
+            <p class="hint" style="margin: 0 0 14px">
+                Une ligne saisie deux fois se supprime. Une ligne erronée se corrige plutôt
+                qu'elle ne se supprime : le livre garde ainsi la trace de ce qui s'est passé.
+            </p>
+            <form method="post"
+                  th:action="@{'/compta/livre/' + ${existant.id} + '/supprimer'}"
+                  data-confirmer="Supprimer ce mouvement du livre ? Cette action est définitive.">
+                <button class="btn btn-danger-outline" type="submit">Supprimer ce mouvement</button>
+            </form>
+        </div>
+    </div>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

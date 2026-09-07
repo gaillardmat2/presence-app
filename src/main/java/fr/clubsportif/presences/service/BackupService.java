@@ -62,6 +62,9 @@ public class BackupService {
             "student",
             "belt_change",
             "weekday_pass",
+            // Le livre comptable. Apres monitor : chaque mouvement porte son
+            // auteur, et l'ordre inverse ferait echouer la cle.
+            "cash_entry",
             "training_session",
             "student_attendance",
             "monitor_attendance",

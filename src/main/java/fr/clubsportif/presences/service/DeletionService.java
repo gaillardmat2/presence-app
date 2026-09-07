@@ -298,6 +298,9 @@ public class DeletionService {
                 "delete from alert_recipient",
                 "delete from account_event",
                 "delete from weekday_pass",
+                // Le livre comptable part avec les clubs : il n'a pas de sens
+                // sans eux, et sa cle etrangere les retiendrait.
+                "delete from cash_entry",
                 "delete from training_session",
                 // Avant les eleves : la cascade suffirait, mais elle rendrait la
                 // liste incomplete a la lecture, et c'est cette liste qu'on

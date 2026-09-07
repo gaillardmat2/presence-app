@@ -23,6 +23,7 @@ public class ClubService {
     private final MonitorRepository monitorRepository;
     private final StudentRepository studentRepository;
     private final TrainingSessionRepository sessionRepository;
+    private final fr.clubsportif.presences.repository.CashEntryRepository cashEntryRepository;
     private final AccessGuard guard;
 
     public ClubService(ClubRepository clubRepository,
@@ -30,12 +31,14 @@ public class ClubService {
                        MonitorRepository monitorRepository,
                        StudentRepository studentRepository,
                        TrainingSessionRepository sessionRepository,
+                       fr.clubsportif.presences.repository.CashEntryRepository cashEntryRepository,
                        AccessGuard guard) {
         this.clubRepository = clubRepository;
         this.groupRepository = groupRepository;
         this.monitorRepository = monitorRepository;
         this.studentRepository = studentRepository;
         this.sessionRepository = sessionRepository;
+        this.cashEntryRepository = cashEntryRepository;
         this.guard = guard;
     }
 
@@ -76,6 +79,13 @@ public class ClubService {
         if (groupRepository.countByClub(club) > 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Ce club contient encore des groupes. Supprimez-les d'abord ou desactivez le club.");
+        }
+        // Le livre comptable retiendrait le club par sa cle etrangere, en SQL
+        // brut et sur un ecran d'erreur. La question se pose donc ici, ou l'on
+        // peut encore expliquer pourquoi.
+        if (cashEntryRepository.countByClubId(club.getId()) > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Ce club a une comptabilite. Un livre ne se supprime pas : desactivez le club.");
         }
         clubRepository.delete(club);
     }

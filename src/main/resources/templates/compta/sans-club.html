@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Comptabilité')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+
+    <div class="page-head">
+        <div>
+            <div class="overline">Comptabilité</div>
+            <h1>Aucun club</h1>
+        </div>
+    </div>
+
+    <div class="empty">
+        Une comptabilité appartient à un club, et vous n'en administrez aucun pour l'instant.
+    </div>
+
+    <div class="card section">
+        <div class="card-body">
+            <p class="hint" style="margin: 0">
+                Créez un club depuis <a href="/admin/clubs">Administration → Clubs</a>, ou demandez
+                à un administrateur système de vous rattacher à celui que vous gérez.
+            </p>
+        </div>
+    </div>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

@@ -36,7 +36,7 @@
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#0d1117" stroke-width="3"
                  stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>
         </span>
-        <span class="brand-name">PRÉSENCES</span>
+        <span class="brand-name" th:text="${comptaSide} ? 'COMPTABILITÉ' : 'PRÉSENCES'">PRÉSENCES</span>
     </a>
 
     <div class="topbar-context" th:if="${me != null}">
@@ -55,7 +55,7 @@
           Masqué quand la destination n'a rien à montrer : un administrateur sans
           groupe n'a pas de vue moniteur.
         -->
-        <a class="side-toggle" th:if="${me.admin and (!adminSide or me.groupId != null)}"
+        <a class="side-toggle" th:if="${me.admin and !comptaSide and (!adminSide or me.groupId != null)}"
            th:href="${adminSide} ? @{/} : @{/admin}"
            th:title="${adminSide} ? 'Revenir à la vue moniteur' : 'Ouvrir l\'administration'">
             <svg th:if="${adminSide}" viewBox="0 0 24 24" width="19" height="19" fill="none"
@@ -101,17 +101,35 @@
 </header>
 
 <!--
-  Club actif, pour qui encadre dans plusieurs clubs. La bascule
-  moniteur / administration, elle, vit dans la barre du haut.
+  Barre de contexte : ce dans quoi l'on travaille — l'application ouverte, et le
+  club actif. La bascule moniteur / administration, elle, vit dans la barre du
+  haut : elle change de vue, pas de contexte.
 -->
-<div class="context-bar" th:if="${me != null and me.multiClub}">
+<div class="context-bar" th:if="${me != null and (me.multiClub or me.comptabiliteOuverte)}">
 
     <!--
-      Club actif. Tout l'écran en dépend : appel, élèves, statistiques, et le
-      rôle lui-même, qui peut différer d'un club à l'autre.
+      Bascule entre les deux applications, pour qui gère un club. Deux boutons
+      plutôt qu'un : ici on ne bascule pas, on choisit — et le module ouvert
+      doit rester lisible sans avoir à déduire où l'on est de ce que propose
+      l'autre bouton.
+
+      C'est un POST : le choix est enregistré sur le compte, pas seulement suivi.
     -->
-    <form class="club-switch" method="post" th:action="@{/club-actif}">
-        <input type="hidden" name="retour" th:value="${adminSide} ? '/admin' : '/'">
+    <form class="module-switch" method="post" th:action="@{/module}" th:if="${me.comptabiliteOuverte}">
+        <button type="submit" name="module" value="PRESENCES"
+                th:classappend="${comptaSide} ? '' : 'active'"
+                title="Appels, élèves, statistiques">Présences</button>
+        <button type="submit" name="module" value="COMPTABILITE"
+                th:classappend="${comptaSide} ? 'active' : ''"
+                title="Livre des recettes et dépenses">Comptabilité</button>
+    </form>
+
+    <!--
+      Club actif. Tout l'écran en dépend : appel, élèves, statistiques, le livre
+      comptable, et le rôle lui-même, qui peut différer d'un club à l'autre.
+    -->
+    <form class="club-switch" method="post" th:action="@{/club-actif}" th:if="${me.multiClub}">
+        <input type="hidden" name="retour" th:value="${retourCourant}">
         <label for="club-actif">Club</label>
         <select id="club-actif" name="club" onchange="this.form.submit()">
             <option th:each="c : ${me.clubs}" th:value="${c.id}" th:text="${c.name}"

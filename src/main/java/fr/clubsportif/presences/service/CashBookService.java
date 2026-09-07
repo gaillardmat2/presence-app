@@ -1,0 +1,234 @@
+package fr.clubsportif.presences.service;
+
+import fr.clubsportif.presences.domain.CashCategory;
+import fr.clubsportif.presences.domain.CashDirection;
+import fr.clubsportif.presences.domain.CashEntry;
+import fr.clubsportif.presences.domain.Club;
+import fr.clubsportif.presences.domain.Monitor;
+import fr.clubsportif.presences.domain.PaymentMethod;
+import fr.clubsportif.presences.repository.CashEntryRepository;
+import fr.clubsportif.presences.security.AccessGuard;
+import fr.clubsportif.presences.web.form.CashEntryForm;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Le livre des recettes et depenses.
+ *
+ * <h2>Ce que la loi demande, et rien de plus</h2>
+ * Une petite ASBL belge tient une comptabilite simplifiee : un livre des
+ * recettes et depenses selon le modele legal, et un etat du patrimoine. Le livre
+ * est ici. Il n'a ni compte ni contrepartie : chaque ligne est une entree ou une
+ * sortie d'argent, datee, classee dans une rubrique imposee, justifiee par une
+ * piece.
+ *
+ * <h2>L'exercice est l'annee civile</h2>
+ * C'est le cas de la quasi-totalite des clubs, et l'etat annuel se depose sur
+ * cette base. Un exercice decale se traitera le jour ou un club en aura un — pas
+ * avant, sous peine de compliquer chaque ecran pour un cas qui n'existe pas.
+ *
+ * <h2>Les droits se lisent par club</h2>
+ * Chaque appel passe par {@link AccessGuard#requireClubAccess}. Un livre est le
+ * genre de donnee qu'on ne montre pas au club d'a cote, et l'oubli d'un seul
+ * controle suffirait.
+ */
+@Service
+public class CashBookService {
+
+    private final CashEntryRepository repository;
+    private final ClubService clubService;
+    private final AccessGuard guard;
+
+    public CashBookService(CashEntryRepository repository,
+                           ClubService clubService,
+                           AccessGuard guard) {
+        this.repository = repository;
+        this.clubService = clubService;
+        this.guard = guard;
+    }
+
+    // -------------------------------------------------------------- lecture
+
+    /** Le livre d'un exercice, dans l'ordre de lecture. */
+    @Transactional(readOnly = true)
+    public List<CashEntry> livre(Long clubId, int annee) {
+        guard.requireClubAccess(clubId);
+        return repository.ofPeriod(clubId, LocalDate.of(annee, 1, 1), LocalDate.of(annee, 12, 31));
+    }
+
+    @Transactional(readOnly = true)
+    public CashEntry require(Long id) {
+        CashEntry entry = repository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Mouvement introuvable"));
+        guard.requireClubAccess(entry.getClub().getId());
+        return entry;
+    }
+
+    /**
+     * Le total par rubrique, dans l'ordre du modele legal, rubriques vides
+     * comprises.
+     *
+     * <p>Les rubriques a zero sont gardees : l'etat annuel les reprend toutes,
+     * et une ligne absente se lit comme un oubli plutot que comme un zero.</p>
+     */
+    public List<Ligne> parRubrique(List<CashEntry> entries, CashDirection sens) {
+        Map<CashCategory, Long> totaux = new LinkedHashMap<>();
+        for (CashCategory rubrique : CashCategory.of(sens)) {
+            totaux.put(rubrique, 0L);
+        }
+        for (CashEntry entry : entries) {
+            if (entry.getDirection() == sens && entry.getCategory() != null) {
+                totaux.merge(entry.getCategory(), entry.getAmountCents(), Long::sum);
+            }
+        }
+        List<Ligne> lignes = new ArrayList<>();
+        for (Map.Entry<CashCategory, Long> ligne : totaux.entrySet()) {
+            lignes.add(new Ligne(ligne.getKey().getLabel(), ligne.getValue()));
+        }
+        return lignes;
+    }
+
+    /** Les totaux d'un exercice : ce qui est entre, ce qui est sorti, ce qui reste. */
+    public Totaux totaux(List<CashEntry> entries) {
+        long recettes = 0;
+        long depenses = 0;
+        long banque = 0;
+        long caisse = 0;
+        for (CashEntry entry : entries) {
+            if (entry.getDirection() == CashDirection.RECETTE) {
+                recettes += entry.getAmountCents();
+            } else {
+                depenses += entry.getAmountCents();
+            }
+            if (entry.getPaymentMethod() == PaymentMethod.CAISSE) {
+                caisse += entry.getSignedCents();
+            } else {
+                banque += entry.getSignedCents();
+            }
+        }
+        return new Totaux(recettes, depenses, banque, caisse);
+    }
+
+    // -------------------------------------------------------------- ecriture
+
+    /**
+     * Inscrit ou corrige un mouvement.
+     *
+     * <p>Le club d'un mouvement deja inscrit ne change pas : deplacer une ligne
+     * d'un livre a l'autre reviendrait a la faire disparaitre d'un exercice
+     * clos.</p>
+     */
+    @Transactional
+    public CashEntry enregistrer(CashEntryForm form, Monitor auteur) {
+        long centimes = form.centimes();
+        if (centimes < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Montant invalide");
+        }
+        CashCategory rubrique = CashCategory.parse(form.getCategory());
+        if (rubrique == null || rubrique.getDirection() != form.getDirection()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "La rubrique ne correspond pas au sens du mouvement");
+        }
+
+        CashEntry entry;
+        if (form.getId() == null) {
+            guard.requireClubAccess(form.getClubId());
+            Club club = clubService.requireClub(form.getClubId());
+            entry = new CashEntry();
+            entry.setClub(club);
+            entry.setCreatedAt(Instant.now());
+            entry.setCreatedBy(auteur);
+        } else {
+            entry = require(form.getId());
+        }
+
+        entry.setDirection(form.getDirection());
+        entry.setCategory(rubrique);
+        entry.setEntryDate(form.getEntryDate());
+        entry.setLabel(form.getLabel().trim());
+        entry.setAmountCents(centimes);
+        entry.setPaymentMethod(methode(form.getPaymentMethod()));
+        entry.setDocumentRef(vide(form.getDocumentRef()));
+        entry.setNotes(vide(form.getNotes()));
+        return repository.save(entry);
+    }
+
+    @Transactional
+    public void supprimer(Long id) {
+        CashEntry entry = require(id);
+        repository.delete(entry);
+    }
+
+    private PaymentMethod methode(String nom) {
+        for (PaymentMethod methode : PaymentMethod.values()) {
+            if (methode.name().equals(nom)) {
+                return methode;
+            }
+        }
+        return PaymentMethod.BANQUE;
+    }
+
+    private String vide(String valeur) {
+        return valeur == null || valeur.isBlank() ? null : valeur.trim();
+    }
+
+    // ---------------------------------------------------------------- vues
+
+    /** Une ligne de synthese : une rubrique, un total en centimes. */
+    public record Ligne(String libelle, long cents) {
+
+        public String getLibelle() {
+            return libelle;
+        }
+
+        public String getMontant() {
+            return CashEntry.format(cents);
+        }
+
+        public boolean isVide() {
+            return cents == 0;
+        }
+    }
+
+    /** Les totaux d'un exercice. Tout est en centimes ; le formatage vient apres. */
+    public record Totaux(long recettes, long depenses, long banque, long caisse) {
+
+        public long solde() {
+            return recettes - depenses;
+        }
+
+        public String getRecettes() {
+            return CashEntry.format(recettes);
+        }
+
+        public String getDepenses() {
+            return CashEntry.format(depenses);
+        }
+
+        public String getSolde() {
+            return CashEntry.format(solde());
+        }
+
+        public String getBanque() {
+            return CashEntry.format(banque);
+        }
+
+        public String getCaisse() {
+            return CashEntry.format(caisse);
+        }
+
+        /** Un solde negatif se signale : il change la couleur, pas seulement le signe. */
+        public boolean isDeficit() {
+            return solde() < 0;
+        }
+    }
+}

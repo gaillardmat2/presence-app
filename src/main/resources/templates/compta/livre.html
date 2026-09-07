@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Livre des recettes et dépenses')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{compta/nav :: nav('livre')}"></nav>
+
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${club.displayName}">Club</div>
+            <h1>Livre</h1>
+            <div class="subtitle">
+                Recettes et dépenses de l'exercice <span th:text="${annee}">2026</span>,
+                dans l'ordre où elles ont été inscrites.
+            </div>
+        </div>
+        <div class="page-actions">
+            <a class="btn btn-accent" th:href="@{/compta/livre/nouveau(club=${club.id}, sens='RECETTE')}">Recette</a>
+            <a class="btn btn-outline" th:href="@{/compta/livre/nouveau(club=${club.id}, sens='DEPENSE')}">Dépense</a>
+        </div>
+    </div>
+
+    <form th:replace="~{compta/nav :: filtres('/compta/livre')}"></form>
+
+    <div class="empty" th:if="${mouvements.isEmpty()}">
+        Aucun mouvement pour cet exercice. Inscrivez la première recette ou la première dépense.
+    </div>
+
+    <div class="table-wrap" th:unless="${mouvements.isEmpty()}">
+        <table>
+            <thead>
+            <tr>
+                <th>Date</th>
+                <th>Libellé</th>
+                <th>Rubrique</th>
+                <th>Pièce</th>
+                <th>Moyen</th>
+                <th style="text-align: right">Recette</th>
+                <th style="text-align: right">Dépense</th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="m : ${mouvements}">
+                <td th:text="${#temporals.format(m.entryDate, 'dd/MM/yyyy')}">01/01/2026</td>
+                <td>
+                    <span th:text="${m.label}">Libellé</span>
+                    <div class="hint" th:if="${m.notes != null}" th:text="${m.notes}">Note</div>
+                </td>
+                <td th:text="${m.category.label}">Rubrique</td>
+                <td th:text="${m.documentRef != null} ? ${m.documentRef} : '—'">—</td>
+                <td th:text="${m.paymentMethod.label}">Banque</td>
+                <td class="num" style="text-align: right"
+                    th:text="${m.direction.name() == 'RECETTE'} ? ${m.amountLabel} : ''"></td>
+                <td class="num" style="text-align: right"
+                    th:text="${m.direction.name() == 'DEPENSE'} ? ${m.amountLabel} : ''"></td>
+                <td class="actions">
+                    <a class="btn btn-outline btn-sm" th:href="@{'/compta/livre/' + ${m.id} + '/modifier'}">Modifier</a>
+                </td>
+            </tr>
+            </tbody>
+            <tfoot>
+            <tr>
+                <td colspan="5" style="text-align: right"><strong>Totaux</strong></td>
+                <td class="num" style="text-align: right" th:text="${totaux.recettes}">0,00</td>
+                <td class="num" style="text-align: right" th:text="${totaux.depenses}">0,00</td>
+                <td></td>
+            </tr>
+            <tr>
+                <td colspan="5" style="text-align: right"><strong>Résultat de l'exercice</strong></td>
+                <td class="num" colspan="2" style="text-align: right"
+                    th:classappend="${totaux.deficit} ? 'montant-depense' : 'montant-recette'"
+                    th:text="${totaux.solde}">0,00</td>
+                <td></td>
+            </tr>
+            </tfoot>
+        </table>
+    </div>
+
+    <div class="card section">
+        <div class="card-body">
+            <p class="hint" style="margin: 0">
+                Ce livre est celui de la comptabilité simplifiée : chaque ligne est une entrée ou
+                une sortie d'argent, datée, classée dans une rubrique du modèle légal et justifiée
+                par une pièce. Il n'y a ni compte ni contrepartie à équilibrer — l'état annuel
+                déposé au greffe ne demande que ces colonnes.
+            </p>
+        </div>
+    </div>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

@@ -1,0 +1,100 @@
+package fr.clubsportif.presences.web.form;
+
+import fr.clubsportif.presences.domain.CashDirection;
+import fr.clubsportif.presences.domain.CashEntry;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.Getter;
+import lombok.Setter;
+import org.springframework.format.annotation.DateTimeFormat;
+
+import java.time.LocalDate;
+
+/**
+ * Un mouvement en cours de saisie.
+ *
+ * <h2>Le montant est un texte</h2>
+ * Volontairement. Un champ numerique aurait impose le point decimal la ou tout
+ * le monde tape une virgule, et refuse « 12,50 » sans dire pourquoi. Le texte
+ * est lu par {@link #centimes()}, qui accepte les deux et rend l'entier de
+ * centimes que la base attend.
+ */
+@Getter
+@Setter
+public class CashEntryForm {
+
+    private Long id;
+
+    @NotNull(message = "Le club est obligatoire")
+    private Long clubId;
+
+    @NotNull(message = "Le sens du mouvement est obligatoire")
+    private CashDirection direction = CashDirection.DEPENSE;
+
+    @NotBlank(message = "La rubrique est obligatoire")
+    private String category;
+
+    @NotNull(message = "La date est obligatoire")
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+    private LocalDate entryDate = LocalDate.now();
+
+    @NotBlank(message = "Le libellé est obligatoire")
+    private String label;
+
+    @NotBlank(message = "Le montant est obligatoire")
+    private String amount;
+
+    @NotBlank(message = "Le moyen de paiement est obligatoire")
+    private String paymentMethod = "BANQUE";
+
+    private String documentRef;
+
+    private String notes;
+
+    /**
+     * Le montant en centimes, ou -1 si la saisie n'est pas un montant.
+     *
+     * <p>Accepte « 12,50 », « 12.50 », « 12 » et les espaces de milliers. Refuse
+     * le signe : le sens du mouvement le porte deja, et un montant negatif dans
+     * un livre est une faute qui ne se voit qu'a la totalisation.</p>
+     */
+    public long centimes() {
+        if (amount == null) {
+            return -1;
+        }
+        // Espaces ordinaires ET insecables : un montant colle depuis un tableur
+        // arrive avec des separateurs de milliers qu'on ne voit pas.
+        String propre = amount.trim()
+                .replaceAll("[\\s\\u00A0]", "")
+                .replace('.', ',');
+        if (propre.isEmpty() || !propre.matches("\\d+(,\\d{1,2})?")) {
+            return -1;
+        }
+        int virgule = propre.indexOf(',');
+        if (virgule < 0) {
+            return Long.parseLong(propre) * 100;
+        }
+        String entiers = propre.substring(0, virgule);
+        String decimales = propre.substring(virgule + 1);
+        if (decimales.length() == 1) {
+            decimales = decimales + "0";
+        }
+        return Long.parseLong(entiers) * 100 + Long.parseLong(decimales);
+    }
+
+    /** Reprend un mouvement existant pour le modifier. */
+    public static CashEntryForm of(CashEntry entry) {
+        CashEntryForm form = new CashEntryForm();
+        form.setId(entry.getId());
+        form.setClubId(entry.getClub() == null ? null : entry.getClub().getId());
+        form.setDirection(entry.getDirection());
+        form.setCategory(entry.getCategory() == null ? null : entry.getCategory().name());
+        form.setEntryDate(entry.getEntryDate());
+        form.setLabel(entry.getLabel());
+        form.setAmount(entry.getAmountLabel());
+        form.setPaymentMethod(entry.getPaymentMethod() == null ? "BANQUE" : entry.getPaymentMethod().name());
+        form.setDocumentRef(entry.getDocumentRef());
+        form.setNotes(entry.getNotes());
+        return form;
+    }
+}

@@ -63,6 +63,12 @@ public class SecurityConfig {
                         ).permitAll()
                         .requestMatchers("/admin/systeme/**").hasRole("SYSADMIN")
                         .requestMatchers("/admin/**").hasAnyRole("CLUB_ADMIN", "SYSADMIN")
+                        // La comptabilite est affaire de gestion, pas
+                        // d'encadrement : elle suit les memes roles que
+                        // l'administration. Le club concerne, lui, se verifie
+                        // dans le controleur — une URL ne sait pas de quel club
+                        // on parle.
+                        .requestMatchers("/compta/**").hasAnyRole("CLUB_ADMIN", "SYSADMIN")
                         .anyRequest().authenticated()
                 )
                 .formLogin(form -> form

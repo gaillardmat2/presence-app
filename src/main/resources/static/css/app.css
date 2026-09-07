@@ -285,6 +285,7 @@ a.bar-name:hover { color: var(--accent); }
     flex-wrap: wrap;
 }
 .page-head .subtitle { font-size: 14px; color: var(--muted); margin-top: 4px; }
+.page-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
 .overline {
     font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase;
@@ -587,6 +588,11 @@ tbody tr:hover { background: #141b23; }
 td.num { font-family: var(--cond); font-size: 17px; font-weight: 600; }
 td.actions { text-align: right; white-space: nowrap; }
 
+/* Comptabilite : le sens du mouvement se lit a la couleur autant qu'a la
+   colonne, pour qu'un total parcouru en diagonale ne se lise pas a l'envers. */
+.montant-recette { color: var(--accent); }
+.montant-depense { color: var(--danger-soft); }
+
 /* ---------------------------------------------------------------- registre */
 
 .register-cell {
@@ -712,6 +718,35 @@ td.actions { text-align: right; white-space: nowrap; }
     gap: 8px 14px;
 }
 
+/* Bascule entre les deux applications. Deux boutons dans un meme cadre : on lit
+   d'un coup ou l'on est et ou l'on peut aller, ce qu'un bouton unique ne dit
+   qu'a moitie. */
+.module-switch {
+    display: inline-flex;
+    padding: 3px;
+    gap: 3px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    flex: none;
+}
+
+.module-switch button {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--sans); font-size: 13px; font-weight: 600;
+    padding: 7px 14px;
+    border-radius: 7px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.module-switch button:hover { color: var(--text-soft); }
+.module-switch button.active { background: var(--accent-dark); color: var(--accent); }
+.module-switch button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
 .club-switch { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; }
 
 .club-switch label {
@@ -735,6 +770,48 @@ td.actions { text-align: right; white-space: nowrap; }
    ne confonde pas une retouche d'archive avec une saisie ordinaire. */
 .status-group-correction .status-btn { border-color: var(--warn); }
 .status-group-correction .status-btn:hover { background: var(--warn-bg); }
+
+/* Ecran de choix du module : deux portes, cote a cote, de meme taille — aucune
+   n'est presentee comme la bonne. */
+
+.module-choice {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.module-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    width: 100%;
+    text-align: left;
+    padding: 22px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    cursor: pointer;
+    font-family: var(--sans);
+}
+
+.module-card:hover { border-color: var(--accent); background: var(--surface-input); }
+.module-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.module-card-name {
+    font-family: var(--cond);
+    font-size: 27px; font-weight: 700; color: var(--text);
+    letter-spacing: 0.01em; text-transform: uppercase;
+}
+
+.module-card-desc { font-size: 14px; color: var(--muted); line-height: 1.5; }
+.module-card-go { margin-top: 8px; font-size: 13px; font-weight: 600; color: var(--accent); }
+
+@media (min-width: 760px) {
+    .module-choice { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .module-choice form { display: flex; }
+}
 
 /* ------------------------------------------------------------ administration */
 

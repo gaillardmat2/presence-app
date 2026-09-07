@@ -89,6 +89,16 @@ public class GlobalModelAdvice {
         // doit montrer ou l'on est, pas seulement ou l'on peut aller.
         model.addAttribute("adminSide", isAdminSide(request));
 
+        // Module ouvert, lu sur l'adresse plutot que sur le compte : c'est la
+        // page affichee qui fait foi, pas le dernier choix enregistre.
+        boolean compta = isComptaSide(request);
+        model.addAttribute("comptaSide", compta);
+
+        // Ou revenir apres avoir change de club : la ou l'on etait. Calcule ici
+        // plutot qu'en trois conditions imbriquees dans le gabarit — un
+        // ternaire de trop y a deja coute une erreur 500.
+        model.addAttribute("retourCourant", compta ? "/compta" : isAdminSide(request) ? "/admin" : "/");
+
         // Accuse d'envoi d'e-mail : consomme sur les GET uniquement, pour la
         // meme raison que le message de changement de droits — un POST se
         // termine par une redirection, sans rien afficher.
@@ -112,6 +122,12 @@ public class GlobalModelAdvice {
     public static boolean isAdminSide(HttpServletRequest request) {
         String path = request.getServletPath();
         return path != null && path.startsWith("/admin");
+    }
+
+    /** Vrai sur les ecrans de comptabilite. */
+    public static boolean isComptaSide(HttpServletRequest request) {
+        String path = request.getServletPath();
+        return path != null && path.startsWith("/compta");
     }
 
     /**

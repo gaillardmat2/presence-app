@@ -1,0 +1,267 @@
+package fr.clubsportif.presences.web;
+
+import fr.clubsportif.presences.domain.CashCategory;
+import fr.clubsportif.presences.domain.CashDirection;
+import fr.clubsportif.presences.domain.CashEntry;
+import fr.clubsportif.presences.domain.Club;
+import fr.clubsportif.presences.domain.PaymentMethod;
+import fr.clubsportif.presences.security.AccessGuard;
+import fr.clubsportif.presences.security.CurrentUser;
+import fr.clubsportif.presences.service.CashBookService;
+import fr.clubsportif.presences.service.ClubService;
+import fr.clubsportif.presences.web.form.CashEntryForm;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * La comptabilite d'un club : le livre des recettes et depenses.
+ *
+ * <h2>Le club se choisit ici, pas dans l'URL</h2>
+ * Chaque ecran resout d'abord le club — celui demande s'il est accessible, le
+ * club actif sinon — puis n'interroge la base que sur celui-la. Un identifiant
+ * glisse dans l'adresse ne donne donc rien de plus que ce que la personne peut
+ * deja voir : {@link AccessGuard#requireClubAccess} le refuse avant toute
+ * lecture.
+ *
+ * <h2>Pourquoi la suppression existe</h2>
+ * Un livre ne se rature pas, dit la tradition. Mais un club de trente membres
+ * saisit ses lignes a la main, et une ligne saisie deux fois doit pouvoir
+ * partir : la refuser aurait fait naitre l'usage de la « ligne d'annulation a
+ * zero », plus difficile a lire qu'une correction franche. La suppression reste
+ * reservee aux gerants du club, comme la saisie.
+ */
+@Controller
+@RequestMapping("/compta")
+public class ComptaController {
+
+    private final CashBookService comptabilite;
+    private final ClubService clubService;
+    private final CurrentUser currentUser;
+    private final AccessGuard guard;
+
+    public ComptaController(CashBookService comptabilite,
+                            ClubService clubService,
+                            CurrentUser currentUser,
+                            AccessGuard guard) {
+        this.comptabilite = comptabilite;
+        this.clubService = clubService;
+        this.currentUser = currentUser;
+        this.guard = guard;
+    }
+
+    // ------------------------------------------------------------- accueil
+
+    @GetMapping
+    public String accueil(@RequestParam(value = "club", required = false) Long clubId,
+                          @RequestParam(value = "annee", required = false) Integer annee,
+                          Model model) {
+
+        List<Club> clubs = clubsVisibles();
+        if (clubs.isEmpty()) {
+            return "compta/sans-club";
+        }
+        Club club = clubChoisi(clubs, clubId);
+        int exercice = exercice(annee);
+
+        List<CashEntry> mouvements = comptabilite.livre(club.getId(), exercice);
+        List<CashEntry> derniers = derniers(mouvements, 8);
+
+        model.addAttribute("club", club);
+        model.addAttribute("clubs", clubs);
+        model.addAttribute("plusieursClubs", clubs.size() > 1);
+        model.addAttribute("annee", exercice);
+        model.addAttribute("annees", exercices());
+        model.addAttribute("totaux", comptabilite.totaux(mouvements));
+        model.addAttribute("recettes", comptabilite.parRubrique(mouvements, CashDirection.RECETTE));
+        model.addAttribute("depenses", comptabilite.parRubrique(mouvements, CashDirection.DEPENSE));
+        model.addAttribute("nombre", mouvements.size());
+        model.addAttribute("derniers", derniers);
+        return "compta/accueil";
+    }
+
+    // --------------------------------------------------------------- livre
+
+    @GetMapping("/livre")
+    public String livre(@RequestParam(value = "club", required = false) Long clubId,
+                        @RequestParam(value = "annee", required = false) Integer annee,
+                        Model model) {
+
+        List<Club> clubs = clubsVisibles();
+        if (clubs.isEmpty()) {
+            return "compta/sans-club";
+        }
+        Club club = clubChoisi(clubs, clubId);
+        int exercice = exercice(annee);
+
+        List<CashEntry> mouvements = comptabilite.livre(club.getId(), exercice);
+
+        model.addAttribute("club", club);
+        model.addAttribute("clubs", clubs);
+        model.addAttribute("plusieursClubs", clubs.size() > 1);
+        model.addAttribute("annee", exercice);
+        model.addAttribute("annees", exercices());
+        model.addAttribute("mouvements", mouvements);
+        model.addAttribute("totaux", comptabilite.totaux(mouvements));
+        return "compta/livre";
+    }
+
+    // ------------------------------------------------------------ saisie
+
+    @GetMapping("/livre/nouveau")
+    public String nouveau(@RequestParam(value = "club", required = false) Long clubId,
+                          @RequestParam(value = "sens", required = false) String sens,
+                          Model model) {
+
+        List<Club> clubs = clubsVisibles();
+        if (clubs.isEmpty()) {
+            return "compta/sans-club";
+        }
+        Club club = clubChoisi(clubs, clubId);
+
+        CashEntryForm form = new CashEntryForm();
+        form.setClubId(club.getId());
+        form.setDirection("RECETTE".equals(sens) ? CashDirection.RECETTE : CashDirection.DEPENSE);
+        form.setEntryDate(LocalDate.now());
+
+        model.addAttribute("form", form);
+        preparer(model, club, clubs, null);
+        return "compta/mouvement-formulaire";
+    }
+
+    @GetMapping("/livre/{id}/modifier")
+    public String modifier(@PathVariable Long id, Model model) {
+        CashEntry entry = comptabilite.require(id);
+        model.addAttribute("form", CashEntryForm.of(entry));
+        preparer(model, entry.getClub(), clubsVisibles(), entry);
+        return "compta/mouvement-formulaire";
+    }
+
+    @PostMapping("/livre")
+    public String enregistrer(@Valid @ModelAttribute("form") CashEntryForm form,
+                              BindingResult binding,
+                              Model model,
+                              RedirectAttributes redirect) {
+
+        // Le montant est un texte : sa validite ne se dit pas en annotation.
+        if (form.centimes() < 0) {
+            binding.rejectValue("amount", "invalide",
+                    "Montant invalide. Écrivez-le comme sur la pièce : 12,50");
+        }
+        CashCategory rubrique = CashCategory.parse(form.getCategory());
+        if (rubrique != null && form.getDirection() != null && rubrique.getDirection() != form.getDirection()) {
+            binding.rejectValue("category", "sens",
+                    "Cette rubrique n'existe pas dans ce sens.");
+        }
+
+        if (binding.hasErrors()) {
+            List<Club> clubs = clubsVisibles();
+            Club club = clubChoisi(clubs, form.getClubId());
+            preparer(model, club, clubs, form.getId() == null ? null : comptabilite.require(form.getId()));
+            return "compta/mouvement-formulaire";
+        }
+
+        CashEntry entry = comptabilite.enregistrer(form, currentUser.requireMonitor());
+        redirect.addFlashAttribute("info", form.getId() == null
+                ? "Mouvement inscrit au livre."
+                : "Mouvement corrigé.");
+        return "redirect:/compta/livre?club=" + entry.getClub().getId()
+                + "&annee=" + entry.getEntryDate().getYear();
+    }
+
+    @PostMapping("/livre/{id}/supprimer")
+    public String supprimer(@PathVariable Long id, RedirectAttributes redirect) {
+        CashEntry entry = comptabilite.require(id);
+        Long clubId = entry.getClub().getId();
+        int annee = entry.getEntryDate().getYear();
+        comptabilite.supprimer(id);
+        redirect.addFlashAttribute("info", "Mouvement supprimé du livre.");
+        return "redirect:/compta/livre?club=" + clubId + "&annee=" + annee;
+    }
+
+    // ------------------------------------------------------------- outils
+
+    /** Ce que le formulaire a besoin de proposer. */
+    private void preparer(Model model, Club club, List<Club> clubs, CashEntry existant) {
+        model.addAttribute("club", club);
+        model.addAttribute("clubs", clubs);
+        model.addAttribute("plusieursClubs", clubs.size() > 1);
+        model.addAttribute("rubriquesRecette", CashCategory.of(CashDirection.RECETTE));
+        model.addAttribute("rubriquesDepense", CashCategory.of(CashDirection.DEPENSE));
+        model.addAttribute("moyens", PaymentMethod.values());
+        model.addAttribute("existant", existant);
+    }
+
+    /** Les clubs dont la personne peut voir la comptabilite. */
+    private List<Club> clubsVisibles() {
+        List<Club> visibles = new ArrayList<>();
+        for (Club club : clubService.allClubs()) {
+            if (guard.canAccessClub(club.getId())) {
+                visibles.add(club);
+            }
+        }
+        return visibles;
+    }
+
+    /**
+     * Le club demande s'il est accessible ; le club actif sinon ; le premier a
+     * defaut. Un identifiant inaccessible est refuse plutot que silencieusement
+     * remplace : la personne doit savoir qu'elle regarde un autre livre.
+     */
+    private Club clubChoisi(List<Club> clubs, Long demande) {
+        if (demande != null) {
+            for (Club club : clubs) {
+                if (demande.equals(club.getId())) {
+                    return club;
+                }
+            }
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Ce club ne vous est pas accessible");
+        }
+        Long actif = currentUser.requirePrincipal().getClubId();
+        for (Club club : clubs) {
+            if (club.getId().equals(actif)) {
+                return club;
+            }
+        }
+        return clubs.get(0);
+    }
+
+    /** L'exercice demande, borne au raisonnable : l'annee en cours a defaut. */
+    private int exercice(Integer annee) {
+        int courante = LocalDate.now().getYear();
+        if (annee == null || annee < courante - 20 || annee > courante + 1) {
+            return courante;
+        }
+        return annee;
+    }
+
+    private List<Integer> exercices() {
+        List<Integer> annees = new ArrayList<>();
+        int courante = LocalDate.now().getYear();
+        for (int a = courante; a >= courante - 5; a--) {
+            annees.add(a);
+        }
+        return annees;
+    }
+
+    /** Les derniers mouvements inscrits, les plus recents d'abord. */
+    private List<CashEntry> derniers(List<CashEntry> mouvements, int combien) {
+        List<CashEntry> copie = new ArrayList<>(mouvements);
+        java.util.Collections.reverse(copie);
+        return copie.size() <= combien ? copie : copie.subList(0, combien);
+    }
+}

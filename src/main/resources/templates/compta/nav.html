@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Onglets de la comptabilité. Usage : th:replace="~{compta/nav :: nav('livre')}" -->
+<nav th:fragment="nav(active)" class="admin-nav">
+    <!--
+      Le club et l'exercice voyagent d'un onglet à l'autre : sans eux, ouvrir le
+      livre depuis le tableau de bord ramènerait à l'année en cours, et personne
+      ne verrait pourquoi.
+    -->
+    <a th:href="@{/compta(club=${club.id}, annee=${annee})}"
+       th:classappend="${active == 'accueil'} ? 'active' : ''">Tableau de bord</a>
+    <a th:href="@{/compta/livre(club=${club.id}, annee=${annee})}"
+       th:classappend="${active == 'livre'} ? 'active' : ''">Livre</a>
+</nav>
+
+<!--
+  Exercice et club. Les deux se lisent ensemble : un livre n'existe que pour un
+  club et une année, et changer l'un sans voir l'autre mène à lire le mauvais.
+-->
+<form th:fragment="filtres(action)" method="get" th:action="${action}" class="stats-filters">
+    <div class="field" th:if="${plusieursClubs}">
+        <label for="filtre-club">Club</label>
+        <select id="filtre-club" name="club" onchange="this.form.submit()">
+            <option th:each="c : ${clubs}" th:value="${c.id}" th:text="${c.displayName}"
+                    th:selected="${c.id == club.id}">Club</option>
+        </select>
+    </div>
+    <div class="field">
+        <label for="filtre-annee">Exercice</label>
+        <select id="filtre-annee" name="annee" onchange="this.form.submit()">
+            <option th:each="a : ${annees}" th:value="${a}" th:text="${a}"
+                    th:selected="${a == annee}">2026</option>
+        </select>
+    </div>
+    <noscript><button class="btn btn-outline btn-sm" type="submit">Afficher</button></noscript>
+</form>
+
+</body>
+</html>

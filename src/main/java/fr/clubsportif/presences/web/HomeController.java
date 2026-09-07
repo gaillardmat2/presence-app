@@ -1,12 +1,22 @@
 package fr.clubsportif.presences.web;
 
+import fr.clubsportif.presences.domain.AppModule;
 import fr.clubsportif.presences.domain.Monitor;
 import fr.clubsportif.presences.security.CurrentUser;
+import fr.clubsportif.presences.security.MonitorPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 
-/** Point d'entree : chaque moniteur atterrit sur l'appel de son groupe. */
+/**
+ * Point d'entree.
+ *
+ * <p>Un moniteur atterrit sur l'appel de son groupe : c'est tout ce qu'il vient
+ * faire. Un gerant de club, lui, a deux metiers dans la meme application, et on
+ * lui demande une fois lequel il ouvre — puis on s'en souvient, parce que
+ * reposer chaque matin une question deja tranchee est le meilleur moyen de la
+ * faire lire de travers.</p>
+ */
 @Controller
 public class HomeController {
 
@@ -19,6 +29,20 @@ public class HomeController {
     @GetMapping("/")
     public String home(Model model) {
         Monitor monitor = currentUser.requireMonitor();
+        MonitorPrincipal me = currentUser.requirePrincipal();
+
+        // Le module est lu sur la fiche et non sur le principal : juste apres
+        // une bascule, la session porte encore l'ancien choix.
+        if (me.isComptabiliteOuverte()) {
+            AppModule module = monitor.getActiveModule();
+            if (module == AppModule.COMPTABILITE) {
+                return "redirect:/compta";
+            }
+            if (module == null) {
+                return "redirect:/modules";
+            }
+        }
+
         if (monitor.getGroup() == null) {
             if (monitor.isAdmin()) {
                 return "redirect:/admin";

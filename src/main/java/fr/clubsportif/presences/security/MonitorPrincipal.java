@@ -1,5 +1,6 @@
 package fr.clubsportif.presences.security;
 
+import fr.clubsportif.presences.domain.AppModule;
 import fr.clubsportif.presences.domain.ClubMembership;
 import fr.clubsportif.presences.domain.Monitor;
 import fr.clubsportif.presences.domain.Role;
@@ -33,6 +34,9 @@ public class MonitorPrincipal implements UserDetails {
     private final boolean statsAllGroups;
     /** Version de la photo de profil : sert de parametre d'URL, null si aucune photo. */
     private final Long photoVersion;
+
+    /** Module ouvert la derniere fois. Null tant que rien n'a ete choisi. */
+    private final AppModule activeModule;
 
     /**
      * Ce que le moniteur peut faire, <strong>club par club</strong>.
@@ -86,6 +90,7 @@ public class MonitorPrincipal implements UserDetails {
         this.photoVersion = monitor.getPhotoUpdatedAt() == null
                 ? null
                 : monitor.getPhotoUpdatedAt().toEpochMilli();
+        this.activeModule = monitor.getActiveModule();
 
         List<ClubAccess> acces = new ArrayList<>();
         for (ClubMembership membership : monitor.getMemberships()) {
@@ -322,6 +327,43 @@ public class MonitorPrincipal implements UserDetails {
             }
         }
         return false;
+    }
+
+    // ------------------------------------------------------------- les modules
+
+    /**
+     * Les modules que cette personne peut ouvrir.
+     *
+     * <p>Les presences sont a tout le monde : c'est le metier de l'application.
+     * La comptabilite ne s'ouvre qu'a qui gere un club — un moniteur qui prend
+     * l'appel n'a rien a y voir, et la lui montrer grisee ne ferait que poser
+     * une question a laquelle personne ne repondrait.</p>
+     */
+    public List<AppModule> getModules() {
+        List<AppModule> ouverts = new ArrayList<>();
+        ouverts.add(AppModule.PRESENCES);
+        if (isAdminSomewhere()) {
+            ouverts.add(AppModule.COMPTABILITE);
+        }
+        return ouverts;
+    }
+
+    public boolean canUse(AppModule module) {
+        return module != null && getModules().contains(module);
+    }
+
+    /** La comptabilite est-elle ouverte a cette personne ? */
+    public boolean isComptabiliteOuverte() {
+        return isAdminSomewhere();
+    }
+
+    /**
+     * Le module retenu, s'il est encore ouvert a la personne. Un gerant retrograde
+     * en simple moniteur garde {@code COMPTABILITE} en base ; ce filtre evite de
+     * le renvoyer vers un module qu'il ne peut plus atteindre.
+     */
+    public AppModule getActiveModule() {
+        return canUse(activeModule) ? activeModule : null;
     }
 
     /** Administrateur dans le club en cours. Pour les droits, voir {@link #isAdminIn}. */

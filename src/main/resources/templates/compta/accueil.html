@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Comptabilité')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{compta/nav :: nav('accueil')}"></nav>
+
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${club.displayName}">Club</div>
+            <h1>Comptabilité</h1>
+            <div class="subtitle">
+                Livre des recettes et dépenses de l'exercice <span th:text="${annee}">2026</span>.
+            </div>
+        </div>
+    </div>
+
+    <form th:replace="~{compta/nav :: filtres('/compta')}"></form>
+
+    <div class="stat-grid">
+        <div class="stat stat-accent">
+            <span class="stat-label">Recettes</span>
+            <span class="stat-value" th:text="${totaux.recettes}">0,00</span>
+            <span class="stat-note">euros encaissés</span>
+        </div>
+        <div class="stat stat-warn">
+            <span class="stat-label">Dépenses</span>
+            <span class="stat-value" th:text="${totaux.depenses}">0,00</span>
+            <span class="stat-note">euros décaissés</span>
+        </div>
+        <div class="stat" th:classappend="${totaux.deficit} ? 'stat-danger' : 'stat-info'">
+            <span class="stat-label">Résultat</span>
+            <span class="stat-value" th:text="${totaux.solde}">0,00</span>
+            <span class="stat-note" th:text="${totaux.deficit} ? 'déficit' : 'boni'">boni</span>
+        </div>
+    </div>
+
+    <div class="card section">
+        <div class="card-head">Où est l'argent</div>
+        <div class="card-body">
+            <div class="contact-box">
+                <div class="contact-row">
+                    <span class="contact-label">Banque</span>
+                    <span th:text="${totaux.banque}">0,00</span>
+                </div>
+                <div class="contact-row">
+                    <span class="contact-label">Caisse</span>
+                    <span th:text="${totaux.caisse}">0,00</span>
+                </div>
+            </div>
+            <p class="hint" style="margin: 12px 0 0">
+                Ce sont les mouvements de l'exercice, pas les soldes réels : le solde d'ouverture
+                du 1<sup>er</sup> janvier n'y est pas. Il entrera dans l'état du patrimoine.
+            </p>
+        </div>
+    </div>
+
+    <div class="card section">
+        <div class="card-head">Recettes par rubrique</div>
+        <div class="card-body">
+            <div class="contact-box">
+                <div class="contact-row" th:each="l : ${recettes}">
+                    <span class="contact-label" th:text="${l.libelle}">Rubrique</span>
+                    <span th:text="${l.montant}">0,00</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card section">
+        <div class="card-head">Dépenses par rubrique</div>
+        <div class="card-body">
+            <div class="contact-box">
+                <div class="contact-row" th:each="l : ${depenses}">
+                    <span class="contact-label" th:text="${l.libelle}">Rubrique</span>
+                    <span th:text="${l.montant}">0,00</span>
+                </div>
+            </div>
+            <p class="hint" style="margin: 12px 0 0">
+                Ces rubriques sont celles du modèle légal : l'état annuel déposé au greffe les
+                reprend telles quelles. C'est pourquoi elles ne se renomment pas.
+            </p>
+        </div>
+    </div>
+
+    <div class="card section">
+        <div class="card-head">Derniers mouvements</div>
+        <div class="card-body">
+            <div class="empty" th:if="${nombre == 0}">
+                Aucun mouvement inscrit pour cet exercice.
+            </div>
+            <div class="table-wrap" th:if="${nombre > 0}">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Libellé</th>
+                        <th>Rubrique</th>
+                        <th style="text-align: right">Montant</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="m : ${derniers}">
+                        <td th:text="${#temporals.format(m.entryDate, 'dd/MM/yyyy')}">01/01/2026</td>
+                        <td th:text="${m.label}">Libellé</td>
+                        <td th:text="${m.category.label}">Rubrique</td>
+                        <!--
+                          Le signe est porté par le sens du mouvement, jamais par le montant
+                          stocké : un nombre négatif dans un livre est une faute de saisie qui
+                          ne se voit qu'à la totalisation.
+                        -->
+                        <td class="num" style="text-align: right"
+                            th:classappend="${m.direction.name() == 'DEPENSE'} ? 'montant-depense' : 'montant-recette'">
+                            <span th:if="${m.direction.name() == 'DEPENSE'}">−</span>
+                            <span th:unless="${m.direction.name() == 'DEPENSE'}">+</span>
+                            <span th:text="${m.amountLabel}">0,00</span>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="form-actions section">
+        <a class="btn btn-accent" th:href="@{/compta/livre/nouveau(club=${club.id}, sens='RECETTE')}">Inscrire une recette</a>
+        <a class="btn btn-outline" th:href="@{/compta/livre/nouveau(club=${club.id}, sens='DEPENSE')}">Inscrire une dépense</a>
+        <a class="btn btn-ghost" th:href="@{/compta/livre(club=${club.id}, annee=${annee})}">Voir le livre</a>
+    </div>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

@@ -156,6 +156,12 @@ public class AccountChangeFilter extends OncePerRequestFilter {
                 || !Objects.equals(before.getFullName(), after.getFullName())
                 || before.isStatsAllGroups() != after.isStatsAllGroups()
                 || !Objects.equals(before.getPhotoVersion(), after.getPhotoVersion())
+                // Le module ouvert. Il ne donne aucun droit, et pourtant il doit
+                // figurer ici : sans lui, une bascule de module ne rendrait pas
+                // le principal perime, le marqueur de bascule volontaire ne
+                // serait jamais consomme, et il etoufferait le prochain vrai
+                // changement de droits — celui-la, qu'il faut annoncer.
+                || before.getActiveModule() != after.getActiveModule()
                 || !Objects.equals(before.getClubs(), after.getClubs());
     }
 

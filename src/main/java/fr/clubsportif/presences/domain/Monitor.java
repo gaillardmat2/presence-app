@@ -56,6 +56,28 @@ public class Monitor {
     private Long activeClubId;
 
     /**
+     * Module ouvert : presences ou comptabilite. Retenu sur le compte pour la
+     * meme raison que le club — le filtre de securite recharge le moniteur sans
+     * acces a la session, et doit reconstruire le meme contexte.
+     *
+     * <p>Stocke en texte plutot qu'en enumeration mappee : une sauvegarde plus
+     * ancienne, ou une valeur devenue obsolete apres renommage, ne doit pas
+     * empecher le compte de se charger. {@link #getActiveModule()} rend null
+     * dans ce cas, et l'ecran de choix reprend la main.</p>
+     */
+    @Column(name = "active_module", length = 20)
+    private String activeModule;
+
+    /** Le module retenu, ou null : rien n'a encore ete choisi. */
+    public AppModule getActiveModule() {
+        return AppModule.parse(activeModule);
+    }
+
+    public void setActiveModule(AppModule module) {
+        this.activeModule = module == null ? null : module.name();
+    }
+
+    /**
      * Administrateur systeme. Porte sur tout le systeme et non sur un club :
      * c'est pourquoi ce role est ici et non dans {@link ClubMembership}. Leur
      * nombre est plafonne (voir {@code MonitorService.SYSADMIN_LIMIT}).
