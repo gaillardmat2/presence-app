@@ -60,6 +60,7 @@ public class BackupService {
             "training_group",
             "club_membership",
             "student",
+            "belt_change",
             "training_session",
             "student_attendance",
             "monitor_attendance",

@@ -153,6 +153,38 @@ public class Student {
     @Column(name = "guardian_email", length = 180)
     private String guardianEmail;
 
+    /**
+     * Cursus suivi : enfant ou adulte. Nul tant que personne ne l'a renseigne —
+     * « on ne sait pas » et « enfant » sont deux etats differents, et poser un
+     * defaut les confondrait.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "belt_category", length = 10)
+    private BeltCategory beltCategory;
+
+    /**
+     * Grade actuel. Toujours du meme cursus que {@link #beltCategory} : le
+     * service le verifie, car une ceinture jaune-barrettes chez un adulte
+     * n'aurait aucun sens et personne ne remarquerait l'incoherence sur la
+     * fiche.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 40)
+    private Belt belt;
+
+    /** Le grade a-t-il deja ete attribue ? */
+    public boolean hasBelt() {
+        return belt != null;
+    }
+
+    /** « Ceinture jaune » ou, faute de mieux, ce qui manque. */
+    public String getBeltLabel() {
+        if (belt != null) {
+            return belt.getLabel();
+        }
+        return beltCategory == null ? "Grade non renseigne" : "Aucune ceinture enregistree";
+    }
+
     @Column(length = 500)
     private String notes;
 

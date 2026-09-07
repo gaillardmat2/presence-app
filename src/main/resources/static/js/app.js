@@ -243,6 +243,62 @@
 
     equiperAppel();
 
+    // --------------------------------------------------- grade d'un eleve
+    //
+    // La liste des ceintures contient les deux cursus, en deux groupes. Sans
+    // script on les voit tous les deux et le serveur refuse une ceinture du
+    // mauvais cursus ; avec, seule la liste du cursus choisi reste visible.
+    //
+    // Changer de cursus vide la sélection, et c'est voulu : les deux
+    // progressions n'ont pas d'équivalence, et convertir à la place du
+    // professeur se tromperait sans que personne ne le voie. L'ancienne
+    // ceinture est rappelée sous le champ, pour mémoire.
+
+    function equiperGrade() {
+        var categorie = document.querySelector('select[data-grade=categorie]');
+        var ceinture = document.querySelector('select[data-grade=ceinture]');
+        if (!categorie || !ceinture) {
+            return;
+        }
+        var rappel = document.querySelector('[data-grade=rappel]');
+        var groupes = ceinture.querySelectorAll('optgroup[data-grade-groupe]');
+        var depart = ceinture.value;
+        var libelleDepart = ceinture.options[ceinture.selectedIndex]
+            ? ceinture.options[ceinture.selectedIndex].textContent : '';
+
+        function filtrer(premierAffichage) {
+            var choisi = categorie.value;
+            groupes.forEach(function (groupe) {
+                var visible = choisi !== '' && groupe.getAttribute('data-grade-groupe') === choisi;
+                groupe.hidden = !visible;
+                groupe.disabled = !visible;
+            });
+
+            var actuel = ceinture.options[ceinture.selectedIndex];
+            var parent = actuel ? actuel.parentElement : null;
+            var horsCursus = parent && parent.tagName === 'OPTGROUP' && parent.disabled;
+
+            if (horsCursus) {
+                ceinture.value = '';
+            }
+            if (rappel) {
+                if (!premierAffichage && depart && ceinture.value === '' && libelleDepart) {
+                    rappel.textContent = 'Ancienne ceinture : ' + libelleDepart
+                        + '. Choisissez le grade atteint dans le nouveau cursus.';
+                } else if (categorie.value === '') {
+                    rappel.textContent = 'Choisissez d\'abord un cursus.';
+                } else {
+                    rappel.textContent = '';
+                }
+            }
+        }
+
+        categorie.addEventListener('change', function () { filtrer(false); });
+        filtrer(true);
+    }
+
+    equiperGrade();
+
     // ------------------------------------------- confirmations a recopier
     //
     // Les operations destructrices demandent de recopier un mot. Laissé au

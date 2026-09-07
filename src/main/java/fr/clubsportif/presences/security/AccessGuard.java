@@ -128,6 +128,28 @@ public class AccessGuard {
     }
 
     /**
+     * Renseigner ou corriger le grade d'un eleve.
+     *
+     * <p>Regle plus large que celle des fiches, et c'est voulu : <strong>tout
+     * moniteur du groupe</strong> peut le faire. C'est lui qui voit l'eleve
+     * chaque semaine et qui assiste au passage ; l'obliger a demander a un
+     * administrateur pour inscrire une ceinture aurait garanti des fiches
+     * incompletes. La tenue des coordonnees reste, elle, reservee au
+     * responsable et aux administrateurs — ce sont deux decisions distinctes,
+     * et elles portent donc deux noms.</p>
+     */
+    public boolean canEditBelt(Long groupId) {
+        return canAccessGroup(groupId);
+    }
+
+    public void requireEditBelt(Long groupId) {
+        if (!canEditBelt(groupId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Seuls les moniteurs de ce groupe peuvent modifier un grade");
+        }
+    }
+
+    /**
      * Retoucher la fiche d'un eleve depuis les ecrans moniteur.
      *
      * <p>Le moniteur responsable du groupe, et l'administrateur du club — qui

@@ -298,6 +298,10 @@ public class DeletionService {
                 "delete from alert_recipient",
                 "delete from account_event",
                 "delete from training_session",
+                // Avant les eleves : la cascade suffirait, mais elle rendrait la
+                // liste incomplete a la lecture, et c'est cette liste qu'on
+                // relit pour savoir ce que la remise a zero efface.
+                "delete from belt_change",
                 "delete from student",
                 "delete from club_membership",
                 "delete from training_group",

@@ -1,5 +1,7 @@
 package fr.clubsportif.presences.web.admin;
 
+import fr.clubsportif.presences.domain.Belt;
+import fr.clubsportif.presences.domain.BeltCategory;
 import fr.clubsportif.presences.domain.Club;
 import fr.clubsportif.presences.domain.Role;
 import fr.clubsportif.presences.domain.Student;
@@ -220,6 +222,7 @@ public class AdminPeopleController {
         model.addAttribute("student", student);
         model.addAttribute("groups", clubService.groupsOf(club));
         identitePartagee(model, student);
+        grade(model, student);
         return "admin/eleve-formulaire";
     }
 
@@ -230,6 +233,20 @@ public class AdminPeopleController {
     private void identitePartagee(Model model, Student student) {
         model.addAttribute("monitorLie", personService.monitorOf(student));
         model.addAttribute("candidatsIdentite", personService.candidats(student));
+    }
+
+    /**
+     * La carte du grade, identique a celle des ecrans moniteur. Les listes
+     * viennent du controleur : un acces a une classe statique depuis un gabarit
+     * a deja coute une erreur 500 sur la fiche club.
+     */
+    private void grade(Model model, Student student) {
+        model.addAttribute("beltCategories", BeltCategory.values());
+        model.addAttribute("beltsEnfant", Belt.of(BeltCategory.ENFANT));
+        model.addAttribute("beltsAdulte", Belt.of(BeltCategory.ADULTE));
+        model.addAttribute("historiqueGrades", studentService.beltHistory(student));
+        model.addAttribute("peutModifierGrade", guard.canEditBelt(student.getGroup().getId()));
+        model.addAttribute("retourGrade", "/admin/eleves/" + student.getId());
     }
 
     /** Declare que cette fiche eleve et ce compte moniteur sont la meme personne. */

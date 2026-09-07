@@ -187,6 +187,8 @@
         </div>
     </div>
 
+    <div th:replace="~{fragments/grade :: carte}" th:if="${student != null}"></div>
+
 </main>
 
 <div th:replace="~{fragments/layout :: popup}"></div>

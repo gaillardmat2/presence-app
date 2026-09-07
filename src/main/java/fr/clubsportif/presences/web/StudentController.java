@@ -1,5 +1,7 @@
 package fr.clubsportif.presences.web;
 
+import fr.clubsportif.presences.domain.Belt;
+import fr.clubsportif.presences.domain.BeltCategory;
 import fr.clubsportif.presences.domain.Monitor;
 import fr.clubsportif.presences.domain.Student;
 import fr.clubsportif.presences.domain.TrainingGroup;
@@ -110,6 +112,7 @@ public class StudentController {
         // statut de responsable : un administrateur du club a le meme.
         model.addAttribute("peutModifier",
                 guard.canEditStudentRecord(student.getGroup().getId()));
+        grade(model, student, "/eleves/" + student.getId());
         return "eleves/fiche";
     }
 
@@ -216,6 +219,57 @@ public class StudentController {
      *
      * @return le message d'erreur, ou null si tout va bien
      */
+    /**
+     * De quoi alimenter la carte du grade. Les listes viennent d'ici et non du
+     * gabarit : un {@code T(Belt)} dans une expression est refuse des qu'elle
+     * est evaluee en contexte restreint, et l'erreur ne se voit qu'en
+     * production.
+     */
+    private void grade(Model model, Student student, String retour) {
+        model.addAttribute("beltCategories", BeltCategory.values());
+        model.addAttribute("beltsEnfant", Belt.of(BeltCategory.ENFANT));
+        model.addAttribute("beltsAdulte", Belt.of(BeltCategory.ADULTE));
+        model.addAttribute("historiqueGrades", studentService.beltHistory(student));
+        model.addAttribute("peutModifierGrade", guard.canEditBelt(student.getGroup().getId()));
+        model.addAttribute("retourGrade", retour);
+    }
+
+    /**
+     * Enregistre un grade. Tout moniteur du groupe y a droit : c'est lui qui
+     * assiste au passage, et l'obliger a passer par un administrateur aurait
+     * garanti des fiches vides.
+     */
+    @PostMapping("/{id}/grade")
+    public String setBelt(@PathVariable Long id,
+                          @RequestParam(value = "beltCategory", required = false) String categorie,
+                          @RequestParam(value = "belt", required = false) String ceinture,
+                          @RequestParam(value = "retour", required = false) String retour,
+                          RedirectAttributes redirect) {
+
+        Student student = studentService.setBelt(id, categorie(categorie), Belt.parse(ceinture),
+                currentUser.requireMonitor());
+        redirect.addFlashAttribute("info", student.hasBelt()
+                ? "Grade enregistre : " + student.getBeltLabel() + "."
+                : "Grade retire de la fiche.");
+        return "redirect:" + interne(retour, "/eleves/" + id);
+    }
+
+    private BeltCategory categorie(String nom) {
+        if (nom == null || nom.isBlank()) {
+            return null;
+        }
+        try {
+            return BeltCategory.valueOf(nom.trim());
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    /** N'accepte qu'une redirection interne : le parametre vient de la page. */
+    private String interne(String retour, String defaut) {
+        return retour != null && retour.startsWith("/") && !retour.startsWith("//") ? retour : defaut;
+    }
+
     private String enregistrerPhoto(Student student, MultipartFile photo) {
         if (photo == null || photo.isEmpty()) {
             return null;

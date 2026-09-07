@@ -1,8 +1,12 @@
 package fr.clubsportif.presences.service;
 
+import fr.clubsportif.presences.domain.Belt;
+import fr.clubsportif.presences.domain.BeltCategory;
+import fr.clubsportif.presences.domain.BeltChange;
 import fr.clubsportif.presences.domain.Monitor;
 import fr.clubsportif.presences.domain.Student;
 import fr.clubsportif.presences.domain.TrainingGroup;
+import fr.clubsportif.presences.repository.BeltChangeRepository;
 import fr.clubsportif.presences.repository.StudentRepository;
 import fr.clubsportif.presences.repository.TrainingGroupRepository;
 import fr.clubsportif.presences.security.AccessGuard;
@@ -12,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -26,15 +31,18 @@ public class StudentService {
     private final TrainingGroupRepository groupRepository;
     private final AccessGuard guard;
     private final PersonService personService;
+    private final BeltChangeRepository beltChangeRepository;
 
     public StudentService(StudentRepository studentRepository,
                           TrainingGroupRepository groupRepository,
                           AccessGuard guard,
-                          PersonService personService) {
+                          PersonService personService,
+                          BeltChangeRepository beltChangeRepository) {
         this.studentRepository = studentRepository;
         this.groupRepository = groupRepository;
         this.guard = guard;
         this.personService = personService;
+        this.beltChangeRepository = beltChangeRepository;
     }
 
     @Transactional(readOnly = true)
@@ -147,6 +155,69 @@ public class StudentService {
                     org.springframework.http.HttpStatus.BAD_REQUEST, attendu);
         }
         student.setDays(jours);
+    }
+
+    /**
+     * Renseigne ou corrige le grade d'un eleve.
+     *
+     * <h2>Le changement de cursus est explicite</h2>
+     * Passer un enfant chez les adultes ne convertit pas sa ceinture. Les deux
+     * progressions n'ont pas d'equivalence evidente, et une conversion
+     * automatique se serait trompee sans que personne ne la valide : le grade
+     * est donc redemande, et l'ancien reste visible dans l'historique. Une
+     * ceinture d'un cursus qui n'est pas celui declare est refusee — sans quoi
+     * une fiche afficherait « ceinture jaune, 2 barrettes » pour un adulte, et
+     * l'incoherence ne se verrait nulle part.
+     *
+     * <h2>Ce qui part dans l'historique</h2>
+     * Tout changement, y compris un passage de cursus sans nouveau grade : c'est
+     * un evenement du parcours de l'eleve, pas un detail administratif.
+     */
+    @Transactional
+    public Student setBelt(Long id, BeltCategory categorie, Belt grade, Monitor author) {
+        Student student = require(id);
+        guard.requireEditBelt(student.getGroup().getId());
+        appliquerGrade(student, categorie, grade, author);
+        return studentRepository.save(student);
+    }
+
+    /**
+     * Ecrit le grade et note le changement. Partage par le formulaire de fiche
+     * et par l'action dediee : deux chemins d'ecriture qui divergeraient
+     * finiraient par ne plus valider la meme chose.
+     */
+    private void appliquerGrade(Student student, BeltCategory categorie, Belt grade, Monitor author) {
+        if (grade != null && categorie == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Indiquez d'abord si l'eleve suit le cursus enfant ou adulte.");
+        }
+        if (grade != null && grade.getCategory() != categorie) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "« " + grade.getLabel() + " » n'appartient pas au cursus "
+                            + categorie.getLabel().toLowerCase()
+                            + " : choisissez un grade dans la liste de ce cursus.");
+        }
+
+        boolean change = student.getBelt() != grade || student.getBeltCategory() != categorie;
+        student.setBeltCategory(categorie);
+        student.setBelt(grade);
+
+        if (!change) {
+            return;
+        }
+        BeltChange ligne = new BeltChange();
+        ligne.setStudent(student);
+        ligne.setBelt(grade);
+        ligne.setCategory(categorie);
+        ligne.setChangedBy(author);
+        ligne.setChangedAt(Instant.now());
+        beltChangeRepository.save(ligne);
+    }
+
+    /** Le parcours de l'eleve, du plus recent au plus ancien. */
+    @Transactional(readOnly = true)
+    public List<BeltChange> beltHistory(Student student) {
+        return beltChangeRepository.findByStudentOrderByChangedAtDesc(student);
     }
 
     private String trim(String value) {

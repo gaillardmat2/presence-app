@@ -776,6 +776,45 @@
           ci-dessous, en fait un usage plus direct.
         </p>
 
+        <h3>Les grades</h3>
+        <p>
+          Deux cursus, portés par <code>BeltCategory</code>, et treize grades par
+          <code>Belt</code>. « Ceinture blanche » existe des deux côtés sans désigner la même
+          chose : deux constantes distinctes — <code>ENFANT_BLANCHE</code> et
+          <code>ADULTE_BLANCHE</code> — pour un libellé identique à l'écran, la catégorie levant
+          l'ambiguïté. Une seule constante partagée aurait rendu impossible de dire, en regardant
+          une fiche, quelle progression l'élève suit.
+        </p>
+        <p>
+          Les deux colonnes de <code>student</code> sont <strong>nullables</strong>, et
+          <code>V13</code> ne pose aucun défaut : « pas de grade connu » et « ceinture blanche »
+          sont deux états différents, et un défaut les aurait confondus pour toujours sur les élèves
+          déjà inscrits. Le service refuse un grade dont le cursus n'est pas celui déclaré — sans
+          quoi une fiche afficherait « ceinture jaune, 2 barrettes » pour un adulte, et
+          l'incohérence ne se verrait nulle part.
+        </p>
+        <p>
+          <code>AccessGuard.canEditBelt</code> est <strong>plus large</strong> que
+          <code>canEditStudentRecord</code> : tout moniteur du groupe modifie un grade, alors que la
+          tenue des coordonnées reste au responsable et aux administrateurs. Deux décisions
+          distinctes, deux noms — faire évoluer l'une ne doit pas déplacer l'autre en silence.
+        </p>
+        <div class="callout">
+          <span class="label">Pourquoi une table plutôt qu'un champ</span>
+          <p><code>belt_change</code> conserve chaque passage avec sa date et son auteur. Un champ écrasé à chaque modification ne peut pas répondre à « il l'a depuis combien de temps ? », qui est justement la question au moment du passage suivant. La clé étrangère vers le moniteur est en <code>on delete set null</code> : supprimer un compte ne doit pas buter sur un grade saisi deux ans plus tôt — le parcours de l'élève compte plus que le nom de celui qui l'a inscrit.</p>
+        </div>
+        <p>
+          Le changement de cursus ne convertit rien. La liste des ceintures contient les deux
+          groupes en <code>optgroup</code> ; sans script on les voit tous les deux et le serveur
+          refuse le mauvais cursus, avec script seul le groupe choisi reste visible et la sélection
+          se vide, l'ancienne ceinture étant rappelée sous le champ. C'est la même règle des deux
+          côtés, le script ne faisant que rendre l'erreur difficile à commettre.
+        </p>
+        <p>
+          Le grade prépare une règle annoncée mais non encore implémentée : encadrer en semaine
+          suppose la ceinture noire. <code>Belt.isNoire()</code> existe pour cela.
+        </p>
+
         <h3>Un retard est une présence</h3>
         <p>
           <code>AttendanceStatus</code> porte un booléen <code>countsAsPresent</code> :

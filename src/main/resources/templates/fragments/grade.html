@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+  Carte du grade. Sans aucun argument : elle lit le modèle, et le modèle seul.
+
+  C'est délibéré. Les arguments d'un appel de fragment sont analysés dans un
+  contexte restreint — pas de classe statique, et les virgules d'un texte y
+  coupent l'expression. Ces deux pièges ont chacun coûté une erreur 500 en
+  production. Le contrôleur pose donc `student`, `beltCategories`,
+  `beltsEnfant`, `beltsAdulte`, `historiqueGrades`, `peutModifierGrade` et
+  `retourGrade`, et la carte s'en sert.
+
+  Usage : <div th:replace="~{fragments/grade :: carte}"></div>
+-->
+<div th:fragment="carte" class="card section">
+    <div class="card-head">Grade</div>
+    <div class="card-body">
+
+        <div class="contact-box">
+            <div class="contact-row">
+                <span class="contact-label">Ceinture</span>
+                <span class="row-inline">
+                    <span class="pill" th:classappend="${student.hasBelt()} ? 'pill-accent' : 'pill-muted'"
+                          th:text="${student.beltLabel}">Ceinture</span>
+                    <span th:if="${student.beltCategory != null}"
+                          th:text="${student.beltCategory.label}">Cursus</span>
+                </span>
+            </div>
+        </div>
+
+        <form method="post" th:if="${peutModifierGrade}" style="margin-top: 18px"
+              th:action="@{'/eleves/' + ${student.id} + '/grade'}">
+            <input type="hidden" name="retour" th:value="${retourGrade}">
+
+            <div class="form-grid">
+                <div class="field">
+                    <label for="beltCategory">Cursus</label>
+                    <select id="beltCategory" name="beltCategory" data-grade="categorie">
+                        <option value="">Non renseigné</option>
+                        <option th:each="c : ${beltCategories}" th:value="${c.name()}"
+                                th:text="${c.label}"
+                                th:selected="${student.beltCategory != null and student.beltCategory.name() == c.name()}">Cursus</option>
+                    </select>
+                    <span class="hint">
+                        Enfant ou adulte : ce n'est pas un âge, c'est la progression suivie.
+                        Changer de cursus demande de rechoisir la ceinture — les deux listes
+                        n'ont pas d'équivalence, et personne ne doit deviner à la place du
+                        professeur.
+                    </span>
+                </div>
+
+                <div class="field">
+                    <label for="belt">Ceinture</label>
+                    <select id="belt" name="belt" data-grade="ceinture">
+                        <option value="">Aucune</option>
+                        <optgroup label="Enfant" data-grade-groupe="ENFANT">
+                            <option th:each="b : ${beltsEnfant}" th:value="${b.name()}"
+                                    th:text="${b.label}"
+                                    th:selected="${student.belt != null and student.belt.name() == b.name()}">Ceinture</option>
+                        </optgroup>
+                        <optgroup label="Adulte" data-grade-groupe="ADULTE">
+                            <option th:each="b : ${beltsAdulte}" th:value="${b.name()}"
+                                    th:text="${b.label}"
+                                    th:selected="${student.belt != null and student.belt.name() == b.name()}">Ceinture</option>
+                        </optgroup>
+                    </select>
+                    <span class="hint" data-grade="rappel"></span>
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <button class="btn btn-accent" type="submit">Enregistrer le grade</button>
+            </div>
+        </form>
+
+        <p class="hint" th:unless="${peutModifierGrade}" style="margin: 14px 0 0">
+            Seuls les moniteurs de ce groupe et les administrateurs du club modifient un grade.
+        </p>
+
+        <!--
+          Le parcours. La fiche dit quelle ceinture l'élève porte ; elle ne dit
+          pas depuis quand, et c'est pourtant la question au moment du passage
+          suivant.
+        -->
+        <div th:if="${historiqueGrades != null and !historiqueGrades.isEmpty()}" style="margin-top: 22px">
+            <div class="card-head" style="padding-left: 0">Parcours</div>
+            <div class="contact-box">
+                <div class="contact-row" th:each="p : ${historiqueGrades}">
+                    <span class="contact-label"
+                          th:text="${#temporals.format(p.changedAt, 'dd/MM/yyyy')}">01/01/2026</span>
+                    <span class="row-inline">
+                        <span th:text="${p.label}">Ceinture</span>
+                        <span class="roster-note" th:if="${p.changedBy != null}"
+                              th:text="${p.changedBy.fullName}">Par</span>
+                    </span>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+</body>
+</html>
