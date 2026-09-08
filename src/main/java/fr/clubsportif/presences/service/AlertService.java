@@ -117,7 +117,6 @@ public class AlertService {
 
     // ------------------------------------------------------------- traitement
 
-    @Transactional
     /**
      * « Plus tard », pour cette personne-la seulement.
      *
@@ -131,7 +130,10 @@ public class AlertService {
                 .filter(alert -> peutVoir(alert, monitor))
                 .ifPresent(alert -> {
                     seenRepository.save(new AlertPopupSeen(alert.getId(), monitor.getId()));
-                    if (alert.getTargetMonitor().getId().equals(monitor.getId())) {
+                    // Une alerte de groupe peut n'avoir aucun destinataire
+                    // nomme : le test doit survivre a l'absence.
+                    if (alert.getTargetMonitor() != null
+                            && alert.getTargetMonitor().getId().equals(monitor.getId())) {
                         // Le destinataire garde son horodatage historique.
                         alert.setPopupDismissedAt(Instant.now());
                         if (alert.getReadAt() == null) {
