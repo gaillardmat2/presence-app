@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Cotisations')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{compta/nav :: nav('cotisations')}"></nav>
+
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${club.displayName}">Club</div>
+            <h1>Cotisations</h1>
+            <div class="subtitle">
+                Saison <span th:text="${etat.saisonLabel}">2025-2026</span> — de septembre à août.
+                Le livre, lui, reste en année civile.
+            </div>
+        </div>
+    </div>
+
+    <!--
+      La saison, et non l'exercice : les deux ne se recouvrent pas, et le
+      sélecteur doit le dire de lui-même. D'où « 2025-2026 » et non « 2025 ».
+    -->
+    <form method="get" th:action="@{/compta/cotisations}" class="stats-filters">
+        <div class="field" th:if="${plusieursClubs}">
+            <label for="filtre-club">Club</label>
+            <select id="filtre-club" name="club" onchange="this.form.submit()">
+                <option th:each="c : ${clubs}" th:value="${c.id}" th:text="${c.displayName}"
+                        th:selected="${c.id == club.id}">Club</option>
+            </select>
+        </div>
+        <div class="field">
+            <label for="filtre-saison">Saison</label>
+            <select id="filtre-saison" name="saison" onchange="this.form.submit()">
+                <option th:each="s : ${saisons}" th:value="${s}" th:text="${s} + '-' + ${s + 1}"
+                        th:selected="${s == saison}">2025-2026</option>
+            </select>
+        </div>
+        <noscript><button class="btn btn-outline btn-sm" type="submit">Afficher</button></noscript>
+    </form>
+
+    <div class="flash flash-mail" th:if="${etat.baremeVide}">
+        Aucun tarif n'est défini pour cette saison : rien n'est dû, et la colonne « reste »
+        ne veut encore rien dire. Commencez par le barème, plus bas.
+    </div>
+
+    <div class="flash flash-mail" th:if="${etat.sansIdentite > 0}">
+        <strong th:text="${etat.sansIdentite}">2</strong> fiche(s) d'élève ne sont rattachées à
+        aucune identité et ne peuvent donc pas porter de cotisation. Elles n'apparaissent pas
+        ci-dessous.
+    </div>
+
+    <div class="stat-grid">
+        <div class="stat stat-accent">
+            <span class="stat-label">Attendu</span>
+            <span class="stat-value" th:text="${etat.attenduLabel}">0,00</span>
+            <span class="stat-note">euros, selon le barème</span>
+        </div>
+        <div class="stat stat-info">
+            <span class="stat-label">Encaissé</span>
+            <span class="stat-value" th:text="${etat.payeLabel}">0,00</span>
+            <span class="stat-note">euros rattachés à un membre</span>
+        </div>
+        <div class="stat" th:classappend="${etat.resteCents > 0} ? 'stat-warn' : 'stat-info'">
+            <span class="stat-label">Reste dû</span>
+            <span class="stat-value" th:text="${etat.resteLabel}">0,00</span>
+            <span class="stat-note">
+                <span th:text="${etat.impayes}">0</span> sans rien,
+                <span th:text="${etat.commences}">0</span> en cours,
+                <span th:text="${etat.soldes}">0</span> en ordre
+            </span>
+        </div>
+    </div>
+
+    <!--
+      Les pistes venues de la banque. Elles arrivent en premier parce que c'est
+      le travail du jour : le reste de l'écran est une lecture, ceci est une
+      décision à prendre.
+    -->
+    <div class="card section" th:if="${!pistes.isEmpty()}">
+        <div class="card-head">Versements à rattacher</div>
+        <div class="card-body">
+            <p class="hint" style="margin: 0 0 14px">
+                Ces recettes attendent leur rubrique, et leur libellé porte le nom d'un membre.
+                L'application ne rattache rien d'elle-même : une somme portée sur la mauvaise fiche
+                manque sur celle où on la cherche, et ne se retrouve qu'à la relecture des comptes.
+            </p>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Libellé lu</th>
+                        <th>Reconnu</th>
+                        <th style="text-align: right">Montant</th>
+                        <th>Rattacher à</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="p : ${pistes}">
+                        <td th:text="${#temporals.format(p.mouvement.entryDate, 'dd/MM/yyyy')}">01/09/2025</td>
+                        <td>
+                            <span th:text="${p.mouvement.label}">Libellé</span>
+                            <div class="hint" th:if="${p.mouvement.notes != null}"
+                                 th:text="${p.mouvement.notes}">Communication</div>
+                        </td>
+                        <td>
+                            <span class="pill" th:if="${p.meilleure.indices.nomComplet}">nom et prénom</span>
+                            <span class="pill pill-warn" th:if="${p.meilleure.indices.nomSeul}">nom seul</span>
+                            <span class="pill" th:if="${p.meilleure.indices.mutuelle != null}"
+                                  th:text="${p.meilleure.indices.mutuelle}">SOLIDARIS</span>
+                            <span class="pill" th:if="${p.meilleure.indices.montantAttendu}">montant du barème</span>
+                            <div class="hint" th:if="${p.ambigue}">
+                                Plusieurs membres portent ce nom : choisissez.
+                            </div>
+                        </td>
+                        <td class="num" style="text-align: right"
+                            th:text="${p.mouvement.amountLabel}">120,00</td>
+                        <td>
+                            <form method="post" th:action="@{/compta/cotisations/rattacher}" class="inline-form">
+                                <input type="hidden" name="club" th:value="${club.id}">
+                                <input type="hidden" name="mouvement" th:value="${p.mouvement.id}">
+                                <input type="hidden" name="saison" th:value="${saison}">
+                                <select name="personne" aria-label="Membre">
+                                    <option th:each="prop : ${p.propositions}"
+                                            th:value="${prop.personne.id}"
+                                            th:text="${prop.personne.prenom} + ' ' + ${prop.personne.nom}">Membre</option>
+                                </select>
+                                <button class="btn btn-accent btn-sm" type="submit">Rattacher</button>
+                            </form>
+                            <div class="hint" style="margin-top: 4px">
+                                saison <span th:text="${etat.saisonLabel}">2025-2026</span>
+                            </div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card section">
+        <div class="card-head">Où en est chacun</div>
+        <div class="card-body">
+            <div class="empty" th:if="${etat.lignes.isEmpty()}">
+                Aucun élève en activité dans ce club.
+            </div>
+
+            <div class="table-wrap" th:unless="${etat.lignes.isEmpty()}">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Membre</th>
+                        <th>Groupe</th>
+                        <th>Tarif</th>
+                        <th style="text-align: right">Attendu</th>
+                        <th style="text-align: right">Versé</th>
+                        <th style="text-align: right">Reste</th>
+                        <th>État</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="l : ${etat.lignes}">
+                        <td th:text="${l.nom}">DUPONT Marie</td>
+                        <td th:text="${l.groupe != null} ? ${l.groupe} : '—'">Dimanche</td>
+                        <td>
+                            <span th:if="${l.tarif != null}" th:text="${l.tarif.label}">Adulte</span>
+                            <span class="pill pill-warn" th:if="${l.tarif == null}"
+                                  title="Aucun tarif du barème ne correspond à cet élève">sans tarif</span>
+                        </td>
+                        <td class="num" style="text-align: right" th:text="${l.attenduLabel}">120,00</td>
+                        <td class="num" style="text-align: right" th:text="${l.payeLabel}">0,00</td>
+                        <td class="num" style="text-align: right"
+                            th:classappend="${l.resteCents > 0} ? 'montant-depense' : ''"
+                            th:text="${l.resteLabel}">120,00</td>
+                        <td>
+                            <span class="pill" th:if="${l.solde}">en ordre</span>
+                            <span class="pill pill-warn" th:if="${l.commence}">partiel</span>
+                            <span class="pill pill-warn"
+                                  th:if="${!l.solde and !l.commence and !l.sansTarif}">rien</span>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <p class="hint" style="margin: 14px 0 0">
+                « Versé » ne compte que les recettes du livre classées en cotisations et rattachées
+                à la personne, pour cette saison. Une somme encaissée mais non rattachée est dans
+                les comptes du club sans être au crédit de personne — c'est exactement ce que la
+                liste ci-dessus sert à corriger.
+            </p>
+        </div>
+    </div>
+
+    <!-- Un versement qui n'est pas passé par la banque. -->
+    <div class="card section">
+        <div class="card-head">Inscrire un versement reçu de la main à la main</div>
+        <div class="card-body">
+            <form method="post" th:action="@{/compta/cotisations/inscrire}" class="form-grid">
+                <input type="hidden" name="club" th:value="${club.id}">
+                <input type="hidden" name="saison" th:value="${saison}">
+
+                <div class="field">
+                    <label for="versement-personne">Membre</label>
+                    <select id="versement-personne" name="personne" required>
+                        <option value="">—</option>
+                        <option th:each="l : ${etat.lignes}" th:value="${l.personne.id}"
+                                th:text="${l.nom}">DUPONT Marie</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="versement-montant">Montant (EUR)</label>
+                    <input id="versement-montant" name="montant" inputmode="decimal"
+                           placeholder="120,00" required>
+                </div>
+                <div class="field">
+                    <label for="versement-date">Date</label>
+                    <input id="versement-date" name="date" type="date">
+                </div>
+                <div class="field">
+                    <label for="versement-moyen">Moyen</label>
+                    <select id="versement-moyen" name="moyen">
+                        <option th:each="m : ${moyens}" th:value="${m.name()}" th:text="${m.label}"
+                                th:selected="${m.name() == 'CAISSE'}">Caisse</option>
+                    </select>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-accent" type="submit">Inscrire au livre</button>
+                </div>
+            </form>
+            <p class="hint" style="margin: 12px 0 0">
+                Le versement devient une recette du livre, en rubrique Cotisations : il n'y a pas
+                deux comptabilités, celle des cotisations et celle du club.
+            </p>
+        </div>
+    </div>
+
+    <!-- Le barème. -->
+    <div class="card section">
+        <div class="card-head">Barème de la saison <span th:text="${etat.saisonLabel}">2025-2026</span></div>
+        <div class="card-body">
+            <div class="empty" th:if="${bareme.isEmpty()}">
+                Aucun tarif pour cette saison.
+            </div>
+
+            <div class="table-wrap" th:unless="${bareme.isEmpty()}">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Tarif</th>
+                        <th>Cursus</th>
+                        <th style="text-align: right">Montant</th>
+                        <th></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="t : ${bareme}">
+                        <td th:text="${t.label}">Adulte</td>
+                        <td th:text="${t.beltCategory != null} ? ${t.beltCategory.label} : 'tous'">Adulte</td>
+                        <td class="num" style="text-align: right" th:text="${t.amountLabel}">120,00</td>
+                        <td class="actions">
+                            <form method="post"
+                                  th:action="@{'/compta/cotisations/bareme/' + ${t.id} + '/supprimer'}"
+                                  class="inline">
+                                <input type="hidden" name="club" th:value="${club.id}">
+                                <input type="hidden" name="saison" th:value="${saison}">
+                                <button class="btn btn-outline btn-sm" type="submit">Supprimer</button>
+                            </form>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <form method="post" th:action="@{/compta/cotisations/bareme}" class="form-grid section">
+                <input type="hidden" name="club" th:value="${club.id}">
+                <input type="hidden" name="saison" th:value="${saison}">
+                <div class="field">
+                    <label for="tarif-libelle">Nom du tarif</label>
+                    <input id="tarif-libelle" name="libelle" placeholder="Adulte" required>
+                </div>
+                <div class="field">
+                    <label for="tarif-montant">Montant (EUR)</label>
+                    <input id="tarif-montant" name="montant" inputmode="decimal"
+                           placeholder="120,00" required>
+                </div>
+                <div class="field">
+                    <label for="tarif-cursus">Cursus concerné</label>
+                    <select id="tarif-cursus" name="cursus">
+                        <option value="">Tous</option>
+                        <option th:each="c : ${cursus}" th:value="${c.name()}" th:text="${c.label}">Adulte</option>
+                    </select>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-outline" type="submit">Ajouter ce tarif</button>
+                </div>
+            </form>
+
+            <form method="post" th:action="@{/compta/cotisations/bareme/reprendre}" class="inline">
+                <input type="hidden" name="club" th:value="${club.id}">
+                <input type="hidden" name="saison" th:value="${saison}">
+                <button class="btn btn-ghost btn-sm" type="submit"
+                        th:text="|Reprendre le barème de ${saisonPrecedente}|">Reprendre le barème</button>
+            </form>
+
+            <p class="hint" style="margin: 12px 0 0">
+                Un tarif rattaché à un cursus s'applique de lui-même aux élèves de ce cursus. Sans
+                cursus, il ne s'applique d'office à personne — sauf s'il est le seul du barème.
+                Un élève que rien ne désigne apparaît « sans tarif » plutôt que compté à zéro.
+            </p>
+        </div>
+    </div>
+
+    <div class="card section">
+        <div class="card-body">
+            <p class="hint" style="margin: 0">
+                Les noms de mutualités servent à reconnaître un versement dans un extrait, jamais à
+                décrire quelqu'un : aucune mutuelle n'est enregistrée sur la fiche d'un membre.
+                L'application en connaît <span th:text="${mutuellesConnues}">25</span> ; le club
+                peut ajouter les siennes sur sa fiche, dans Administration → Clubs.
+            </p>
+        </div>
+    </div>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>
