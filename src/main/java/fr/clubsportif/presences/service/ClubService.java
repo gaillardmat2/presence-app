@@ -27,6 +27,7 @@ public class ClubService {
     private final fr.clubsportif.presences.repository.CashEntryRepository cashEntryRepository;
     private final fr.clubsportif.presences.repository.FeeRateRepository feeRateRepository;
     private final fr.clubsportif.presences.repository.SurveyRepository surveyRepository;
+    private final fr.clubsportif.presences.repository.OpeningBalanceRepository openingBalanceRepository;
     private final AccessGuard guard;
 
     public ClubService(ClubRepository clubRepository,
@@ -37,6 +38,7 @@ public class ClubService {
                        fr.clubsportif.presences.repository.CashEntryRepository cashEntryRepository,
                        fr.clubsportif.presences.repository.FeeRateRepository feeRateRepository,
                        fr.clubsportif.presences.repository.SurveyRepository surveyRepository,
+                       fr.clubsportif.presences.repository.OpeningBalanceRepository openingBalanceRepository,
                        AccessGuard guard) {
         this.clubRepository = clubRepository;
         this.groupRepository = groupRepository;
@@ -46,6 +48,7 @@ public class ClubService {
         this.cashEntryRepository = cashEntryRepository;
         this.feeRateRepository = feeRateRepository;
         this.surveyRepository = surveyRepository;
+        this.openingBalanceRepository = openingBalanceRepository;
         this.guard = guard;
     }
 
@@ -100,6 +103,13 @@ public class ClubService {
         if (feeRateRepository.countByClubId(club.getId()) > 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Ce club a un bareme de cotisations. Supprimez-le d'abord ou desactivez le club.");
+        }
+        // Le solde d'ouverture aussi. Il ne porte aucun mouvement, mais il ne
+        // se recalcule pas : le perdre obligerait a retrouver un extrait
+        // bancaire vieux d'un an.
+        if (openingBalanceRepository.countByClubId(club.getId()) > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Ce club a un solde d'ouverture. Supprimez-le d'abord ou desactivez le club.");
         }
         // Les sondages appartiennent au club, comme le reste. Un sondage porte
         // des reponses de gens qui ont pris le temps de repondre : on ne les

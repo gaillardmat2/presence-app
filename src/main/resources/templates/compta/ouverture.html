@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Ouverture')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{compta/nav :: nav('accueil')}"></nav>
+
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${club.displayName}">Club</div>
+            <h1>Solde d'ouverture</h1>
+            <div class="subtitle">
+                Ce qu'il y avait en banque et en caisse au 1<sup>er</sup> janvier
+                <span th:text="${annee}">2026</span>.
+            </div>
+        </div>
+    </div>
+
+    <form th:replace="~{compta/nav :: filtres('/compta/ouverture')}"></form>
+
+    <!--
+      Le contrôle qui compte : l'ouverture d'un exercice doit égaler la clôture
+      du précédent. Quand les deux existent et diffèrent, un mouvement manque
+      quelque part — et c'est le genre d'erreur qu'on découvre sinon un an plus
+      tard, quand plus personne ne se rappelle pourquoi.
+    -->
+    <div class="flash flash-error" th:if="${ecartOuverture != null and ecartOuverture != 0}">
+        <strong>Les deux exercices ne se tiennent pas.</strong>
+        La clôture de <span th:text="${annee - 1}">2025</span> et cette ouverture diffèrent de
+        <strong th:text="${ecartOuvertureLabel}">12,34</strong> EUR.
+        Soit un mouvement manque à l'exercice précédent, soit ce solde a été saisi de travers.
+    </div>
+    <div class="flash flash-ok" th:if="${ecartOuverture != null and ecartOuverture == 0}">
+        Cette ouverture correspond exactement à la clôture de
+        <span th:text="${annee - 1}">2025</span>. Les deux exercices se tiennent.
+    </div>
+
+    <div class="card section">
+        <div class="card-head">Ce qu'il y avait au 1<sup>er</sup> janvier</div>
+        <div class="card-body">
+            <form method="post" th:action="@{/compta/ouverture}" class="form-grid">
+                <input type="hidden" name="club" th:value="${club.id}">
+                <input type="hidden" name="annee" th:value="${annee}">
+
+                <div class="field">
+                    <label for="banque">Banque (EUR)</label>
+                    <input id="banque" name="banque" inputmode="decimal" required
+                           th:value="${ouverture != null} ? ${ouverture.bankLabel} : '0,00'"
+                           placeholder="3412,55">
+                    <span class="hint">Le solde lu sur le premier extrait de l'année.</span>
+                </div>
+                <div class="field">
+                    <label for="caisse">Caisse (EUR)</label>
+                    <input id="caisse" name="caisse" inputmode="decimal" required
+                           th:value="${ouverture != null} ? ${ouverture.cashLabel} : '0,00'"
+                           placeholder="50,00">
+                    <span class="hint">L'espèce réellement en boîte au 1<sup>er</sup> janvier.</span>
+                </div>
+                <div class="field full">
+                    <label for="note">D'où vient le chiffre</label>
+                    <input id="note" name="note" maxlength="500"
+                           th:value="${ouverture != null and ouverture.note != null} ? ${ouverture.note} : ''"
+                           placeholder="Extrait ING n° 1 du 02/01/2026, et comptage de la caisse">
+                    <span class="hint">
+                        Facultatif, mais c'est ce qui permettra de refaire le raisonnement dans
+                        deux ans.
+                    </span>
+                </div>
+
+                <div class="form-actions">
+                    <button class="btn btn-accent" type="submit">Enregistrer</button>
+                </div>
+            </form>
+
+            <!--
+              Reprendre la clôture précédente plutôt que la retaper : le chiffre
+              existe déjà, et le recopier à la main n'ajoute qu'une occasion de
+              se tromper.
+            -->
+            <div class="form-actions section">
+                <form method="post" th:action="@{/compta/ouverture/reprendre}" class="inline">
+                    <input type="hidden" name="club" th:value="${club.id}">
+                    <input type="hidden" name="annee" th:value="${annee}">
+                    <button class="btn btn-outline" type="submit"
+                            th:text="|Reprendre la clôture de ${annee - 1}|">Reprendre la clôture</button>
+                </form>
+                <form method="post" th:action="@{/compta/ouverture/supprimer}" class="inline"
+                      th:if="${ouverture != null}"
+                      data-confirmer="Supprimer le solde d'ouverture de cet exercice ?">
+                    <input type="hidden" name="club" th:value="${club.id}">
+                    <input type="hidden" name="annee" th:value="${annee}">
+                    <button class="btn btn-ghost" type="submit">Supprimer</button>
+                </form>
+            </div>
+
+            <p class="hint" th:if="${ouverture == null}" style="margin: 14px 0 0">
+                Aucun solde d'ouverture pour cet exercice : les montants affichés ailleurs sont
+                donc les <strong>mouvements</strong> de l'année, et non des soldes réels.
+            </p>
+        </div>
+    </div>
+
+    <div class="card section">
+        <div class="card-head">Ce que cela donne</div>
+        <div class="card-body">
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th></th>
+                        <th style="text-align: right">1<sup>er</sup> janvier</th>
+                        <th style="text-align: right">Mouvements</th>
+                        <th style="text-align: right">Solde</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr>
+                        <td>Banque</td>
+                        <td class="num" style="text-align: right" th:text="${soldes.ouvertureBanque}">0,00</td>
+                        <td class="num" style="text-align: right" th:text="${soldes.mouvementsBanque}">0,00</td>
+                        <td class="num" style="text-align: right" th:text="${soldes.clotureBanque}">0,00</td>
+                    </tr>
+                    <tr>
+                        <td>Caisse</td>
+                        <td class="num" style="text-align: right" th:text="${soldes.ouvertureCaisse}">0,00</td>
+                        <td class="num" style="text-align: right" th:text="${soldes.mouvementsCaisse}">0,00</td>
+                        <td class="num" style="text-align: right" th:text="${soldes.clotureCaisse}">0,00</td>
+                    </tr>
+                    </tbody>
+                    <tfoot>
+                    <tr>
+                        <td><strong>Total</strong></td>
+                        <td class="num" style="text-align: right" th:text="${soldes.ouvertureTotal}">0,00</td>
+                        <td class="num" style="text-align: right" th:text="${soldes.mouvementsTotal}">0,00</td>
+                        <td class="num" style="text-align: right"
+                            th:classappend="${soldes.decouvert} ? 'montant-depense' : 'montant-recette'"
+                            th:text="${soldes.clotureTotal}">0,00</td>
+                    </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <p class="hint" style="margin: 14px 0 0">
+                La colonne de droite est le solde au dernier mouvement inscrit — pas au
+                31 décembre, tant que l'exercice court. C'est cette colonne qui deviendra
+                l'ouverture de <span th:text="${annee + 1}">2027</span>.
+            </p>
+        </div>
+    </div>
+
+    <div class="card section">
+        <div class="card-head">L'exercice précédent, pour mémoire</div>
+        <div class="card-body">
+            <div class="contact-box">
+                <div class="contact-row">
+                    <span class="contact-label" th:text="|Ouverture ${annee - 1}|">Ouverture 2025</span>
+                    <span th:text="${soldesPrecedents.ouvertureTotal}">0,00</span>
+                </div>
+                <div class="contact-row">
+                    <span class="contact-label" th:text="|Mouvements ${annee - 1}|">Mouvements 2025</span>
+                    <span th:text="${soldesPrecedents.mouvementsTotal}">0,00</span>
+                </div>
+                <div class="contact-row">
+                    <span class="contact-label" th:text="|Clôture ${annee - 1}|">Clôture 2025</span>
+                    <span th:text="${soldesPrecedents.clotureTotal}">0,00</span>
+                </div>
+            </div>
+            <p class="hint" style="margin: 12px 0 0">
+                Si l'exercice précédent n'a jamais été tenu ici, ces chiffres valent zéro : c'est
+                normal, et c'est pourquoi le premier solde d'ouverture se saisit à la main.
+            </p>
+        </div>
+    </div>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

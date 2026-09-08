@@ -56,23 +56,68 @@
         </div>
     </div>
 
+    <!--
+      Où est l'argent : ouverture + mouvements = solde. Sans la colonne
+      d'ouverture, cet encadré affichait une VARIATION en la faisant passer pour
+      un solde — « 456,78 en banque » quand le compte en porte quatre mille.
+    -->
     <div class="card section">
         <div class="card-head">Où est l'argent</div>
         <div class="card-body">
-            <div class="contact-box">
-                <div class="contact-row">
-                    <span class="contact-label">Banque</span>
-                    <span th:text="${totaux.banque}">0,00</span>
-                </div>
-                <div class="contact-row">
-                    <span class="contact-label">Caisse</span>
-                    <span th:text="${totaux.caisse}">0,00</span>
-                </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th></th>
+                        <th style="text-align: right">1<sup>er</sup> janvier</th>
+                        <th style="text-align: right">Mouvements</th>
+                        <th style="text-align: right">Solde</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr>
+                        <td>Banque</td>
+                        <td class="num" style="text-align: right" th:text="${soldes.ouvertureBanque}">0,00</td>
+                        <td class="num" style="text-align: right" th:text="${soldes.mouvementsBanque}">0,00</td>
+                        <td class="num" style="text-align: right" th:text="${soldes.clotureBanque}">0,00</td>
+                    </tr>
+                    <tr>
+                        <td>Caisse</td>
+                        <td class="num" style="text-align: right" th:text="${soldes.ouvertureCaisse}">0,00</td>
+                        <td class="num" style="text-align: right" th:text="${soldes.mouvementsCaisse}">0,00</td>
+                        <td class="num" style="text-align: right" th:text="${soldes.clotureCaisse}">0,00</td>
+                    </tr>
+                    </tbody>
+                    <tfoot>
+                    <tr>
+                        <td><strong>Total</strong></td>
+                        <td class="num" style="text-align: right" th:text="${soldes.ouvertureTotal}">0,00</td>
+                        <td class="num" style="text-align: right" th:text="${soldes.mouvementsTotal}">0,00</td>
+                        <td class="num" style="text-align: right"
+                            th:classappend="${soldes.decouvert} ? 'montant-depense' : 'montant-recette'"
+                            th:text="${soldes.clotureTotal}">0,00</td>
+                    </tr>
+                    </tfoot>
+                </table>
             </div>
-            <p class="hint" style="margin: 12px 0 0">
-                Ce sont les mouvements de l'exercice, pas les soldes réels : le solde d'ouverture
-                du 1<sup>er</sup> janvier n'y est pas. Il entrera dans l'état du patrimoine.
+
+            <p class="hint" th:if="${soldes.ouvertureSaisie}" style="margin: 12px 0 0">
+                La colonne de droite est un solde réel, au dernier mouvement inscrit.
+                <a th:href="@{/compta/ouverture(club=${club.id}, annee=${annee})}">Corriger l'ouverture</a>
             </p>
+            <p class="hint" th:unless="${soldes.ouvertureSaisie}" style="margin: 12px 0 0">
+                Aucun solde d'ouverture n'est saisi pour cet exercice : la colonne de droite ne
+                montre donc que les <strong>mouvements</strong> de l'année, et non ce que le club
+                possède.
+                <a th:href="@{/compta/ouverture(club=${club.id}, annee=${annee})}">Saisir le solde du 1<sup>er</sup> janvier</a>
+            </p>
+
+            <div class="flash flash-error" th:if="${ecartOuverture != null and ecartOuverture != 0}"
+                 style="margin: 14px 0 0">
+                L'ouverture saisie ne correspond pas à la clôture de
+                <span th:text="${annee - 1}">2025</span>.
+                <a th:href="@{/compta/ouverture(club=${club.id}, annee=${annee})}">Voir l'écart</a>
+            </div>
         </div>
     </div>
 

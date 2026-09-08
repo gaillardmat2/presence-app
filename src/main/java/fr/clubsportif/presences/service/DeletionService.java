@@ -320,9 +320,9 @@ public class DeletionService {
                 "delete from bank_statement",
                 "delete from cash_document",
                 "delete from cash_entry",
-                // Le bareme des cotisations : il tient au club par sa cle
-                // etrangere, et ne porte aucun euro — seulement ce qui etait
-                // attendu.
+                // Le solde d'ouverture, et le bareme des cotisations : tous
+                // deux tiennent au club par leur cle etrangere.
+                "delete from opening_balance",
                 "delete from fee_rate",
                 "delete from training_session",
                 // Avant les eleves : la cascade suffirait, mais elle rendrait la

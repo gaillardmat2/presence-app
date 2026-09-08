@@ -601,7 +601,8 @@
           <code>club.mutuelles</code> ;
           <code>V25__sondages.sql</code> crée <code>survey</code>,
           <code>survey_question</code>, <code>survey_response</code>,
-          <code>survey_answer</code> et <code>survey_participation</code>.</p>
+          <code>survey_answer</code> et <code>survey_participation</code> ;
+          <code>V26__solde_d_ouverture.sql</code> crée <code>opening_balance</code>.</p>
           <p>Une règle apprise en chemin : une colonne obligatoire s'ajoute <strong>avec une valeur par défaut</strong>. Sans défaut, la restauration d'une sauvegarde prise avant la migration devient impossible — c'est exactement le cas que <code>RestoreService</code> refuse.</p>
         </div>
 
@@ -1305,6 +1306,38 @@
           aucun droit humain n'entre en jeu. La distinction est écrite dans la javadoc de la
           méthode, parce qu'une méthode publique sans garde est exactement ce qu'on relit de
           travers six mois plus tard.
+        </p>
+
+        <h3>Le solde d'ouverture</h3>
+        <p>
+          <strong>Il se saisit, il ne se calcule pas.</strong> Le livre ne contient que les
+          mouvements de l'exercice&nbsp;: un club qui commence a tenir ses comptes ici en janvier n'a
+          nulle part les milliers d'euros qui dormaient deja sur son compte. Sans cette saisie, le
+          tableau de bord affichait une <em>variation</em> en la faisant passer pour un solde — et
+          rien, a l'ecran, ne disait laquelle des deux on lisait.
+        </p>
+        <p>
+          <strong>Banque et caisse separement, et signes.</strong> L'un se lit sur un extrait,
+          l'autre en ouvrant une boite&nbsp;; les additionner des la saisie aurait rendu impossible le
+          rapprochement de l'un sans l'autre. Les montants sont des entiers signes&nbsp;: un compte a
+          decouvert existe, et un solde non signe aurait oblige a mentir sur ce cas-la.
+        </p>
+        <p>
+          <strong>Le chainage est un controle, pas une commodite.</strong> L'ouverture d'un exercice
+          doit egaler la cloture du precedent. <code>ecartAvecLExercicePrecedent</code> rend la
+          difference, ou <code>null</code> quand il n'y a rien a comparer — premier exercice tenu
+          dans l'application. Un ecart non nul est affiche en euros sur le tableau de bord et sur
+          l'ecran de saisie&nbsp;: c'est le genre d'erreur qui, sinon, se decouvre un an plus tard.
+          Le bouton de reprise ecrit la cloture de N-1 comme ouverture de N, ce qui rend l'ecart nul
+          par construction dans le cas normal.
+        </p>
+        <p>
+          L'arithmetique — <code>cloture = ouverture + mouvements</code> — vit dans un record sans
+          dependance, <code>OpeningBalanceService.Soldes</code>, et se teste comme telle. C'est de
+          l'addition&nbsp;: c'est precisement pour cela qu'elle se teste, une comptabilite qui ne
+          tombe pas juste n'etant pas une comptabilite. La lecture d'un montant saisi
+          (<code>Montants.centimes</code>) etait ecrite dans deux ecrans, ce qui garantissait
+          qu'elle finirait par differer de l'un a l'autre&nbsp;; elle est desormais unique.
         </p>
 
         <h3>Les cotisations</h3>

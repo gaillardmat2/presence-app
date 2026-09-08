@@ -84,22 +84,52 @@
                         th:classappend="${totaux.deficit} ? 'montant-depense' : 'montant-recette'"
                         th:text="${totaux.solde}">0,00</td>
                 </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h3>Trésorerie</h3>
+        <div class="table-wrap">
+            <table>
+                <thead>
                 <tr>
-                    <td>dont mouvements sur le compte bancaire</td>
-                    <td class="num" style="text-align: right" th:text="${totaux.banque}">0,00</td>
+                    <th></th>
+                    <th style="text-align: right">1<sup>er</sup> janvier</th>
+                    <th style="text-align: right">Mouvements</th>
+                    <th style="text-align: right">Solde</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr>
+                    <td>Compte bancaire</td>
+                    <td class="num" style="text-align: right" th:text="${soldes.ouvertureBanque}">0,00</td>
+                    <td class="num" style="text-align: right" th:text="${soldes.mouvementsBanque}">0,00</td>
+                    <td class="num" style="text-align: right" th:text="${soldes.clotureBanque}">0,00</td>
                 </tr>
                 <tr>
-                    <td>dont mouvements en caisse</td>
-                    <td class="num" style="text-align: right" th:text="${totaux.caisse}">0,00</td>
+                    <td>Caisse</td>
+                    <td class="num" style="text-align: right" th:text="${soldes.ouvertureCaisse}">0,00</td>
+                    <td class="num" style="text-align: right" th:text="${soldes.mouvementsCaisse}">0,00</td>
+                    <td class="num" style="text-align: right" th:text="${soldes.clotureCaisse}">0,00</td>
+                </tr>
+                <tr>
+                    <td><strong>Total</strong></td>
+                    <td class="num" style="text-align: right" th:text="${soldes.ouvertureTotal}">0,00</td>
+                    <td class="num" style="text-align: right" th:text="${soldes.mouvementsTotal}">0,00</td>
+                    <td class="num" style="text-align: right" th:text="${soldes.clotureTotal}">0,00</td>
                 </tr>
                 </tbody>
             </table>
         </div>
 
-        <p class="feuille-note">
-            Les soldes ci-dessus sont ceux des <strong>mouvements</strong> de l'exercice. Le solde
-            d'ouverture au 1<sup>er</sup> janvier relève de l'état du patrimoine, qui se dépose
-            séparément et n'est pas encore établi par cette application.
+        <p class="feuille-note" th:if="${soldes.ouvertureSaisie}">
+            Le solde d'ouverture au 1<sup>er</sup> janvier a été saisi : la colonne
+            <strong>Solde</strong> est donc un solde réel, arrêté au dernier mouvement inscrit.
+        </p>
+        <p class="feuille-note" th:unless="${soldes.ouvertureSaisie}">
+            <strong>Aucun solde d'ouverture</strong> n'a été saisi pour cet exercice : la colonne
+            Solde ne vaut que les <strong>mouvements</strong> de l'année, et non ce que le club
+            possède.
         </p>
 
         <h3 class="saut-de-page">Livre des recettes et dépenses</h3>

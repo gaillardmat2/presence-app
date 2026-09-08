@@ -72,6 +72,10 @@ public class BackupService {
             // ses pieces. Le club garde ses originaux — l'application est un
             // classeur commode, pas l'archive de reference.
             "cash_entry",
+            // Le solde d'ouverture. Apres club et monitor, qu'il reference.
+            // Il ne se recalcule pas : perdu, il faudrait retrouver un extrait
+            // bancaire vieux d'un an pour le ressaisir.
+            "opening_balance",
             // Le bareme des cotisations. Apres club et monitor, qu'il
             // reference. Les VERSEMENTS, eux, sont deja dans cash_entry : une
             // cotisation encaissee est une ligne du livre, pas une table a

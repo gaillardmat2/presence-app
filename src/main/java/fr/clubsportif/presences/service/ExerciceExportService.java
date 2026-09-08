@@ -41,10 +41,11 @@ public class ExerciceExportService {
     public byte[] classeur(Club club,
                            int annee,
                            List<CashEntry> mouvements,
-                           List<fr.clubsportif.presences.domain.BankTransaction> banque) {
+                           List<fr.clubsportif.presences.domain.BankTransaction> banque,
+                           OpeningBalanceService.Soldes soldes) {
 
         XlsxWriter classeur = new XlsxWriter();
-        etatAnnuel(classeur, club, annee, mouvements);
+        etatAnnuel(classeur, club, annee, mouvements, soldes);
         livre(classeur, mouvements);
         banque(classeur, banque);
         return classeur.enOctets();
@@ -52,10 +53,11 @@ public class ExerciceExportService {
 
     // -------------------------------------------------------- etat annuel
 
-    private void etatAnnuel(XlsxWriter classeur, Club club, int annee, List<CashEntry> mouvements) {
+    private void etatAnnuel(XlsxWriter classeur, Club club, int annee, List<CashEntry> mouvements,
+                            OpeningBalanceService.Soldes soldes) {
         XlsxWriter.Feuille feuille = classeur.feuille("Etat annuel")
                 .sansEnteteEnPremiereLigne()
-                .largeurs(38, 16);
+                .largeurs(38, 16, 16, 16);
 
         feuille.ligne(XlsxWriter.Cell.gras("Etat des recettes et depenses"));
         feuille.ligne(XlsxWriter.Cell.texte(club == null ? "" : club.getDisplayName()));
@@ -86,16 +88,34 @@ public class ExerciceExportService {
                 XlsxWriter.Cell.decimal(euros(totaux.solde())));
         feuille.ligneVide();
 
-        feuille.ligne(XlsxWriter.Cell.texte("Mouvements sur le compte bancaire"),
-                XlsxWriter.Cell.decimal(euros(totaux.banque())));
-        feuille.ligne(XlsxWriter.Cell.texte("Mouvements en caisse"),
-                XlsxWriter.Cell.decimal(euros(totaux.caisse())));
+        // Ouverture, mouvements, cloture. Les trois colonnes, et pas seulement
+        // les mouvements : un solde qui n'en est pas se lit quand meme comme un
+        // solde par celui qui recoit le fichier.
+        feuille.ligne(XlsxWriter.Cell.gras("TRESORERIE"),
+                XlsxWriter.Cell.gras("1er janvier"),
+                XlsxWriter.Cell.gras("Mouvements"),
+                XlsxWriter.Cell.gras("Solde"));
+        feuille.ligne(XlsxWriter.Cell.texte("Compte bancaire"),
+                XlsxWriter.Cell.decimal(euros(soldes.ouvertureBanque())),
+                XlsxWriter.Cell.decimal(euros(soldes.mouvementsBanque())),
+                XlsxWriter.Cell.decimal(euros(soldes.clotureBanque())));
+        feuille.ligne(XlsxWriter.Cell.texte("Caisse"),
+                XlsxWriter.Cell.decimal(euros(soldes.ouvertureCaisse())),
+                XlsxWriter.Cell.decimal(euros(soldes.mouvementsCaisse())),
+                XlsxWriter.Cell.decimal(euros(soldes.clotureCaisse())));
+        feuille.ligne(XlsxWriter.Cell.gras("Total"),
+                XlsxWriter.Cell.decimal(euros(soldes.ouvertureTotal())),
+                XlsxWriter.Cell.decimal(euros(soldes.mouvementsTotal())),
+                XlsxWriter.Cell.decimal(euros(soldes.clotureTotal())));
         feuille.ligneVide();
 
-        feuille.ligne(XlsxWriter.Cell.texte(
-                "Comptabilite simplifiee. Les soldes ci-dessus sont ceux des MOUVEMENTS de "
-                        + "l'exercice : le solde d'ouverture au 1er janvier releve de l'etat du "
-                        + "patrimoine, qui se depose separement."));
+        feuille.ligne(XlsxWriter.Cell.texte(soldes.ouvertureSaisie()
+                ? "Comptabilite simplifiee. Le solde d'ouverture au 1er janvier a ete saisi : "
+                        + "la colonne Solde est donc un solde reel, arrete au dernier mouvement "
+                        + "inscrit."
+                : "Comptabilite simplifiee. AUCUN solde d'ouverture n'a ete saisi pour cet "
+                        + "exercice : la colonne Solde ne vaut que les MOUVEMENTS de l'annee, et "
+                        + "non ce que le club possede."));
     }
 
     // --------------------------------------------------------------- livre

@@ -14,6 +14,7 @@ import fr.clubsportif.presences.service.CashDocumentService;
 import fr.clubsportif.presences.service.DocumentScanService;
 import fr.clubsportif.presences.service.ClubService;
 import fr.clubsportif.presences.service.ModuleService;
+import fr.clubsportif.presences.service.OpeningBalanceService;
 import fr.clubsportif.presences.web.form.CashEntryForm;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
@@ -68,6 +69,7 @@ public class ComptaController {
     private final CashDocumentService pieces;
     private final DocumentScanService lecture;
     private final BankImportService banque;
+    private final OpeningBalanceService ouvertures;
 
     public ComptaController(CashBookService comptabilite,
                             ClubService clubService,
@@ -76,7 +78,8 @@ public class ComptaController {
                             ModuleService modules,
                             CashDocumentService pieces,
                             DocumentScanService lecture,
-                            BankImportService banque) {
+                            BankImportService banque,
+                            OpeningBalanceService ouvertures) {
         this.comptabilite = comptabilite;
         this.clubService = clubService;
         this.currentUser = currentUser;
@@ -85,6 +88,7 @@ public class ComptaController {
         this.pieces = pieces;
         this.lecture = lecture;
         this.banque = banque;
+        this.ouvertures = ouvertures;
     }
 
     // ------------------------------------------------------------- accueil
@@ -116,6 +120,12 @@ public class ComptaController {
         model.addAttribute("aClasser", comptabilite.aClasser(club.getId(), exercice));
         model.addAttribute("exerciceRedirige", exercice != exercice(annee));
         model.addAttribute("derniers", derniers);
+
+        // Ouverture, mouvements, cloture. Sans l'ouverture, « Ou est l'argent »
+        // affichait une VARIATION en la faisant passer pour un solde.
+        model.addAttribute("soldes", ouvertures.soldes(club.getId(), exercice));
+        model.addAttribute("ecartOuverture",
+                ouvertures.ecartAvecLExercicePrecedent(club.getId(), exercice));
         return "compta/accueil";
     }
 
@@ -161,6 +171,92 @@ public class ComptaController {
         model.addAttribute("exerciceRedirige", exercice != exercice(annee));
         model.addAttribute("avecPiece", pieces.avecPiece(club.getId(), exercice));
         return "compta/livre";
+    }
+
+    // ------------------------------------------------- solde d'ouverture
+
+    /**
+     * La saisie du solde au 1er janvier.
+     *
+     * <p>Sur son propre ecran, et non dans un coin du tableau de bord : c'est un
+     * geste rare — une fois par an — et lourd de consequence, puisque tous les
+     * soldes affiches en decoulent.</p>
+     */
+    @GetMapping("/ouverture")
+    public String ouverture(@RequestParam(value = "club", required = false) Long clubId,
+                            @RequestParam(value = "annee", required = false) Integer annee,
+                            Model model) {
+
+        List<Club> clubs = clubsVisibles();
+        if (clubs.isEmpty()) {
+            return "compta/sans-club";
+        }
+        Club club = clubChoisi(clubs, clubId);
+        int exercice = exercice(annee);
+
+        model.addAttribute("club", club);
+        model.addAttribute("clubs", clubs);
+        model.addAttribute("plusieursClubs", clubs.size() > 1);
+        model.addAttribute("annee", exercice);
+        model.addAttribute("annees", exercices());
+        model.addAttribute("ouverture", ouvertures.pour(club.getId(), exercice));
+        model.addAttribute("soldes", ouvertures.soldes(club.getId(), exercice));
+        model.addAttribute("soldesPrecedents", ouvertures.soldes(club.getId(), exercice - 1));
+        Long ecart = ouvertures.ecartAvecLExercicePrecedent(club.getId(), exercice);
+        model.addAttribute("ecartOuverture", ecart);
+        // Le montant est mis en forme ici : une expression de calcul dans le
+        // gabarit est le genre de chose qui tombe en 500 sans prevenir.
+        model.addAttribute("ecartOuvertureLabel", ecart == null
+                ? null : fr.clubsportif.presences.domain.Montants.format(Math.abs(ecart)));
+        return "compta/ouverture";
+    }
+
+    @PostMapping("/ouverture")
+    public String enregistrerOuverture(@RequestParam("club") Long clubId,
+                                       @RequestParam("annee") Integer annee,
+                                       @RequestParam("banque") String montantBanque,
+                                       @RequestParam("caisse") String montantCaisse,
+                                       @RequestParam(value = "note", required = false) String note,
+                                       RedirectAttributes redirect) {
+        int exercice = exercice(annee);
+        try {
+            ouvertures.enregistrer(clubId, exercice,
+                    fr.clubsportif.presences.domain.Montants.centimes(montantBanque),
+                    fr.clubsportif.presences.domain.Montants.centimes(montantCaisse),
+                    note, currentUser.requireMonitor());
+            redirect.addFlashAttribute("info",
+                    "Solde d'ouverture du 1er janvier " + exercice + " enregistré.");
+        } catch (IllegalArgumentException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/compta/ouverture?club=" + clubId + "&annee=" + exercice;
+    }
+
+    @PostMapping("/ouverture/reprendre")
+    public String reprendreCloture(@RequestParam("club") Long clubId,
+                                   @RequestParam("annee") Integer annee,
+                                   RedirectAttributes redirect) {
+        int exercice = exercice(annee);
+        try {
+            ouvertures.reprendreLaCloture(clubId, exercice, currentUser.requireMonitor());
+            redirect.addFlashAttribute("info",
+                    "Clôture de l'exercice " + (exercice - 1) + " reprise en ouverture "
+                            + exercice + ".");
+        } catch (IllegalArgumentException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/compta/ouverture?club=" + clubId + "&annee=" + exercice;
+    }
+
+    @PostMapping("/ouverture/supprimer")
+    public String supprimerOuverture(@RequestParam("club") Long clubId,
+                                     @RequestParam("annee") Integer annee,
+                                     RedirectAttributes redirect) {
+        int exercice = exercice(annee);
+        ouvertures.supprimer(clubId, exercice);
+        redirect.addFlashAttribute("info",
+                "Solde d'ouverture supprimé. Les soldes affichés redeviennent des mouvements.");
+        return "redirect:/compta/ouverture?club=" + clubId + "&annee=" + exercice;
     }
 
     // ------------------------------------------------------------ saisie

@@ -3,6 +3,7 @@ package fr.clubsportif.presences.web;
 import fr.clubsportif.presences.domain.BeltCategory;
 import fr.clubsportif.presences.domain.CashEntry;
 import fr.clubsportif.presences.domain.Club;
+import fr.clubsportif.presences.domain.Montants;
 import fr.clubsportif.presences.domain.Mutuelles;
 import fr.clubsportif.presences.domain.PaymentMethod;
 import fr.clubsportif.presences.domain.Season;
@@ -193,20 +194,12 @@ public class ComptaFeeController {
     /**
      * Un montant saisi a la main, en centimes.
      *
-     * <p>La virgule belge et le point anglais sont acceptes tous les deux :
-     * refuser l'un des deux aurait fait perdre des saisies sur un detail de
-     * clavier.</p>
+     * <p>La regle vit dans {@link Montants} : elle etait ecrite ici et dans le
+     * solde d'ouverture, ce qui garantissait qu'elle finirait par differer de
+     * l'un a l'autre.</p>
      */
     static long centimes(String saisi) {
-        if (saisi == null || saisi.isBlank()) {
-            throw new IllegalArgumentException("Le montant est vide");
-        }
-        String propre = saisi.trim().replace(" ", "").replace(",", ".");
-        try {
-            return Math.round(Double.parseDouble(propre) * 100);
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("« " + saisi + " » n'est pas un montant");
-        }
+        return Montants.centimes(saisi);
     }
 
     private LocalDate date(String saisi) {

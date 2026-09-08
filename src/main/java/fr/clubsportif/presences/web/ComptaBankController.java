@@ -12,6 +12,7 @@ import fr.clubsportif.presences.service.BankImportService;
 import fr.clubsportif.presences.service.BankMailboxService;
 import fr.clubsportif.presences.service.CashBookService;
 import fr.clubsportif.presences.service.ClubService;
+import fr.clubsportif.presences.service.OpeningBalanceService;
 import fr.clubsportif.presences.service.ExerciceExportService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -53,6 +54,7 @@ public class ComptaBankController {
     private final AccessGuard guard;
     private final BankCsvParser csv;
     private final BankCsvMappingRepository reglages;
+    private final OpeningBalanceService ouvertures;
 
     public ComptaBankController(BankImportService banque,
                                 BankMailboxService boite,
@@ -62,7 +64,8 @@ public class ComptaBankController {
                                 CurrentUser currentUser,
                                 AccessGuard guard,
                                 BankCsvParser csv,
-                                BankCsvMappingRepository reglages) {
+                                BankCsvMappingRepository reglages,
+                                OpeningBalanceService ouvertures) {
         this.banque = banque;
         this.boite = boite;
         this.comptabilite = comptabilite;
@@ -72,6 +75,7 @@ public class ComptaBankController {
         this.guard = guard;
         this.csv = csv;
         this.reglages = reglages;
+        this.ouvertures = ouvertures;
     }
 
     // -------------------------------------------------------------- banque
@@ -374,7 +378,8 @@ public class ComptaBankController {
 
         byte[] fichier = export.classeur(club, exercice,
                 comptabilite.livre(club.getId(), exercice),
-                banque.lignes(club.getId(), exercice));
+                banque.lignes(club.getId(), exercice),
+                ouvertures.soldes(club.getId(), exercice));
 
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(
@@ -407,6 +412,7 @@ public class ComptaBankController {
         model.addAttribute("depenses", comptabilite.parRubrique(mouvements,
                 fr.clubsportif.presences.domain.CashDirection.DEPENSE));
         model.addAttribute("editeLe", LocalDate.now());
+        model.addAttribute("soldes", ouvertures.soldes(club.getId(), exercice));
         return "compta/exercice";
     }
 
