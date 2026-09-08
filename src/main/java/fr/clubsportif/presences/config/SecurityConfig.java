@@ -59,7 +59,13 @@ public class SecurityConfig {
                                 "/sw.js",
                                 "/hors-ligne",
                                 "/favicon.ico",
-                                "/error"
+                                "/error",
+                                // Le formulaire de sondage a lien public. Le
+                                // jeton EST l'autorisation : long, tire au
+                                // hasard, et porte par l'adresse. Exiger un
+                                // compte ici reviendrait a ne plus pouvoir
+                                // interroger les parents, qui n'en ont pas.
+                                "/s/**"
                         ).permitAll()
                         .requestMatchers("/admin/systeme/**").hasRole("SYSADMIN")
                         .requestMatchers("/admin/**").hasAnyRole("CLUB_ADMIN", "SYSADMIN")
@@ -69,6 +75,11 @@ public class SecurityConfig {
                         // dans le controleur — une URL ne sait pas de quel club
                         // on parle.
                         .requestMatchers("/compta/**").hasAnyRole("CLUB_ADMIN", "SYSADMIN")
+                        // ECRIRE un sondage est un travail de gestion.
+                        // REPONDRE ne l'est pas : le formulaire vit sous
+                        // /repondre et /s, hors de cette regle, et reste ouvert
+                        // a toute personne connectee ou au porteur du lien.
+                        .requestMatchers("/sondages/**").hasAnyRole("CLUB_ADMIN", "SYSADMIN")
                         .anyRequest().authenticated()
                 )
                 .formLogin(form -> form

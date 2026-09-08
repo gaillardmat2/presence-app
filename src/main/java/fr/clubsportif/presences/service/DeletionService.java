@@ -294,6 +294,14 @@ public class DeletionService {
         for (String suppression : List.of(
                 "delete from student_attendance",
                 "delete from monitor_attendance",
+                // Les sondages, enfants avant parents. La cascade suffirait,
+                // mais elle rendrait la liste incomplete a la lecture — et
+                // c'est cette liste qu'on relit pour savoir ce qui est efface.
+                "delete from survey_answer",
+                "delete from survey_response",
+                "delete from survey_participation",
+                "delete from survey_question",
+                "delete from survey",
                 // Le vu de chacun avant les alertes : il les reference.
                 "delete from alert_popup_seen",
                 "delete from alert",

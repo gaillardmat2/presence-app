@@ -645,6 +645,7 @@
         <li><a href="#registre">Consulter le registre</a></li>
         <li><a href="#statistiques">Les statistiques</a></li>
         <li><a href="#admin">L'administration</a></li>
+        <li><a href="#sondages">Les sondages</a></li>
         <li><a href="#comptabilite">La comptabilit&eacute;</a></li>
         <li><a href="#limites">Limites du prototype</a></li>
       </ol>
@@ -1785,6 +1786,79 @@
           <span class="label">Les mutualit&eacute;s ne sont enregistr&eacute;es nulle part</span>
           <p>Le nom d'une mutualit&eacute; sert &agrave; <strong>lire</strong> une ligne de banque, le temps de la lire. Aucune mutualit&eacute; n'est rattach&eacute;e &agrave; une personne ni inscrite sur sa fiche&nbsp;: l'affiliation &agrave; une mutualit&eacute; est une donn&eacute;e de sant&eacute;, et n'a pas sa place dans un logiciel de club. L'application conna&icirc;t les mutualit&eacute;s belges courantes&nbsp;; si l'une manque, ajoutez-la sur la fiche du club (Administration &rarr; Clubs), une par ligne.</p>
         </div>
+      </section>
+
+      <section id="sondages">
+        <h2 class="section">Les sondages</h2>
+        <p class="section-note">Module <code>Sondages</code> — r&eacute;serv&eacute; aux g&eacute;rants de club et aux administrateurs syst&egrave;me.</p>
+
+        <p>
+          Un troisi&egrave;me module, &agrave; c&ocirc;t&eacute; des pr&eacute;sences et de la comptabilit&eacute;. Il fait ce que font
+          Google&nbsp;Forms ou Microsoft&nbsp;Forms&nbsp;: un formulaire, un lien, des r&eacute;ponses, une
+          synth&egrave;se. La diff&eacute;rence est qu'il conna&icirc;t d&eacute;j&agrave; vos clubs et vos moniteurs.
+        </p>
+
+        <div class="callout attention">
+          <span class="label">&Eacute;crire un sondage et y r&eacute;pondre ne demandent pas les m&ecirc;mes droits</span>
+          <p><strong>&Eacute;crire</strong> est un travail de gestion&nbsp;: seuls les g&eacute;rants de club et les administrateurs syst&egrave;me entrent dans le module. <strong>R&eacute;pondre</strong> ne l'est pas&nbsp;: un sondage interne s'ouvre &agrave; toute personne connect&eacute;e, un sondage public &agrave; qui re&ccedil;oit le lien, m&ecirc;me sans compte.</p>
+        </div>
+
+        <h3>&Eacute;crire le formulaire</h3>
+        <p>
+          On commence par la fiche&nbsp;: un titre, une description, et deux d&eacute;cisions qui comptent —
+          <strong>qui peut r&eacute;pondre</strong> et <strong>sous quel nom</strong>. Des dates d'ouverture et
+          de cl&ocirc;ture peuvent &ecirc;tre pos&eacute;es&nbsp;; laiss&eacute;es vides, le sondage s'ouvre et se ferme &agrave; la main.
+        </p>
+        <p>
+          Viennent ensuite les questions, ajout&eacute;es une par une, dans huit formes&nbsp;: texte court,
+          texte long, choix unique, choix multiple, liste d&eacute;roulante, nombre, date, oui/non. Chacune
+          peut porter une pr&eacute;cision affich&eacute;e en petit, et &ecirc;tre marqu&eacute;e obligatoire. Les fl&egrave;ches
+          r&eacute;ordonnent.
+        </p>
+
+        <div class="callout">
+          <span class="label">Un brouillon se modifie, un sondage ouvert non</span>
+          <p>Tant que le sondage est un <strong>brouillon</strong>, tout bouge. Une fois <strong>ouvert</strong>, ses questions sont fig&eacute;es&nbsp;: changer l'intitul&eacute; d'une question sous des r&eacute;ponses d&eacute;j&agrave; donn&eacute;es rendrait le r&eacute;sultat faux sans que rien ne le montre. On peut le remettre en brouillon tant qu'aucune r&eacute;ponse n'est arriv&eacute;e.</p>
+        </div>
+
+        <h3>Diffuser</h3>
+        <p>
+          Un sondage <strong>interne</strong> se partage par son adresse <code>/repondre/&lt;num&eacute;ro&gt;</code>&nbsp;:
+          la personne doit &ecirc;tre connect&eacute;e, et ne peut r&eacute;pondre qu'une fois. Un sondage
+          <strong>public</strong> re&ccedil;oit un lien long et tir&eacute; au hasard, <code>/s/&lt;jeton&gt;</code>&nbsp;: c'est
+          lui, et rien d'autre, qui donne acc&egrave;s au formulaire. Partagez-le &agrave; qui doit r&eacute;pondre, et
+          pas au-del&agrave;. Il ne change jamais, pour qu'un lien d&eacute;j&agrave; distribu&eacute; continue de fonctionner.
+        </p>
+
+        <h3>L'anonymat</h3>
+        <p>
+          Un sondage peut &ecirc;tre anonyme, et la promesse est annonc&eacute;e en t&ecirc;te du formulaire — dite
+          apr&egrave;s, elle ne servirait &agrave; rien&nbsp;: on ne r&eacute;pond pas la m&ecirc;me chose quand on se croit
+          reconnu.
+        </p>
+
+        <div class="callout attention">
+          <span class="label">Anonyme veut dire anonyme</span>
+          <p>Sur un sondage anonyme, <strong>aucun auteur n'est enregistr&eacute;</strong> avec les r&eacute;ponses. Ce n'est pas un masquage &agrave; l'&eacute;cran&nbsp;: il n'y a rien &agrave; d&eacute;masquer, ni par un &eacute;cran oubli&eacute;, ni par l'export, ni par un administrateur syst&egrave;me. Un sondage &agrave; lien public est de toute fa&ccedil;on anonyme&nbsp;: un lien ne sait pas qui le suit.</p>
+          <p>Et pourtant l'application sait <em>qu'</em>une personne a particip&eacute;, ce qui emp&ecirc;che une seconde r&eacute;ponse et permet de relancer ceux qui n'ont rien envoy&eacute;. Les deux informations sont enregistr&eacute;es <strong>s&eacute;par&eacute;ment</strong>, et rien ne permet de les rapprocher.</p>
+        </div>
+
+        <h3>Lire les r&eacute;sultats</h3>
+        <p>
+          Trois choses sur le m&ecirc;me &eacute;cran. Une <strong>synth&egrave;se</strong> par question&nbsp;: une barre par
+          proposition, avec le nombre et le pourcentage — y compris les propositions que personne
+          n'a choisies, parce qu'une r&eacute;ponse &agrave; z&eacute;ro est une information. Les questions libres
+          affichent leurs r&eacute;ponses en liste&nbsp;: compter les occurrences d'un texte libre donnerait
+          trente barres &agrave; une occurrence. Le <strong>d&eacute;tail</strong> ensuite, une ligne par r&eacute;ponse.
+          Et la liste de <strong>ceux qui n'ont pas encore r&eacute;pondu</strong>, pour les sondages
+          internes.
+        </p>
+        <p>
+          Le bouton <strong>Exporter (.xlsx)</strong> sort un classeur &agrave; deux onglets&nbsp;: « Synth&egrave;se »
+          pour lire, « R&eacute;ponses » pour travailler — une ligne par r&eacute;ponse, une colonne par question,
+          de quoi filtrer et croiser dans un tableur. Sur un sondage anonyme, la colonne
+          « R&eacute;pondant » n'existe pas&nbsp;: il n'y a rien &agrave; y &eacute;crire.
+        </p>
       </section>
 
       <section id="limites">

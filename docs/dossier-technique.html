@@ -598,7 +598,10 @@
           <code>V23__alerte_vue_par_personne.sql</code> crée <code>alert_popup_seen</code> ;
           <code>V24__cotisations.sql</code> ajoute <code>cash_entry.person_id</code> et
           <code>cash_entry.fee_season</code>, crée <code>fee_rate</code> et ajoute
-          <code>club.mutuelles</code>.</p>
+          <code>club.mutuelles</code> ;
+          <code>V25__sondages.sql</code> crée <code>survey</code>,
+          <code>survey_question</code>, <code>survey_response</code>,
+          <code>survey_answer</code> et <code>survey_participation</code>.</p>
           <p>Une règle apprise en chemin : une colonne obligatoire s'ajoute <strong>avec une valeur par défaut</strong>. Sans défaut, la restauration d'une sauvegarde prise avant la migration devient impossible — c'est exactement le cas que <code>RestoreService</code> refuse.</p>
         </div>
 
@@ -1398,6 +1401,74 @@
       </section>
 
       <section id="securite">
+        <h2 class="section">Le module Sondages</h2>
+        <p class="section-note">Un formulaire, un lien, des réponses. Trois décisions le structurent.</p>
+
+        <p>
+          <strong>L'anonymat est une propriété du stockage.</strong> Sur un sondage anonyme,
+          <code>survey_response.monitor_id</code> reste vide&nbsp;: il n'y a rien à démasquer, ni par
+          un écran oublié, ni par l'export, ni par une requête en base. C'est la seule façon de tenir
+          la promesse faite en tête du formulaire, et c'est aussi ce qui rend les réponses
+          utilisables — on ne dit pas la même chose quand on se croit reconnu. La question « ce
+          sondage est-il anonyme&nbsp;? » a une seule réponse dans le code,
+          <code>Survey.isReellementAnonyme()</code>&nbsp;: elle se pose à l'enregistrement, à
+          l'affichage et à l'export, et trois implémentations auraient fini par diverger sur celle
+          qui compte.
+        </p>
+
+        <p>
+          <strong>La participation est enregistrée à part.</strong> Deux exigences en apparence
+          contradictoires&nbsp;: ne pas savoir qui a répondu quoi, et empêcher une seconde réponse.
+          <code>survey_participation</code> dit uniquement <em>qu'</em>une personne a participé, sans
+          aucun lien vers sa réponse. Les deux informations existent, et rien ne permet de les
+          rapprocher — ce qui permet aussi de lister ceux qui n'ont pas encore répondu, sur un
+          sondage anonyme. Elle est sauvegardée comme le reste&nbsp;: l'omettre au nom de l'anonymat
+          n'aurait rien protégé (il n'y a rien à y lire) et aurait rouvert, après restauration, des
+          sondages où chacun aurait pu répondre une seconde fois.
+        </p>
+
+        <p>
+          <strong>Écrire et répondre ne sont pas le même droit.</strong> <code>/sondages/**</code>
+          exige <code>CLUB_ADMIN</code> ou <code>SYSADMIN</code>. Les formulaires de réponse vivent
+          ailleurs, et volontairement&nbsp;: <code>/repondre/{id}</code> demande seulement d'être
+          connecté, <code>/s/{jeton}</code> rien du tout. Les placer sous <code>/sondages</code>
+          aurait fermé le formulaire à ceux à qui il est adressé, par une seule ligne de
+          configuration.
+        </p>
+
+        <div class="callout attention">
+          <span class="label">Le jeton public n'est pas une authentification</span>
+          <p>24 octets tirés d'un <code>SecureRandom</code>, encodés en base64url&nbsp;: c'est le lien, et rien d'autre, qui donne accès au formulaire. Un lien se transfère — un sondage public ne sait donc pas qui répond, ne peut pas empêcher deux réponses de la même personne, et <em>ne peut pas être nominatif</em>. Le jeton ne change jamais une fois créé, pour qu'un lien déjà distribué continue de fonctionner ; repasser un sondage en interne ne l'efface pas non plus, <code>parJeton()</code> refusant déjà tout ce qui n'est pas public.</p>
+        </div>
+
+        <p>
+          Deux verrous complètent l'ensemble. Les questions se figent dès que le sondage quitte le
+          brouillon&nbsp;: changer un intitulé sous des réponses déjà données rendrait le résultat
+          faux sans que rien ne le montre. Et rien de ce qui arrive du formulaire n'est pris pour
+          argent comptant&nbsp;: une valeur cochée est confrontée aux propositions de la question, un
+          nombre doit être un nombre, une date une date. Sans ce contrôle, une requête fabriquée à la
+          main écrirait n'importe quel texte dans les résultats — et un résultat faux se lit comme un
+          résultat.
+        </p>
+
+        <p>
+          Deux choix de stockage, assumés. Les propositions d'une question sont du texte, une par
+          ligne, et une réponse à choix multiple aussi&nbsp;: une table de valeurs aurait été plus
+          propre en théorie, mais une réponse ne se relit jamais qu'entière, et un sondage de trente
+          questions serait devenu trente jointures. Les réponses d'un sondage se lisent
+          <em>d'un coup</em> (<code>SurveyAnswerRepository.ofSurvey</code>) puis se regroupent en
+          mémoire&nbsp;: une par une, trente questions et cent réponses feraient trois mille requêtes.
+        </p>
+
+        <p>
+          Ajouter un module se fait dans <code>AppModule</code> et nulle part ailleurs. L'en-tête
+          boucle sur <code>me.modules</code>, le module affiché se déduit du chemin d'accueil déclaré
+          par chaque module (<code>GlobalModelAdvice.moduleDeLAdresse</code>), et le choix d'entrée
+          lit la même liste. Aucune de ces trois choses n'énumère les modules&nbsp;: c'est la leçon du
+          bouton d'administration, invisible depuis la comptabilité pendant deux livraisons parce
+          qu'une condition nommait les écrans à fuir.
+        </p>
+
         <h2 class="section">Sécurité et rôles</h2>
         <p class="section-note">Authentification par formulaire, autorisation centralisée dans <code>AccessGuard</code>.</p>
 

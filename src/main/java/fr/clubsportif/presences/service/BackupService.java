@@ -88,6 +88,18 @@ public class BackupService {
             "training_session",
             "student_attendance",
             "monitor_attendance",
+            // Les sondages. Parents avant enfants, et apres club et monitor.
+            //
+            // survey_participation est sauvegardee comme le reste : elle ne dit
+            // QUE « cette personne a participe », sans lien vers sa reponse.
+            // L'omettre pour « proteger l'anonymat » n'aurait rien protege — il
+            // n'y a rien a y lire — et aurait rouvert, apres restauration, des
+            // sondages ou chacun aurait pu repondre une seconde fois.
+            "survey",
+            "survey_question",
+            "survey_response",
+            "survey_answer",
+            "survey_participation",
             "alert",
             // Le vu de chacun, apres alert et monitor : il les reference.
             "alert_popup_seen",

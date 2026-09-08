@@ -1,6 +1,7 @@
 package fr.clubsportif.presences.web;
 
 import fr.clubsportif.presences.domain.Alert;
+import fr.clubsportif.presences.domain.AppModule;
 import fr.clubsportif.presences.domain.Monitor;
 import fr.clubsportif.presences.security.AccountChangeFilter;
 import fr.clubsportif.presences.security.AccessGuard;
@@ -95,13 +96,16 @@ public class GlobalModelAdvice {
 
         // Module ouvert, lu sur l'adresse plutot que sur le compte : c'est la
         // page affichee qui fait foi, pas le dernier choix enregistre.
-        boolean compta = isComptaSide(request);
-        model.addAttribute("comptaSide", compta);
+        AppModule courant = moduleDeLAdresse(request);
+        model.addAttribute("moduleCourant", courant);
+        model.addAttribute("moduleCourantLabel", courant.getLabel().toUpperCase(java.util.Locale.FRENCH));
+        model.addAttribute("comptaSide", courant == AppModule.COMPTABILITE);
 
         // Ou revenir apres avoir change de club : la ou l'on etait. Calcule ici
         // plutot qu'en trois conditions imbriquees dans le gabarit — un
         // ternaire de trop y a deja coute une erreur 500.
-        model.addAttribute("retourCourant", compta ? "/compta" : isAdminSide(request) ? "/admin" : "/");
+        model.addAttribute("retourCourant",
+                isAdminSide(request) ? "/admin" : courant.getHome());
 
         // Le bouton d'administration, decide ici de bout en bout.
         remplirBoutonAdmin(model, principal.get(), request);
@@ -157,13 +161,14 @@ public class GlobalModelAdvice {
         String libelle = "Administration";
 
         if (isAdminSide(request)) {
-            fr.clubsportif.presences.domain.AppModule retour = me.getActiveModule();
-            boolean versCompta = retour == fr.clubsportif.presences.domain.AppModule.COMPTABILITE;
-            lien = versCompta ? "/compta" : "/";
-            libelle = versCompta ? "Comptabilité" : "Vue moniteur";
+            AppModule retour = me.getActiveModule();
+            boolean versPresences = retour == null || retour == AppModule.PRESENCES;
+            lien = versPresences ? "/" : retour.getHome();
+            libelle = versPresences ? "Vue moniteur" : retour.getLabel();
             // Un administrateur sans groupe n'a pas de vue moniteur : lui
-            // proposer d'y retourner l'enverrait sur un ecran vide.
-            visible = visible && (versCompta || me.getGroupId() != null);
+            // proposer d'y retourner l'enverrait sur un ecran vide. Les autres
+            // modules, eux, ont toujours quelque chose a montrer.
+            visible = visible && (!versPresences || me.getGroupId() != null);
         }
 
         model.addAttribute("adminVisible", visible);
@@ -181,6 +186,29 @@ public class GlobalModelAdvice {
     public static boolean isComptaSide(HttpServletRequest request) {
         String path = request.getServletPath();
         return path != null && path.startsWith("/compta");
+    }
+
+    /**
+     * Le module auquel appartient l'adresse affichee.
+     *
+     * <p>Deduit du chemin d'accueil declare par chaque module, et non d'une
+     * liste de {@code if} : ajouter un module se fait dans {@link AppModule} et
+     * nulle part ailleurs. Une enumeration ecrite ici serait condamnee a oublier
+     * le suivant — c'est exactement ce qui est arrive au bouton
+     * d'administration, invisible depuis la comptabilite pendant deux
+     * livraisons.</p>
+     */
+    public static AppModule moduleDeLAdresse(HttpServletRequest request) {
+        String path = request.getServletPath();
+        if (path != null) {
+            for (AppModule module : AppModule.values()) {
+                String accueil = module.getHome();
+                if (!"/".equals(accueil) && path.startsWith(accueil)) {
+                    return module;
+                }
+            }
+        }
+        return AppModule.PRESENCES;
     }
 
     /**

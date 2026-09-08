@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Onglets du module Sondages. Usage : th:replace="~{sondages/nav :: nav('liste')}" -->
+<nav th:fragment="nav(active)" class="admin-nav">
+    <a th:href="@{/sondages(club=${club.id})}"
+       th:classappend="${active == 'liste'} ? 'active' : ''">Mes sondages</a>
+    <a th:href="@{/sondages/nouveau(club=${club.id})}"
+       th:classappend="${active == 'nouveau'} ? 'active' : ''">Nouveau sondage</a>
+</nav>
+
+<!-- Le club, quand il y en a plusieurs. -->
+<form th:fragment="filtres(action)" method="get" th:action="${action}" class="stats-filters"
+      th:if="${plusieursClubs}">
+    <div class="field">
+        <label for="filtre-club">Club</label>
+        <select id="filtre-club" name="club" onchange="this.form.submit()">
+            <option th:each="c : ${clubs}" th:value="${c.id}" th:text="${c.displayName}"
+                    th:selected="${c.id == club.id}">Club</option>
+        </select>
+    </div>
+    <noscript><button class="btn btn-outline btn-sm" type="submit">Afficher</button></noscript>
+</form>
+
+</body>
+</html>

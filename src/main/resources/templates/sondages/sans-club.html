@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Sondages')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <div class="page-head">
+        <div>
+            <h1>Sondages</h1>
+            <div class="subtitle">Aucun club ne vous est accessible.</div>
+        </div>
+    </div>
+
+    <div class="card section">
+        <div class="card-body">
+            <p class="hint" style="margin: 0">
+                Les sondages appartiennent à un club, comme la comptabilité. Demandez à un
+                administrateur système de vous rattacher à un club comme gérant.
+            </p>
+        </div>
+    </div>
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

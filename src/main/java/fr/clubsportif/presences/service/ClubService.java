@@ -26,6 +26,7 @@ public class ClubService {
     private final TrainingSessionRepository sessionRepository;
     private final fr.clubsportif.presences.repository.CashEntryRepository cashEntryRepository;
     private final fr.clubsportif.presences.repository.FeeRateRepository feeRateRepository;
+    private final fr.clubsportif.presences.repository.SurveyRepository surveyRepository;
     private final AccessGuard guard;
 
     public ClubService(ClubRepository clubRepository,
@@ -35,6 +36,7 @@ public class ClubService {
                        TrainingSessionRepository sessionRepository,
                        fr.clubsportif.presences.repository.CashEntryRepository cashEntryRepository,
                        fr.clubsportif.presences.repository.FeeRateRepository feeRateRepository,
+                       fr.clubsportif.presences.repository.SurveyRepository surveyRepository,
                        AccessGuard guard) {
         this.clubRepository = clubRepository;
         this.groupRepository = groupRepository;
@@ -43,6 +45,7 @@ public class ClubService {
         this.sessionRepository = sessionRepository;
         this.cashEntryRepository = cashEntryRepository;
         this.feeRateRepository = feeRateRepository;
+        this.surveyRepository = surveyRepository;
         this.guard = guard;
     }
 
@@ -97,6 +100,13 @@ public class ClubService {
         if (feeRateRepository.countByClubId(club.getId()) > 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Ce club a un bareme de cotisations. Supprimez-le d'abord ou desactivez le club.");
+        }
+        // Les sondages appartiennent au club, comme le reste. Un sondage porte
+        // des reponses de gens qui ont pris le temps de repondre : on ne les
+        // efface pas en passant, par un bouton dont le libelle parle de club.
+        if (surveyRepository.countByClubId(club.getId()) > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Ce club a des sondages. Supprimez-les d'abord ou desactivez le club.");
         }
         clubRepository.delete(club);
     }

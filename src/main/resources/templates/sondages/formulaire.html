@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Sondage')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{sondages/nav :: nav('nouveau')}"></nav>
+
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${club.displayName}">Club</div>
+            <h1 th:if="${sondage == null}">Nouveau sondage</h1>
+            <h1 th:unless="${sondage == null}">Modifier le sondage</h1>
+            <div class="subtitle">
+                Le titre et la description sont ce que le répondant lit en premier.
+            </div>
+        </div>
+    </div>
+
+    <form method="post" th:action="@{/sondages/enregistrer}">
+        <input type="hidden" name="club" th:value="${club.id}">
+        <input type="hidden" name="id" th:if="${sondage != null}" th:value="${sondage.id}">
+
+        <div class="card section">
+            <div class="card-body form-grid">
+                <div class="field full">
+                    <label for="titre">Titre</label>
+                    <input id="titre" name="titre" maxlength="160" required
+                           th:value="${sondage != null} ? ${sondage.title} : ''"
+                           placeholder="Stage de Pâques 2026 — inscription">
+                </div>
+                <div class="field full">
+                    <label for="description">Description</label>
+                    <textarea id="description" name="description" rows="3" maxlength="2000"
+                              th:text="${sondage != null} ? ${sondage.description} : ''"
+                              placeholder="Ce que le répondant doit savoir avant de commencer."></textarea>
+                </div>
+                <div class="field">
+                    <label for="ouvertureLe">Ouvre le</label>
+                    <input id="ouvertureLe" name="ouvertureLe" type="date"
+                           th:value="${sondage != null and sondage.opensOn != null} ? ${sondage.opensOn} : ''">
+                    <span class="hint">Vide : dès l'ouverture.</span>
+                </div>
+                <div class="field">
+                    <label for="clotureLe">Ferme le</label>
+                    <input id="clotureLe" name="clotureLe" type="date"
+                           th:value="${sondage != null and sondage.closesOn != null} ? ${sondage.closesOn} : ''">
+                    <span class="hint">Vide : jusqu'à fermeture manuelle.</span>
+                </div>
+            </div>
+        </div>
+
+        <!--
+          Qui répond, et sous quel nom. Ces deux choix se figent dès la première
+          réponse : les changer ensuite mélangerait dans un même résultat deux
+          promesses différentes.
+        -->
+        <div class="card section">
+            <div class="card-head">Qui peut répondre</div>
+            <div class="card-body">
+                <div class="field" th:each="a : ${audiences}">
+                    <label>
+                        <input type="radio" name="audience" th:value="${a.name()}"
+                               th:checked="${(sondage == null and a.name() == 'CONNECTES')
+                                             or (sondage != null and a == sondage.audience)}">
+                        <strong th:text="${a.label}">Public</strong>
+                    </label>
+                    <span class="hint" th:text="${a.description}">Description</span>
+                </div>
+
+                <div class="field section">
+                    <label>
+                        <input type="checkbox" name="anonyme" value="true"
+                               th:checked="${sondage != null and sondage.anonymous}">
+                        Réponses anonymes
+                    </label>
+                    <span class="hint">
+                        Aucun auteur n'est enregistré sur les réponses : il n'y a rien à démasquer,
+                        pas même pour un administrateur. Un sondage à lien public est de toute façon
+                        anonyme — un lien ne sait pas qui le suit.
+                    </span>
+                </div>
+
+                <p class="hint" th:if="${sondage != null and sondage.status.name() != 'BROUILLON'}"
+                   style="margin: 12px 0 0">
+                    Ce sondage n'est plus un brouillon. Le titre, la description et les dates restent
+                    modifiables ; le public et l'anonymat se figent dès la première réponse.
+                </p>
+            </div>
+        </div>
+
+        <div class="form-actions section">
+            <button class="btn btn-accent" type="submit">Enregistrer</button>
+            <a class="btn btn-ghost" th:href="@{/sondages(club=${club.id})}">Annuler</a>
+        </div>
+    </form>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

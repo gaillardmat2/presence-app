@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Sondages')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{sondages/nav :: nav('liste')}"></nav>
+
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${club.displayName}">Club</div>
+            <h1>Sondages</h1>
+            <div class="subtitle">
+                Des questionnaires à envoyer aux membres, aux parents ou à l'équipe.
+            </div>
+        </div>
+        <div class="page-actions">
+            <a class="btn btn-accent" th:href="@{/sondages/nouveau(club=${club.id})}">Nouveau sondage</a>
+        </div>
+    </div>
+
+    <form th:replace="~{sondages/nav :: filtres('/sondages')}"></form>
+
+    <div class="empty" th:if="${sondages.isEmpty()}">
+        Aucun sondage pour ce club. Le premier se crée en une minute : un titre, quelques questions,
+        et un lien à partager.
+    </div>
+
+    <div class="table-wrap" th:unless="${sondages.isEmpty()}">
+        <table>
+            <thead>
+            <tr>
+                <th>Sondage</th>
+                <th>État</th>
+                <th>Public</th>
+                <th style="text-align: right">Réponses</th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="c : ${sondages}">
+                <td>
+                    <a th:href="@{'/sondages/' + ${c.sondage.id}}" th:text="${c.sondage.title}">Titre</a>
+                    <div class="hint" th:if="${c.sondage.closesOn != null}"
+                         th:text="|jusqu'au ${#temporals.format(c.sondage.closesOn, 'dd/MM/yyyy')}|">
+                        jusqu'au 30/06/2026
+                    </div>
+                </td>
+                <td>
+                    <span class="pill" th:if="${c.sondage.status.name() == 'OUVERT'}">Ouvert</span>
+                    <span class="pill pill-muted" th:if="${c.sondage.status.name() == 'BROUILLON'}">Brouillon</span>
+                    <span class="pill pill-warn" th:if="${c.sondage.status.name() == 'FERME'}">Fermé</span>
+                    <span class="pill pill-warn" th:if="${c.sondage.echu}"
+                          title="La date limite est passée">échu</span>
+                </td>
+                <td>
+                    <span th:text="${c.sondage.audience.label}">Lien public</span>
+                    <span class="pill" th:if="${c.sondage.reellementAnonyme}">anonyme</span>
+                </td>
+                <td class="num" style="text-align: right" th:text="${c.reponses}">0</td>
+                <td class="actions">
+                    <a class="btn btn-outline btn-sm"
+                       th:href="@{'/sondages/' + ${c.sondage.id} + '/resultats'}">Résultats</a>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card section">
+        <div class="card-body">
+            <p class="hint" style="margin: 0">
+                Écrire un sondage est réservé aux gérants de club et aux administrateurs système.
+                Y répondre ne l'est pas : un sondage interne s'ouvre à toute personne connectée,
+                un sondage public à qui reçoit le lien.
+            </p>
+        </div>
+    </div>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

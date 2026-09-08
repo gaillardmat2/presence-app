@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Résultats')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{sondages/nav :: nav('liste')}"></nav>
+
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${club.displayName}">Club</div>
+            <h1 th:text="${sondage.title}">Titre</h1>
+            <div class="subtitle">
+                <span th:text="${resultats.nombre}">0</span> réponse(s)<span
+                    th:if="${sondage.reellementAnonyme}"> — sondage anonyme</span>.
+            </div>
+        </div>
+        <div class="page-actions">
+            <a class="btn btn-outline" th:href="@{'/sondages/' + ${sondage.id} + '/resultats.xlsx'}">Exporter (.xlsx)</a>
+            <a class="btn btn-ghost" th:href="@{'/sondages/' + ${sondage.id}}">Le sondage</a>
+        </div>
+    </div>
+
+    <div class="empty" th:if="${resultats.nombre == 0}">
+        Aucune réponse pour l'instant.
+    </div>
+
+    <!-- La synthèse, question par question. -->
+    <div class="card section" th:each="s : ${resultats.syntheses}" th:if="${resultats.nombre > 0}">
+        <div class="card-head">
+            <span th:text="${s.question.position} + '. ' + ${s.question.label}">1. Question</span>
+        </div>
+        <div class="card-body">
+
+            <!--
+              Une barre par proposition, y compris à zéro : une réponse que
+              personne n'a choisie est une information, et son absence du
+              graphique se lirait comme un oubli.
+            -->
+            <div th:if="${s.comptable}">
+                <div class="sondage-barre" th:each="c : ${s.comptes}">
+                    <div class="sondage-barre-tete">
+                        <span th:text="${c.valeur}">Proposition</span>
+                        <span class="num">
+                            <span th:text="${c.combien}">0</span>
+                            (<span th:text="${c.pourcent}">0</span>&nbsp;%)
+                        </span>
+                    </div>
+                    <div class="sondage-jauge">
+                        <div class="sondage-jauge-part" th:style="'width:' + ${c.pourcent} + '%'"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div th:unless="${s.comptable}">
+                <div class="empty" th:if="${s.textes.isEmpty()}">Aucune réponse à cette question.</div>
+                <ul class="plain" th:unless="${s.textes.isEmpty()}">
+                    <li th:each="t : ${s.textes}" th:text="${t}">Réponse libre</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Le détail, une ligne par réponse. -->
+    <div class="card section" th:if="${resultats.nombre > 0}">
+        <div class="card-head">Réponse par réponse</div>
+        <div class="card-body">
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Envoyée le</th>
+                        <th th:unless="${sondage.reellementAnonyme}">Répondant</th>
+                        <th th:each="q : ${resultats.questions}" th:text="${q.label}">Question</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="r : ${resultats.reponses}">
+                        <td th:text="${#temporals.format(r.submittedAt, 'dd/MM/yyyy HH:mm')}">01/01/2026 10:00</td>
+                        <td th:unless="${sondage.reellementAnonyme}"
+                            th:text="${r.monitor != null} ? ${r.monitor.fullName} : '—'">Nom</td>
+                        <td th:each="q : ${resultats.questions}"
+                            th:text="${resultats.valeur(r.id, q.id)}">Réponse</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="hint" style="margin: 12px 0 0" th:if="${sondage.reellementAnonyme}">
+                Il n'y a pas de colonne « répondant », et il n'y en aura jamais : sur un sondage
+                anonyme, aucun auteur n'est enregistré. Ce n'est pas un masquage à l'affichage.
+            </p>
+        </div>
+    </div>
+
+    <!--
+      Qui n'a pas répondu. Possible même sur un sondage anonyme, parce que la
+      participation est enregistrée séparément de la réponse.
+    -->
+    <div class="card section" th:if="${!resultats.nonRepondants.isEmpty()}">
+        <div class="card-head">
+            N'ont pas encore répondu (<span th:text="${resultats.nonRepondants.size()}">3</span>)
+        </div>
+        <div class="card-body">
+            <ul class="plain">
+                <li th:each="m : ${resultats.nonRepondants}" th:text="${m.fullName}">Nom</li>
+            </ul>
+            <p class="hint" style="margin: 12px 0 0" th:if="${sondage.reellementAnonyme}">
+                Cette liste existe sans rompre l'anonymat : l'application enregistre <em>qu'</em>une
+                personne a participé, sans aucun lien vers sa réponse. Les deux informations
+                existent, et rien ne permet de les rapprocher.
+            </p>
+        </div>
+    </div>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

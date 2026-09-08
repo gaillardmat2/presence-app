@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Questions')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{sondages/nav :: nav('liste')}"></nav>
+
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${club.displayName}">Club</div>
+            <h1 th:text="${sondage.title}">Titre</h1>
+            <div class="subtitle" th:text="${sondage.description}">Description</div>
+        </div>
+        <div class="page-actions">
+            <a class="btn btn-outline" th:href="@{'/sondages/' + ${sondage.id} + '/modifier'}">Modifier la fiche</a>
+            <a class="btn btn-ghost" th:href="@{'/sondages/' + ${sondage.id} + '/resultats'}">Résultats</a>
+        </div>
+    </div>
+
+    <!-- L'état, et le lien à partager quand il y en a un. -->
+    <div class="card section">
+        <div class="card-head">État</div>
+        <div class="card-body">
+            <div class="contact-box">
+                <div class="contact-row">
+                    <span class="contact-label">Statut</span>
+                    <span th:text="${sondage.status.label}">Brouillon</span>
+                </div>
+                <div class="contact-row">
+                    <span class="contact-label">Public</span>
+                    <span th:text="${sondage.audience.label}">Moniteurs connectés</span>
+                </div>
+                <div class="contact-row">
+                    <span class="contact-label">Anonymat</span>
+                    <span th:text="${sondage.reellementAnonyme} ? 'Réponses anonymes' : 'Réponses nominatives'">Anonyme</span>
+                </div>
+                <div class="contact-row">
+                    <span class="contact-label">Réponses</span>
+                    <span th:text="${reponses}">0</span>
+                </div>
+            </div>
+
+            <p class="hint" style="margin: 12px 0 0" th:text="${sondage.status.description}">Description</p>
+
+            <!--
+              Le lien à partager. Il est long et tiré au hasard : c'est lui, et
+              rien d'autre, qui donne accès au formulaire.
+            -->
+            <div class="contact-box section" th:if="${sondage.publicToken != null}">
+                <div class="contact-row">
+                    <span class="contact-label">Lien public</span>
+                    <code th:text="|/s/${sondage.publicToken}|">/s/xxx</code>
+                </div>
+            </div>
+            <p class="hint" th:if="${sondage.publicToken != null}" style="margin: 8px 0 0">
+                Ce lien donne accès au formulaire sans compte : partagez-le à qui doit répondre,
+                et pas au-delà. Il ne change pas, pour qu'un lien déjà distribué continue de marcher.
+            </p>
+
+            <!-- Sondage interne : le lien pour les personnes connectées. -->
+            <div class="contact-box section" th:unless="${sondage.publicToken != null}">
+                <div class="contact-row">
+                    <span class="contact-label">Lien interne</span>
+                    <code th:text="|/repondre/${sondage.id}|">/repondre/1</code>
+                </div>
+            </div>
+
+            <div class="form-actions section">
+                <form method="post" th:action="@{'/sondages/' + ${sondage.id} + '/etat'}" class="inline"
+                      th:if="${sondage.status.name() != 'OUVERT'}">
+                    <input type="hidden" name="statut" value="OUVERT">
+                    <button class="btn btn-accent" type="submit">Ouvrir aux réponses</button>
+                </form>
+                <form method="post" th:action="@{'/sondages/' + ${sondage.id} + '/etat'}" class="inline"
+                      th:if="${sondage.status.name() == 'OUVERT'}">
+                    <input type="hidden" name="statut" value="FERME">
+                    <button class="btn btn-outline" type="submit">Fermer</button>
+                </form>
+                <form method="post" th:action="@{'/sondages/' + ${sondage.id} + '/etat'}" class="inline"
+                      th:if="${sondage.status.name() != 'BROUILLON' and reponses == 0}">
+                    <input type="hidden" name="statut" value="BROUILLON">
+                    <button class="btn btn-ghost" type="submit">Remettre en brouillon</button>
+                </form>
+                <form method="post" th:action="@{'/sondages/' + ${sondage.id} + '/supprimer'}" class="inline"
+                      data-confirmer="Supprimer ce sondage et toutes ses réponses ?">
+                    <button class="btn btn-ghost" type="submit">Supprimer</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="card section">
+        <div class="card-head">Les questions</div>
+        <div class="card-body">
+            <div class="empty" th:if="${questions.isEmpty()}">
+                Aucune question. Un sondage sans question n'a rien à demander, et ne peut pas s'ouvrir.
+            </div>
+
+            <div class="table-wrap" th:unless="${questions.isEmpty()}">
+                <table>
+                    <thead>
+                    <tr>
+                        <th style="width: 3em">N°</th>
+                        <th>Question</th>
+                        <th>Type</th>
+                        <th></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="q : ${questions}">
+                        <td th:text="${q.position}">1</td>
+                        <td>
+                            <span th:text="${q.label}">Intitulé</span>
+                            <span class="pill pill-warn" th:if="${q.required}">obligatoire</span>
+                            <div class="hint" th:if="${q.help != null}" th:text="${q.help}">Aide</div>
+                            <div class="hint" th:if="${q.type.avecChoix}"
+                                 th:text="${#strings.listJoin(q.choixListe, ' · ')}">A · B · C</div>
+                        </td>
+                        <td th:text="${q.type.label}">Choix unique</td>
+                        <td class="actions">
+                            <form method="post" class="inline"
+                                  th:if="${sondage.modifiable}"
+                                  th:action="@{'/sondages/' + ${sondage.id} + '/questions/' + ${q.id} + '/deplacer'}">
+                                <input type="hidden" name="sens" value="haut">
+                                <button class="btn btn-ghost btn-sm" type="submit" title="Monter">↑</button>
+                            </form>
+                            <form method="post" class="inline"
+                                  th:if="${sondage.modifiable}"
+                                  th:action="@{'/sondages/' + ${sondage.id} + '/questions/' + ${q.id} + '/deplacer'}">
+                                <input type="hidden" name="sens" value="bas">
+                                <button class="btn btn-ghost btn-sm" type="submit" title="Descendre">↓</button>
+                            </form>
+                            <form method="post" class="inline"
+                                  th:if="${sondage.modifiable}"
+                                  th:action="@{'/sondages/' + ${sondage.id} + '/questions/' + ${q.id} + '/supprimer'}">
+                                <button class="btn btn-outline btn-sm" type="submit">Supprimer</button>
+                            </form>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <p class="hint" th:unless="${sondage.modifiable}" style="margin: 14px 0 0">
+                Ce sondage n'est plus un brouillon : ses questions ne bougent plus. Changer un
+                intitulé maintenant rendrait incomparables les réponses déjà données, sans que rien
+                ne le signale à la lecture des résultats.
+            </p>
+        </div>
+    </div>
+
+    <div class="card section" th:if="${sondage.modifiable}">
+        <div class="card-head">Ajouter une question</div>
+        <div class="card-body">
+            <form method="post" th:action="@{'/sondages/' + ${sondage.id} + '/questions'}" class="form-grid">
+                <div class="field full">
+                    <label for="intitule">Intitulé</label>
+                    <input id="intitule" name="intitule" maxlength="300" required
+                           placeholder="Votre enfant participera-t-il au stage ?">
+                </div>
+                <div class="field">
+                    <label for="type">Type</label>
+                    <select id="type" name="type">
+                        <option th:each="t : ${types}" th:value="${t.name()}" th:text="${t.label}">Texte court</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="obligatoire">Obligatoire</label>
+                    <label>
+                        <input id="obligatoire" type="checkbox" name="obligatoire" value="true">
+                        Une réponse est exigée
+                    </label>
+                </div>
+                <div class="field full">
+                    <label for="aide">Précision (facultative)</label>
+                    <input id="aide" name="aide" maxlength="500"
+                           placeholder="Affichée sous la question, en petit.">
+                </div>
+                <div class="field full">
+                    <label for="propositions">Propositions</label>
+                    <textarea id="propositions" name="propositions" rows="4" maxlength="2000"
+                              placeholder="Une par ligne. Uniquement pour les questions à choix."></textarea>
+                    <span class="hint">
+                        Nécessaire pour « choix unique », « choix multiple » et « liste déroulante » :
+                        au moins deux lignes. Ignoré pour les autres types.
+                    </span>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-accent" type="submit">Ajouter</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

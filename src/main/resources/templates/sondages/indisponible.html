@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Sondage')}"></head>
+<body>
+
+<header class="topbar">
+    <span class="brand">
+        <span class="brand-mark">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#0d1117" stroke-width="3"
+                 stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>
+        </span>
+        <span class="brand-name">SONDAGE</span>
+    </span>
+</header>
+
+<main class="container">
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${sondage.club.displayName}">Club</div>
+            <h1 th:text="${sondage.title}">Titre</h1>
+        </div>
+    </div>
+
+    <!--
+      « Pas encore ouvert » et « terminé » ne se disent pas de la même façon :
+      la première invite à revenir, la seconde non. Les confondre en un seul
+      message ferait revenir des gens pour rien, ou partir des gens trop tôt.
+    -->
+    <div class="card section">
+        <div class="card-body">
+            <p style="margin: 0" th:if="${sondage.enAttente}">
+                Ce sondage n'est pas encore ouvert. Il le sera le
+                <strong th:text="${#temporals.format(sondage.opensOn, 'dd/MM/yyyy')}">01/03/2026</strong> —
+                revenez à cette date, le lien reste le même.
+            </p>
+            <p style="margin: 0" th:if="${sondage.echu}">
+                Ce sondage est terminé : la date limite du
+                <strong th:text="${#temporals.format(sondage.closesOn, 'dd/MM/yyyy')}">30/06/2026</strong>
+                est passée.
+            </p>
+            <p style="margin: 0"
+               th:unless="${sondage.enAttente or sondage.echu}">
+                Ce sondage n'accepte pas de réponse pour le moment.
+            </p>
+        </div>
+    </div>
+</main>
+
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

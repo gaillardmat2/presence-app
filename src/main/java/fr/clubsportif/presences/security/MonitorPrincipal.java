@@ -344,17 +344,25 @@ public class MonitorPrincipal implements UserDetails {
         ouverts.add(AppModule.PRESENCES);
         if (isAdminSomewhere()) {
             ouverts.add(AppModule.COMPTABILITE);
+            ouverts.add(AppModule.SONDAGES);
         }
         return ouverts;
     }
 
-    public boolean canUse(AppModule module) {
-        return module != null && getModules().contains(module);
+    /**
+     * Cette personne voit-elle plus d'un module ?
+     *
+     * <p>C'est la question que pose la barre de contexte, et elle se pose ainsi
+     * plutot qu'en nommant la comptabilite : un troisieme module est arrive, un
+     * quatrieme arrivera, et une condition qui les enumere finit toujours par en
+     * oublier un.</p>
+     */
+    public boolean isPlusieursModules() {
+        return getModules().size() > 1;
     }
 
-    /** La comptabilite est-elle ouverte a cette personne ? */
-    public boolean isComptabiliteOuverte() {
-        return isAdminSomewhere();
+    public boolean canUse(AppModule module) {
+        return module != null && getModules().contains(module);
     }
 
     /**

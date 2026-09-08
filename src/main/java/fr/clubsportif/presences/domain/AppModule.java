@@ -1,18 +1,24 @@
 package fr.clubsportif.presences.domain;
 
 /**
- * Les deux applications que ce logiciel abrite.
+ * Les applications que ce logiciel abrite.
  *
- * <p>Ce ne sont pas deux menus : ce sont deux metiers, avec deux publics. Le
- * moniteur ne connait que les presences ; le gerant tient aussi une
- * comptabilite, et les deux ne s'ouvrent pas le meme jour ni dans le meme etat
- * d'esprit. Les melanger dans une seule barre de navigation aurait donne un
- * menu que personne ne lit en entier.</p>
+ * <p>Ce ne sont pas des menus : ce sont des metiers, avec des publics
+ * differents. Le moniteur ne connait que les presences ; le gerant tient aussi
+ * une comptabilite et interroge ses membres, et ces choses ne s'ouvrent pas le
+ * meme jour ni dans le meme etat d'esprit. Les melanger dans une seule barre de
+ * navigation aurait donne un menu que personne ne lit en entier.</p>
+ *
+ * <p>Ajouter un module se fait ici et nulle part ailleurs : l'en-tete, le
+ * choix d'entree et la bascule lisent tous cette liste. Une condition qui
+ * enumererait les modules ailleurs serait condamnee a oublier le suivant — et
+ * c'est deja arrive une fois, au bouton d'administration.</p>
  */
 public enum AppModule {
 
     PRESENCES("Présences", "Appels, élèves, moniteurs, statistiques", "/"),
-    COMPTABILITE("Comptabilité", "Livre des recettes et dépenses, cotisations", "/compta");
+    COMPTABILITE("Comptabilité", "Livre des recettes et dépenses, cotisations", "/compta"),
+    SONDAGES("Sondages", "Questionnaires aux membres, aux parents, à l'équipe", "/sondages");
 
     private final String label;
     private final String description;

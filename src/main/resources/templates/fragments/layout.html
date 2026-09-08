@@ -36,7 +36,7 @@
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#0d1117" stroke-width="3"
                  stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>
         </span>
-        <span class="brand-name" th:text="${comptaSide} ? 'COMPTABILITÉ' : 'PRÉSENCES'">PRÉSENCES</span>
+        <span class="brand-name" th:text="${moduleCourantLabel} ?: 'PRÉSENCES'">PRÉSENCES</span>
     </a>
 
     <div class="topbar-context" th:if="${me != null}">
@@ -121,23 +121,24 @@
   club actif. La bascule moniteur / administration, elle, vit dans la barre du
   haut : elle change de vue, pas de contexte.
 -->
-<div class="context-bar" th:if="${me != null and (me.multiClub or me.comptabiliteOuverte)}">
+<div class="context-bar" th:if="${me != null and (me.multiClub or me.plusieursModules)}">
 
     <!--
-      Bascule entre les deux applications, pour qui gère un club. Deux boutons
-      plutôt qu'un : ici on ne bascule pas, on choisit — et le module ouvert
-      doit rester lisible sans avoir à déduire où l'on est de ce que propose
-      l'autre bouton.
+      Bascule entre les applications, pour qui gère un club. Un bouton par
+      module plutôt qu'une bascule à deux états : ici on ne bascule pas, on
+      choisit — et le module ouvert doit rester lisible sans avoir à le déduire
+      de ce que propose l'autre bouton.
+
+      La liste vient de me.modules, jamais écrite en dur : un module ajouté
+      apparaît ici sans qu'on ait à y penser. Le contraire a déjà coûté un
+      bouton d'administration invisible pendant deux livraisons.
 
       C'est un POST : le choix est enregistré sur le compte, pas seulement suivi.
     -->
-    <form class="module-switch" method="post" th:action="@{/module}" th:if="${me.comptabiliteOuverte}">
-        <button type="submit" name="module" value="PRESENCES"
-                th:classappend="${comptaSide} ? '' : 'active'"
-                title="Appels, élèves, statistiques">Présences</button>
-        <button type="submit" name="module" value="COMPTABILITE"
-                th:classappend="${comptaSide} ? 'active' : ''"
-                title="Livre des recettes et dépenses">Comptabilité</button>
+    <form class="module-switch" method="post" th:action="@{/module}" th:if="${me.plusieursModules}">
+        <button th:each="m : ${me.modules}" type="submit" name="module" th:value="${m.name()}"
+                th:classappend="${m == moduleCourant} ? 'active' : ''"
+                th:title="${m.description}" th:text="${m.label}">Module</button>
     </form>
 
     <!--

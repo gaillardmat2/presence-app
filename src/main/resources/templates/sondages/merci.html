@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Merci')}"></head>
+<body>
+
+<header class="topbar">
+    <span class="brand">
+        <span class="brand-mark">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#0d1117" stroke-width="3"
+                 stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>
+        </span>
+        <span class="brand-name">SONDAGE</span>
+    </span>
+</header>
+
+<main class="container">
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${sondage.club.displayName}">Club</div>
+            <h1 th:if="${dejaRepondu != null and dejaRepondu}">Vous avez déjà répondu</h1>
+            <h1 th:unless="${dejaRepondu != null and dejaRepondu}">Merci</h1>
+            <div class="subtitle" th:text="${sondage.title}">Titre</div>
+        </div>
+    </div>
+
+    <div class="card section">
+        <div class="card-body">
+            <p style="margin: 0" th:unless="${dejaRepondu != null and dejaRepondu}">
+                Vos réponses sont enregistrées.
+                <span th:if="${sondage.reellementAnonyme}">
+                    Elles ne portent aucun nom : personne, pas même un administrateur, ne peut
+                    les rattacher à vous.
+                </span>
+            </p>
+            <p style="margin: 0" th:if="${dejaRepondu != null and dejaRepondu}">
+                Une seule réponse par personne est acceptée pour ce sondage.
+                <span th:if="${sondage.reellementAnonyme}">
+                    L'application sait que vous avez participé, sans savoir ce que vous avez
+                    répondu : les deux informations sont enregistrées séparément.
+                </span>
+            </p>
+        </div>
+    </div>
+</main>
+
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>
