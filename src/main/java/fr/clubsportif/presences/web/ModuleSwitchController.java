@@ -37,14 +37,13 @@ public class ModuleSwitchController {
     }
 
     /**
-     * L'ecran de choix. Sans acces a la comptabilite, il n'y a rien a choisir :
-     * on entre directement dans les presences plutot que de montrer une porte
-     * unique.
+     * L'ecran de choix. Avec un seul module ouvert, il n'y a rien a choisir :
+     * on entre directement dedans plutot que de montrer une porte unique.
      */
     @GetMapping("/modules")
     public String choix(Model model) {
         MonitorPrincipal me = currentUser.requirePrincipal();
-        if (!me.isComptabiliteOuverte()) {
+        if (!me.isPlusieursModules()) {
             return "redirect:/";
         }
         model.addAttribute("modules", me.getModules());

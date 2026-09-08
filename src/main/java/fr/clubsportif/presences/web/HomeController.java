@@ -33,13 +33,17 @@ public class HomeController {
 
         // Le module est lu sur la fiche et non sur le principal : juste apres
         // une bascule, la session porte encore l'ancien choix.
-        if (me.isComptabiliteOuverte()) {
+        //
+        // La destination vient du module lui-meme (AppModule.getHome), et non
+        // d'un test par module : un troisieme est arrive, un quatrieme
+        // arrivera, et une liste ecrite ici finirait par en oublier un.
+        if (me.isPlusieursModules()) {
             AppModule module = monitor.getActiveModule();
-            if (module == AppModule.COMPTABILITE) {
-                return "redirect:/compta";
-            }
             if (module == null) {
                 return "redirect:/modules";
+            }
+            if (module != AppModule.PRESENCES) {
+                return "redirect:" + module.getHome();
             }
         }
 

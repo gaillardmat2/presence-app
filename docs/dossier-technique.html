@@ -2126,10 +2126,11 @@ mvn spring-boot:run
           <p>Le workflow GitHub Actions exécute <code>mvn -B clean verify</code> à chaque poussée et conserve le jar en artefact. C'est le filet de sécurité quand on ne peut pas compiler en local.</p>
         </div>
 
-        <h3>Deux contrôles que le compilateur ne fait pas</h3>
+        <h3>Trois contrôles que le compilateur ne fait pas</h3>
         <p>
-          Deux familles de fautes ont atteint la production sans qu'aucun outil ne les arrête. Elles
-          ont chacune leur vérificateur, à passer avant de pousser.
+          Trois familles de fautes ont atteint l'intégration continue sans qu'aucun outil local ne
+          les arrête. Elles ont chacune leur vérificateur, dans <code>outils/</code>, à passer avant
+          de pousser.
         </p>
         <p>
           <strong>Annotation posée deux fois.</strong> Insérer un commentaire entre une annotation et
@@ -2151,6 +2152,17 @@ mvn spring-boot:run
           <code>if</code>, un autre jamais posé du tout. Le vérificateur liste, gabarit par gabarit,
           les noms qui apparaissent dans une opération : ce sont ceux-là, et eux seuls, qui exigent
           un attribut <strong>toujours</strong> posé, valeur par défaut comprise.
+        </p>
+        <p>
+          <strong>Méthode supprimée, encore appelée.</strong> Une méthode
+          <code>isComptabiliteOuverte</code> s'appelle ainsi en Java, mais le gabarit Thymeleaf écrit
+          <code>me.comptabiliteOuverte</code> — sans le préfixe, et avec une minuscule. Chercher
+          l'une ne trouve pas l'autre&nbsp;: la méthode a été jugée morte sur un <code>grep</code>
+          qui ne voyait que la forme Thymeleaf, supprimée, et la compilation est tombée deux appels
+          plus loin. Le compilateur local ne rattrape pas ce cas — sans Spring au classpath,
+          <code>javac</code> abandonne la résolution dès le premier type inconnu du fichier, bien
+          avant d'atteindre l'appel fautif. Le vérificateur cherche donc les deux formes, sans tenir
+          compte de la casse, dans le code comme dans les gabarits.
         </p>
       </section>
 
