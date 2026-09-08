@@ -16,7 +16,8 @@ import fr.clubsportif.presences.repository.SurveyParticipationRepository;
 import fr.clubsportif.presences.repository.SurveyQuestionRepository;
 import fr.clubsportif.presences.repository.SurveyRepository;
 import fr.clubsportif.presences.repository.SurveyResponseRepository;
-import fr.clubsportif.presences.security.AccessGuard;
+import fr.clubsportif.presences.security.CurrentUser;
+import fr.clubsportif.presences.security.MonitorPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -62,7 +63,7 @@ public class SurveyService {
     private final SurveyAnswerRepository answers;
     private final SurveyParticipationRepository participations;
     private final MonitorRepository monitors;
-    private final AccessGuard guard;
+    private final CurrentUser currentUser;
 
     public SurveyService(SurveyRepository surveys,
                          SurveyQuestionRepository questions,
@@ -70,31 +71,93 @@ public class SurveyService {
                          SurveyAnswerRepository answers,
                          SurveyParticipationRepository participations,
                          MonitorRepository monitors,
-                         AccessGuard guard) {
+                         CurrentUser currentUser) {
         this.surveys = surveys;
         this.questions = questions;
         this.responses = responses;
         this.answers = answers;
         this.participations = participations;
         this.monitors = monitors;
-        this.guard = guard;
+        this.currentUser = currentUser;
     }
 
     // ---------------------------------------------------------------- lecture
 
+    /**
+     * Les sondages qu'une personne peut voir dans un club : les siens.
+     *
+     * <p>Un sondage appartient a qui l'a ecrit. Ce n'est pas une question de
+     * role : un moniteur qui interroge son groupe sur les dates d'un stage n'a
+     * aucune raison de voir les brouillons du gerant, ni l'inverse. Un
+     * administrateur systeme, lui, voit tout — c'est ce qui permet de repondre
+     * a « mon sondage a disparu ».</p>
+     */
     @Transactional(readOnly = true)
     public List<Survey> duClub(Long clubId) {
-        guard.requireClubAccess(clubId);
-        return surveys.findByClubIdOrderByCreatedAtDesc(clubId);
+        exigerAppartenance(clubId);
+        List<Survey> tous = surveys.findByClubIdOrderByCreatedAtDesc(clubId);
+        if (estSysadmin()) {
+            return tous;
+        }
+        Long moi = monId();
+        List<Survey> miens = new ArrayList<>();
+        for (Survey sondage : tous) {
+            if (sondage.getCreatedBy() != null && sondage.getCreatedBy().getId().equals(moi)) {
+                miens.add(sondage);
+            }
+        }
+        return miens;
     }
 
-    /** Un sondage, avec verification du club. Pour les ecrans de gestion. */
+    /**
+     * Un sondage, pour les ecrans de gestion : le sien, ou n'importe lequel
+     * pour un administrateur systeme.
+     *
+     * <p>Le controle porte sur le <strong>createur</strong> et non sur le club :
+     * appartenir au meme club ne donne pas le droit de lire les reponses que
+     * quelqu'un d'autre a recueillies, et encore moins de fermer son
+     * sondage.</p>
+     */
     @Transactional(readOnly = true)
     public Survey require(Long id) {
         Survey sondage = surveys.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Sondage introuvable"));
-        guard.requireClubAccess(sondage.getClub().getId());
+        if (estSysadmin()) {
+            return sondage;
+        }
+        Long moi = monId();
+        if (sondage.getCreatedBy() == null || !sondage.getCreatedBy().getId().equals(moi)) {
+            // « Introuvable » et non « interdit » : dire qu'il existe
+            // apprendrait deja quelque chose sur le sondage de quelqu'un
+            // d'autre.
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Sondage introuvable");
+        }
         return sondage;
+    }
+
+    /** Les clubs ou la personne peut ecrire un sondage : ceux dont elle est membre. */
+    @Transactional(readOnly = true)
+    public boolean membreDe(Long clubId) {
+        MonitorPrincipal me = currentUser.principal().orElse(null);
+        if (me == null) {
+            return false;
+        }
+        return me.isSysadmin() || me.belongsTo(clubId);
+    }
+
+    private void exigerAppartenance(Long clubId) {
+        if (!membreDe(clubId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Ce club ne vous est pas accessible");
+        }
+    }
+
+    private boolean estSysadmin() {
+        return currentUser.principal().map(MonitorPrincipal::isSysadmin).orElse(false);
+    }
+
+    private Long monId() {
+        return currentUser.principal().map(MonitorPrincipal::getId).orElse(null);
     }
 
     /**
@@ -141,7 +204,7 @@ public class SurveyService {
     public Survey creer(Club club, String titre, String description,
                         SurveyAudience audience, boolean anonyme,
                         LocalDate ouvertureLe, LocalDate clotureLe, Monitor auteur) {
-        guard.requireClubAccess(club.getId());
+        exigerAppartenance(club.getId());
         if (titre == null || titre.isBlank()) {
             throw new IllegalArgumentException("Un sondage a besoin d'un titre");
         }
@@ -365,7 +428,9 @@ public class SurveyService {
     private SurveyQuestion exigerQuestion(Long id) {
         SurveyQuestion question = questions.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Question introuvable"));
-        guard.requireClubAccess(question.getSurvey().getClub().getId());
+        // Par le sondage, et non par le club : c'est le createur qui decide de
+        // ses questions, et lui seul.
+        require(question.getSurvey().getId());
         return question;
     }
 

@@ -64,6 +64,15 @@
                     <a class="btn btn-outline btn-sm"
                        th:href="@{/admin/moniteurs/{id}(id=${m.id}, club=${club.id})}">Modifier</a>
 
+                    <!--
+                      Les jours de présence et leurs durées. Le même écran que
+                      « Mes moniteurs », côté moniteur : un responsable de groupe
+                      n'a pas accès à /admin, et c'est pourtant lui qui sait
+                      combien de temps son équipe a presté.
+                    -->
+                    <a class="btn btn-outline btn-sm"
+                       th:href="@{'/mes-moniteurs/' + ${m.id}}">Prestations</a>
+
                     <form method="post" th:action="@{'/admin/moniteurs/' + ${m.id} + '/invitation'}"
                           th:unless="${m.registered}" class="inline">
                         <button class="btn btn-ghost btn-sm" type="submit">Renvoyer le lien</button>

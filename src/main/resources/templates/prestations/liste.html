@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Mes moniteurs')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+
+    <div class="page-head">
+        <div>
+            <div class="overline">Prestations</div>
+            <h1>Mes moniteurs</h1>
+            <div class="subtitle">
+                Leurs jours de présence et le temps presté, pour
+                <span th:text="${periodeLibelle}">ce mois</span>.
+            </div>
+        </div>
+    </div>
+
+    <form method="get" th:action="@{/mes-moniteurs}" class="stats-filters">
+        <div class="field">
+            <label for="mois">Mois</label>
+            <select id="mois" name="mois" onchange="this.form.submit()">
+                <option th:each="m : ${moisPossibles}" th:value="${m.valeur}"
+                        th:selected="${m.valeur == moisChoisi}" th:text="${m.libelle}">Mois</option>
+            </select>
+        </div>
+        <noscript><button class="btn btn-outline btn-sm" type="submit">Afficher</button></noscript>
+    </form>
+
+    <div class="empty" th:if="${moniteurs.isEmpty()}">
+        Aucune séance encadrée sur ce mois par les moniteurs dont vous répondez.
+    </div>
+
+    <div class="table-wrap" th:unless="${moniteurs.isEmpty()}">
+        <table>
+            <thead>
+            <tr>
+                <th>Moniteur</th>
+                <th>Groupe</th>
+                <th style="text-align: right">Séances</th>
+                <th style="text-align: right">Total</th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="e : ${moniteurs}">
+                <td>
+                    <span th:text="${e.moniteur.fullName}">Nom</span>
+                    <span class="pill pill-warn" th:if="${e.sansDuree > 0}"
+                          th:text="|${e.sansDuree} sans durée|">2 sans durée</span>
+                </td>
+                <td th:text="${e.groupe != null} ? ${e.groupe} : '—'">Groupe</td>
+                <td class="num" style="text-align: right" th:text="${e.seances}">4</td>
+                <td class="num" style="text-align: right" th:text="${e.total}">6 h</td>
+                <td class="actions">
+                    <a class="btn btn-outline btn-sm"
+                       th:href="@{'/mes-moniteurs/' + ${e.moniteur.id}(mois=${moisChoisi})}">Prestations</a>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card section">
+        <div class="card-body">
+            <p class="hint" style="margin: 0">
+                Vous voyez ici les moniteurs dont vous répondez : ceux de votre groupe si vous en
+                êtes responsable, ceux de votre club si vous le gérez. Un moniteur qui encadre
+                ailleurs n'y apparaît que pour les séances qui vous concernent.
+            </p>
+        </div>
+    </div>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

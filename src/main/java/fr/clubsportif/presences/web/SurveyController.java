@@ -5,7 +5,6 @@ import fr.clubsportif.presences.domain.QuestionType;
 import fr.clubsportif.presences.domain.Survey;
 import fr.clubsportif.presences.domain.SurveyAudience;
 import fr.clubsportif.presences.domain.SurveyStatus;
-import fr.clubsportif.presences.security.AccessGuard;
 import fr.clubsportif.presences.security.CurrentUser;
 import fr.clubsportif.presences.service.ClubService;
 import fr.clubsportif.presences.service.SurveyExportService;
@@ -47,18 +46,15 @@ public class SurveyController {
     private final SurveyExportService export;
     private final ClubService clubService;
     private final CurrentUser currentUser;
-    private final AccessGuard guard;
 
     public SurveyController(SurveyService sondages,
                             SurveyExportService export,
                             ClubService clubService,
-                            CurrentUser currentUser,
-                            AccessGuard guard) {
+                            CurrentUser currentUser) {
         this.sondages = sondages;
         this.export = export;
         this.clubService = clubService;
         this.currentUser = currentUser;
-        this.guard = guard;
     }
 
     // ----------------------------------------------------------------- liste
@@ -360,10 +356,18 @@ public class SurveyController {
         model.addAttribute("plusieursClubs", clubs.size() > 1);
     }
 
+    /**
+     * Les clubs ou l'on peut ecrire un sondage : ceux dont on est membre.
+     *
+     * <p>Et non ceux qu'on administre : depuis que les sondages sont ouverts a
+     * tous, un moniteur doit pouvoir interroger son propre groupe. Ce qu'il
+     * verra ensuite dans ce club se limite a ses propres sondages — c'est
+     * {@code SurveyService} qui le decide, pas cette liste.</p>
+     */
     private List<Club> clubsVisibles() {
         List<Club> visibles = new ArrayList<>();
         for (Club club : clubService.allClubs()) {
-            if (guard.canAccessClub(club.getId())) {
+            if (sondages.membreDe(club.getId())) {
                 visibles.add(club);
             }
         }

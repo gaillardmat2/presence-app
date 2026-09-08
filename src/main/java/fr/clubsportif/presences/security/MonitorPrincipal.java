@@ -344,8 +344,12 @@ public class MonitorPrincipal implements UserDetails {
         ouverts.add(AppModule.PRESENCES);
         if (isAdminSomewhere()) {
             ouverts.add(AppModule.COMPTABILITE);
-            ouverts.add(AppModule.SONDAGES);
         }
+        // Les sondages sont a tout le monde : un moniteur ecrit et depouille
+        // les SIENS, ce qui ne regarde personne d'autre. La restriction utile
+        // n'est pas a l'entree du module mais sur ce qu'on y voit — voir
+        // SurveyService.
+        ouverts.add(AppModule.SONDAGES);
         return ouverts;
     }
 

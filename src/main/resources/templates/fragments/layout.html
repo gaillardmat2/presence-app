@@ -77,6 +77,21 @@
         </a>
 
         <!--
+          « Mes moniteurs » : les jours prestés de l'équipe dont on répond.
+          Visible pour un responsable de groupe, qui n'a pas d'administration
+          où aller le chercher — et c'est pourtant lui qui sait combien de
+          temps son équipe a presté.
+        -->
+        <a class="icon-button" href="/mes-moniteurs" th:if="${peutVoirPrestations}"
+           title="Mes moniteurs — jours prestés">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"></circle>
+                <path d="M12 7v5l3 2"></path>
+            </svg>
+        </a>
+
+        <!--
           La documentation. Un livre ouvert, à côté de la cloche : la question
           « comment on fait, déjà ? » se pose pendant l'appel, pas devant une
           boîte mail où l'on chercherait un lien reçu un jour.

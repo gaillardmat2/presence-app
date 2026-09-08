@@ -602,7 +602,10 @@
           <code>V25__sondages.sql</code> crée <code>survey</code>,
           <code>survey_question</code>, <code>survey_response</code>,
           <code>survey_answer</code> et <code>survey_participation</code> ;
-          <code>V26__solde_d_ouverture.sql</code> crée <code>opening_balance</code>.</p>
+          <code>V26__solde_d_ouverture.sql</code> crée <code>opening_balance</code> ;
+          <code>V27__correction_des_prestations.sql</code> ajoute
+          <code>monitor_attendance.minutes_corrected_by_id</code> et
+          <code>minutes_corrected_at</code>.</p>
           <p>Une règle apprise en chemin : une colonne obligatoire s'ajoute <strong>avec une valeur par défaut</strong>. Sans défaut, la restauration d'une sauvegarde prise avant la migration devient impossible — c'est exactement le cas que <code>RestoreService</code> refuse.</p>
         </div>
 
@@ -1308,6 +1311,45 @@
           travers six mois plus tard.
         </p>
 
+        <h3>La correction des durees</h3>
+        <p>
+          <code>AttendanceService.setMonitorMinutes</code> exige une seance <em>modifiable</em>&nbsp;:
+          la duree se saisit pendant que la feuille est ouverte et part avec la validation. C'est la
+          bonne regle — elle empeche de retoucher un appel clos — mais elle ferme la seule porte au
+          moment ou l'on en a besoin, la paie se preparant sur des seances validees depuis
+          longtemps.
+        </p>
+        <p>
+          <code>PrestationService</code> est donc une porte distincte, ouverte
+          <strong>malgre</strong> la validation, et qui ne touche que <code>minutes</code>. Son
+          autorite est <code>AccessGuard.canRecordDuration</code> — administrateur du club, ou
+          responsable du groupe —, c'est-a-dire exactement celle de la feuille d'appel, ecrite une
+          seule fois. Le <strong>meme predicat filtre l'affichage et l'ecriture</strong>&nbsp;: un
+          responsable ne voit que les seances de son groupe, y compris sur la fiche d'un moniteur
+          qui encadre ailleurs, ce qui evite l'ecran montrant ce qu'il refusera d'enregistrer.
+        </p>
+        <p>
+          Deux ecrans y menent — <code>/admin/moniteurs</code> et <code>/mes-moniteurs</code> — pour
+          un seul controleur. L'ecran vit hors de <code>/admin</code> parce qu'un responsable de
+          groupe n'y a pas acces, et que c'est pourtant lui le premier concerne&nbsp;; l'y placer
+          l'aurait ferme a son principal usager.
+        </p>
+        <p>
+          <code>V27</code> ajoute <code>minutes_corrected_by_id</code> et
+          <code>minutes_corrected_at</code>. Deux colonnes et non une&nbsp;: le nom sans la date ne
+          dit pas si la correction precede ou suit la contestation, et la date sans le nom ne dit a
+          qui la poser. Une ligne dont la valeur ne change pas n'est pas reecrite&nbsp;: poser une
+          trace de correction sur une ligne que personne n'a touchee serait un mensonge.
+        </p>
+        <p>
+          <code>Durees.minutes</code> accepte <code>90</code>, <code>1h30</code> et
+          <code>1:30</code>. Ce n'est pas de la complaisance&nbsp;: exiger le total en minutes
+          demande une conversion mentale a chaque ligne, et une conversion repetee finit par
+          produire un 130 la ou il fallait 90. Vide et zero effacent tous deux la duree — « venu
+          pour rien » ne s'encode pas, et ne doit pas se confondre avec « pas encore encode », qui
+          est precisement ce que le filtre de l'ecran cherche.
+        </p>
+
         <h3>Le solde d'ouverture</h3>
         <p>
           <strong>Il se saisit, il ne se calcule pas.</strong> Le livre ne contient que les
@@ -1461,12 +1503,25 @@
         </p>
 
         <p>
-          <strong>Écrire et répondre ne sont pas le même droit.</strong> <code>/sondages/**</code>
-          exige <code>CLUB_ADMIN</code> ou <code>SYSADMIN</code>. Les formulaires de réponse vivent
-          ailleurs, et volontairement&nbsp;: <code>/repondre/{id}</code> demande seulement d'être
-          connecté, <code>/s/{jeton}</code> rien du tout. Les placer sous <code>/sondages</code>
-          aurait fermé le formulaire à ceux à qui il est adressé, par une seule ligne de
-          configuration.
+          <strong>Un sondage appartient a qui l'a ecrit.</strong> Le module est ouvert a toute
+          personne connectee, et la separation ne se fait pas par une regle d'URL — une regle d'URL
+          ne saurait pas dire « celui-ci est a vous et celui-la non ». Elle se fait dans
+          <code>SurveyService</code>, sur le <strong>createur</strong> de chaque sondage&nbsp;:
+          <code>duClub</code> ne rend que les siens, <code>require</code> refuse les autres. Un
+          administrateur systeme voit tout, ce qui permet de repondre a « mon sondage a disparu ».
+          Le refus est un <strong>404 et non un 403</strong>&nbsp;: dire qu'un sondage existe
+          apprendrait deja quelque chose sur celui de quelqu'un d'autre.
+        </p>
+        <p>
+          Le controle porte sur le createur et non sur le club, et c'est deliberé&nbsp;: appartenir
+          au meme club ne donne pas le droit de lire les reponses que quelqu'un d'autre a
+          recueillies, ni de fermer son sondage. L'appartenance au club ne sert qu'a une chose,
+          choisir ou l'on ecrit.
+        </p>
+        <p>
+          <strong>Ecrire et repondre restent deux choses.</strong> Les formulaires de reponse vivent
+          hors de <code>/sondages</code>, et volontairement&nbsp;: <code>/repondre/{id}</code>
+          demande seulement d'etre connecte, <code>/s/{jeton}</code> rien du tout.
         </p>
 
         <div class="callout attention">

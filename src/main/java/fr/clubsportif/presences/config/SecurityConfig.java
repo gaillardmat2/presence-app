@@ -75,11 +75,12 @@ public class SecurityConfig {
                         // dans le controleur — une URL ne sait pas de quel club
                         // on parle.
                         .requestMatchers("/compta/**").hasAnyRole("CLUB_ADMIN", "SYSADMIN")
-                        // ECRIRE un sondage est un travail de gestion.
-                        // REPONDRE ne l'est pas : le formulaire vit sous
-                        // /repondre et /s, hors de cette regle, et reste ouvert
-                        // a toute personne connectee ou au porteur du lien.
-                        .requestMatchers("/sondages/**").hasAnyRole("CLUB_ADMIN", "SYSADMIN")
+                        // Les sondages sont ouverts a toute personne
+                        // connectee : chacun ecrit et depouille les siens. Ce
+                        // qui les separe n'est pas une regle d'URL mais le
+                        // createur de chaque sondage, verifie dans
+                        // SurveyService — une regle d'URL ne saurait pas dire
+                        // « celui-ci est a vous et celui-la non ».
                         .anyRequest().authenticated()
                 )
                 .formLogin(form -> form

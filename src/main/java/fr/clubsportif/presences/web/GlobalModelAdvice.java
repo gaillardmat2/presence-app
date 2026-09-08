@@ -42,17 +42,20 @@ public class GlobalModelAdvice {
     private final AccountJournal journal;
     private final MailReceipts mailReceipts;
     private final AccessGuard guard;
+    private final fr.clubsportif.presences.service.PrestationService prestations;
 
     public GlobalModelAdvice(CurrentUser currentUser,
                              AlertService alertService,
                              AccountJournal journal,
                              MailReceipts mailReceipts,
-                             AccessGuard guard) {
+                             AccessGuard guard,
+                             fr.clubsportif.presences.service.PrestationService prestations) {
         this.currentUser = currentUser;
         this.alertService = alertService;
         this.journal = journal;
         this.mailReceipts = mailReceipts;
         this.guard = guard;
+        this.prestations = prestations;
     }
 
     /** Disponible sur toutes les pages, y compris avant la connexion. */
@@ -112,6 +115,12 @@ public class GlobalModelAdvice {
 
         // Le bouton d'administration, decide ici de bout en bout.
         remplirBoutonAdmin(model, principal.get(), request);
+
+        // « Mes moniteurs » : l'ecran des jours prestes. La question posee est
+        // « repond-elle de quelqu'un ? », et non « est-elle administratrice ? » —
+        // un responsable de groupe ne l'est pas, et c'est lui le premier
+        // concerne.
+        model.addAttribute("peutVoirPrestations", prestations.peutQuelqueChose());
 
         // Accuse d'envoi d'e-mail : consomme sur les GET uniquement, pour la
         // meme raison que le message de changement de droits — un POST se

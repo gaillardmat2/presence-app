@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Prestations')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+
+    <div class="page-head">
+        <div>
+            <div class="overline">Prestations</div>
+            <h1 th:text="${fiche.moniteur.fullName}">Nom</h1>
+            <div class="subtitle">
+                Jours de présence et durées, pour <span th:text="${periodeLibelle}">ce mois</span>.
+            </div>
+        </div>
+        <div class="page-actions">
+            <a class="btn btn-ghost" th:href="@{/mes-moniteurs(mois=${moisChoisi})}">Tous mes moniteurs</a>
+        </div>
+    </div>
+
+    <form method="get" th:action="@{'/mes-moniteurs/' + ${fiche.moniteur.id}}" class="stats-filters">
+        <div class="field">
+            <label for="mois">Mois</label>
+            <select id="mois" name="mois" onchange="this.form.submit()">
+                <option th:each="m : ${moisPossibles}" th:value="${m.valeur}"
+                        th:selected="${m.valeur == moisChoisi}" th:text="${m.libelle}">Mois</option>
+            </select>
+        </div>
+        <noscript><button class="btn btn-outline btn-sm" type="submit">Afficher</button></noscript>
+    </form>
+
+    <div class="stat-grid">
+        <div class="stat stat-accent">
+            <span class="stat-label">Total du mois</span>
+            <span class="stat-value" th:text="${fiche.total}">6 h</span>
+            <span class="stat-note"><span th:text="${fiche.heures}">6,00</span> heures en nombre</span>
+        </div>
+        <div class="stat" th:classappend="${fiche.sansDuree > 0} ? 'stat-warn' : 'stat-info'">
+            <span class="stat-label">Sans durée</span>
+            <span class="stat-value" th:text="${fiche.sansDuree}">0</span>
+            <span class="stat-note">séance(s) à compléter</span>
+        </div>
+    </div>
+
+    <div class="empty" th:if="${fiche.jours.isEmpty()}">
+        Aucune séance de ce moniteur sur ce mois, parmi celles dont vous répondez.
+    </div>
+
+    <form method="post" th:action="@{'/mes-moniteurs/' + ${fiche.moniteur.id}}"
+          th:unless="${fiche.jours.isEmpty()}">
+        <input type="hidden" name="mois" th:value="${moisChoisi}">
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>Jour</th>
+                    <th>Groupe</th>
+                    <th>Présence</th>
+                    <th style="width: 9em">Durée</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="j : ${fiche.jours}">
+                    <td th:text="${#temporals.format(j.session.date, 'EEEE d MMMM')}">dimanche 4 janvier</td>
+                    <td th:text="${j.session.group.name}">Groupe</td>
+                    <td>
+                        <span th:text="${j.status.label}">Présent</span>
+                        <span class="pill" th:if="${j.dureeCorrigee}"
+                              title="Durée corrigée après la validation de l'appel">corrigée</span>
+                    </td>
+                    <td>
+                        <input type="hidden" name="ligne" th:value="${j.id}">
+                        <input type="text" name="duree" th:value="${j.durationInput}"
+                               placeholder="1h30" aria-label="Durée">
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="form-actions section">
+            <button class="btn btn-accent" type="submit">Enregistrer les durées</button>
+        </div>
+    </form>
+
+    <div class="card section">
+        <div class="card-body">
+            <p class="hint" style="margin: 0">
+                Écrivez <code>90</code>, <code>1h30</code> ou <code>1:30</code> — les trois disent
+                la même chose. Un champ laissé <strong>vide</strong> efface la durée : c'est
+                « pas encore encodé », qui ne se confond pas avec « venu pour rien ».
+            </p>
+            <p class="hint" style="margin: 10px 0 0">
+                Cet écran ne touche que la durée. Pour corriger une présence ou l'appel des élèves,
+                passez par la feuille d'appel et son bouton <strong>Rouvrir</strong> — que le
+                responsable du groupe et le gérant du club ont aussi.
+            </p>
+            <p class="hint" style="margin: 10px 0 0">
+                Chaque durée corrigée retient qui l'a fait et quand : le temps presté sert à
+                calculer une paie, et « pourquoi ai-je été payé deux heures et pas trois » doit
+                avoir une réponse.
+            </p>
+        </div>
+    </div>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

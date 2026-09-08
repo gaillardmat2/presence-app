@@ -1422,6 +1422,41 @@
           sans repasser par l'accueil.
         </p>
 
+        <h3>Corriger une durée de prestation</h3>
+        <p>
+          Le temps presté s'encode sur la feuille d'appel, et il n'y est plus modifiable une fois
+          l'appel validé — c'est voulu, cette règle protège l'appel des élèves. Mais la paie se
+          prépare en fin de mois, sur des séances validées depuis longtemps, et c'est là qu'on
+          découvre qu'un moniteur a oublié d'encoder son heure et demie.
+        </p>
+        <p>
+          Trois chemins y mènent, selon qui vous êtes&nbsp;:
+        </p>
+        <ul>
+          <li><strong>Administration &rarr; Moniteurs</strong>&nbsp;: chaque ligne porte un bouton
+            <strong>Prestations</strong> qui ouvre les jours de présence de ce moniteur et leurs
+            durées.</li>
+          <li><strong>Mes moniteurs</strong>, l'icône d'horloge dans la barre du haut&nbsp;: le même
+            écran, pour ceux qui n'ont pas d'administration où aller le chercher. C'est le cas du
+            <strong>responsable de groupe</strong> — qui n'est pas administrateur, et qui est
+            pourtant le premier à savoir combien de temps son équipe a presté.</li>
+          <li><strong>Rouvrir l'appel</strong>, depuis la feuille elle-même. C'est le geste à faire
+            quand il y a autre chose à corriger que la durée&nbsp;: une présence, un élève. Le
+            responsable du groupe et le gérant du club l'ont tous les deux.</li>
+        </ul>
+        <p>
+          Écrivez <code>90</code>, <code>1h30</code> ou <code>1:30</code> — les trois disent la même
+          chose. Un champ laissé <strong>vide</strong> efface la durée&nbsp;: c'est « pas encore
+          encodé », qui ne se confond pas avec « venu pour rien ». Tout le mois part en un seul
+          enregistrement.
+        </p>
+
+        <div class="callout attention">
+          <span class="label">Ce que vous voyez est ce que vous pouvez changer</span>
+          <p>Un responsable de groupe ne voit que les séances de <strong>son</strong> groupe, y compris sur la fiche d'un moniteur qui encadre aussi ailleurs. Un gérant voit celles de son club. Afficher le reste en lecture seule aurait donné un écran à deux régimes, où l'on ne sait plus ce qu'on peut toucher.</p>
+          <p>Cet écran ne touche que <strong>la durée</strong>&nbsp;: ni le statut de présence, ni l'appel des élèves, qui restent protégés par la validation. Et chaque durée corrigée retient <strong>qui</strong> l'a fait et <strong>quand</strong>, avec une mention « corrigée ». Le temps presté sert à calculer une paie&nbsp;: « pourquoi ai-je été payé deux heures et pas trois » doit avoir une réponse.</p>
+        </div>
+
         <h3>Passer d'un côté à l'autre</h3>
         <p>
           Un administrateur est aussi un moniteur : il encadre son propre groupe. Un bouton apparaît
@@ -1840,7 +1875,7 @@
 
       <section id="sondages">
         <h2 class="section">Les sondages</h2>
-        <p class="section-note">Module <code>Sondages</code> — r&eacute;serv&eacute; aux g&eacute;rants de club et aux administrateurs syst&egrave;me.</p>
+        <p class="section-note">Module <code>Sondages</code> — ouvert &agrave; tous&nbsp;; chacun voit les siens.</p>
 
         <p>
           Un troisi&egrave;me module, &agrave; c&ocirc;t&eacute; des pr&eacute;sences et de la comptabilit&eacute;. Il fait ce que font
@@ -1849,8 +1884,9 @@
         </p>
 
         <div class="callout attention">
-          <span class="label">&Eacute;crire un sondage et y r&eacute;pondre ne demandent pas les m&ecirc;mes droits</span>
-          <p><strong>&Eacute;crire</strong> est un travail de gestion&nbsp;: seuls les g&eacute;rants de club et les administrateurs syst&egrave;me entrent dans le module. <strong>R&eacute;pondre</strong> ne l'est pas&nbsp;: un sondage interne s'ouvre &agrave; toute personne connect&eacute;e, un sondage public &agrave; qui re&ccedil;oit le lien, m&ecirc;me sans compte.</p>
+          <span class="label">Un sondage appartient &agrave; qui l'a &eacute;crit</span>
+          <p>Le module est ouvert &agrave; <strong>tout le monde</strong>&nbsp;: un moniteur peut interroger son groupe sur les dates d'un stage sans demander la permission. Mais chacun ne voit que <strong>ses</strong> sondages. Ce n'est pas une question de r&ocirc;le&nbsp;: le moniteur n'a pas &agrave; voir les brouillons du g&eacute;rant, ni l'inverse. Seul un <strong>administrateur syst&egrave;me</strong> les voit tous — c'est ce qui permet de r&eacute;pondre &agrave; « mon sondage a disparu ».</p>
+          <p><strong>R&eacute;pondre</strong> est encore autre chose&nbsp;: un sondage interne s'ouvre &agrave; toute personne connect&eacute;e, un sondage public &agrave; qui re&ccedil;oit le lien, m&ecirc;me sans compte.</p>
         </div>
 
         <h3>&Eacute;crire le formulaire</h3>

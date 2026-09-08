@@ -58,16 +58,34 @@ public class MonitorAttendance {
     @Column(name = "minutes")
     private Integer minutes;
 
+    /**
+     * Qui a corrige le temps depuis l'administration, et quand.
+     *
+     * <p>Vides pour un temps encode normalement sur la feuille d'appel : il n'y
+     * a alors rien a expliquer, {@link #recordedBy} dit deja qui a pris
+     * l'appel. Remplis, ils repondent a la seule question qui se pose sur une
+     * paie : pourquoi ce chiffre-la.</p>
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "minutes_corrected_by_id")
+    private Monitor minutesCorrectedBy;
+
+    @Column(name = "minutes_corrected_at")
+    private Instant minutesCorrectedAt;
+
+    @Transient
+    public boolean isDureeCorrigee() {
+        return minutesCorrectedAt != null;
+    }
+
+    /** La duree telle qu'on la retape dans un champ : « 1h30 ». */
+    @Transient
+    public String getDurationInput() {
+        return Durees.saisie(minutes);
+    }
+
     /** « 1 h 30 », pour l'affichage. Vide si rien n'est encode. */
     public String getDurationLabel() {
-        if (minutes == null || minutes <= 0) {
-            return "";
-        }
-        int heures = minutes / 60;
-        int reste = minutes % 60;
-        if (heures == 0) {
-            return reste + " min";
-        }
-        return reste == 0 ? heures + " h" : heures + " h " + String.format("%02d", reste);
+        return Durees.label(minutes);
     }
 }
