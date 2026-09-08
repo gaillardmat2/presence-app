@@ -1,0 +1,145 @@
+name: Reveil du serveur
+
+# Garde l'application eveillee aux heures ou le club s'en sert.
+#
+# CE QU'IL FAUT SAVOIR AVANT DE LIRE LA SUITE
+# Rien, a l'interieur du projet, ne peut « detecter que Render s'eteint » :
+# quand l'instance dort, aucun processus n'y tourne pour s'en apercevoir. Le
+# reveil vient donc forcement de l'exterieur. Ce workflow est cet exterieur —
+# il tourne chez GitHub, sur leurs machines, meme quand l'application dort.
+#
+# Il ne rattrape pas une extinction : il l'empeche. Le plan gratuit endort
+# l'instance apres environ quinze minutes sans visite ; un appel toutes les dix
+# minutes ne lui en laisse pas l'occasion. Et quand l'appel tombe malgre tout
+# sur une instance endormie — un creneau non couvert, un cron en retard — le
+# journal du run le dit : /sante rend l'age de l'instance, et un age de
+# quelques secondes signifie qu'elle vient d'etre reveillee.
+#
+# LES CRENEAUX VOULUS, EN HEURE BELGE
+#   mardi     17h - 22h
+#   jeudi     17h - 22h
+#   samedi     9h - 14h
+#   dimanche   9h - 14h, puis 22h - minuit
+#
+# POURQUOI LES LIGNES CI-DESSOUS NE DISENT PAS CES HEURES-LA
+# GitHub ne planifie qu'en UTC, et ne connait pas les saisons. La Belgique est a
+# UTC+1 l'hiver et UTC+2 l'ete : « 17h chez nous » vaut 16h UTC une moitie de
+# l'annee et 15h UTC l'autre. Une seule ligne ne peut pas dire les deux.
+#
+# Chaque creneau est donc ecrit en UTC sur l'UNION des deux saisons : une heure
+# de plus que necessaire, avant le creneau l'hiver, apres le creneau l'ete. Le
+# depassement tombe du bon cote — le premier appel arrive au plus tard a l'heure
+# d'ouverture voulue, jamais apres. Mieux vaut une instance deja eveillee quand
+# le premier moniteur se connecte qu'un reveil qui demarre en meme temps que lui.
+#
+#   17h-22h belge  ->  15h-21h UTC   (l'ete 15h-20h, l'hiver 16h-21h)
+#    9h-14h belge  ->   7h-13h UTC   (l'ete  7h-12h, l'hiver  8h-13h)
+#   22h-minuit     ->  20h-23h UTC   (l'ete 20h-22h, l'hiver 21h-23h)
+#
+# Le jour de la semaine s'ecrit 0 = dimanche, 2 = mardi, 4 = jeudi, 6 = samedi.
+#
+# Ne pas elargir a la journee entiere sans y penser, pour deux raisons :
+#   - Render offre 750 heures d'instance par mois. Eveillee en permanence,
+#     une seule instance en consomme 730 : il ne reste plus rien pour un second
+#     service, ni pour un redeploiement qui fait tourner deux conteneurs.
+#   - GitHub facture chaque run a la minute entamee. Sur un depot PRIVE, le
+#     forfait gratuit est de 2000 minutes par mois ; les creneaux ci-dessous en
+#     consomment environ 830, ce qui laisse largement la place aux
+#     compilations. Sur un depot public, les minutes sont gratuites.
+#
+# GitHub desactive les workflows planifies d'un depot reste 60 jours sans
+# poussee. Si le reveil s'arrete un jour de lui-meme, c'est la premiere chose a
+# verifier : onglet Actions, bouton « Enable workflow ».
+
+on:
+  schedule:
+    # Mardi soir, 17h-22h belge.
+    - cron: '*/10 15-21 * * 2'
+    # Jeudi soir, 17h-22h belge.
+    - cron: '*/10 15-21 * * 4'
+    # Samedi, 9h-14h belge.
+    - cron: '*/10 7-13 * * 6'
+    # Dimanche, 9h-14h belge.
+    - cron: '*/10 7-13 * * 0'
+    # Dimanche, 22h-minuit belge.
+    - cron: '*/10 20-23 * * 0'
+  workflow_dispatch:
+
+# Un seul reveil a la fois : les crons de GitHub partent parfois en retard et
+# en rafale, et deux appels simultanes n'eveillent pas l'instance deux fois.
+concurrency:
+  group: reveil
+  cancel-in-progress: false
+
+jobs:
+  reveil:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Appel de /sante
+        env:
+          # L'adresse publique du service. A changer ici, et seulement ici, si
+          # l'application demenage.
+          BASE: https://presences-78m8.onrender.com
+        run: |
+          set -uo pipefail
+
+          debut=$(date +%s)
+
+          # --max-time 180 : un demarrage a froid depasse largement le delai par
+          # defaut de curl, et abandonner a ce moment-la annulerait justement le
+          # reveil qu'on est en train de provoquer.
+          # --retry : Render rend parfois un 502 pendant que le conteneur monte.
+          reponse=$(curl -sS \
+                         --max-time 180 \
+                         --retry 3 --retry-delay 15 --retry-all-errors \
+                         -w '\n%{http_code}' \
+                         "$BASE/sante") || reponse=$'\n000'
+
+          fin=$(date +%s)
+          duree=$((fin - debut))
+
+          code=$(printf '%s' "$reponse" | tail -n 1)
+          corps=$(printf '%s' "$reponse" | head -n 1)
+          age=$(printf '%s' "$corps" | awk '{print $2}')
+
+          echo "Code HTTP  : $code"
+          echo "Reponse    : $corps"
+          echo "Delai      : ${duree}s"
+
+          if [ "$code" != "200" ]; then
+            echo "::error::Le serveur n'a pas repondu correctement (code $code, ${duree}s)."
+            {
+              echo "## Serveur injoignable"
+              echo ""
+              echo "Code HTTP \`$code\` apres ${duree}s et trois tentatives."
+              echo "A verifier sur le tableau de bord Render : l'instance peut etre"
+              echo "en cours de deploiement, en echec de demarrage, ou la base indisponible."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+          # L'age de l'instance, en secondes, tel que /sante vient de le rendre.
+          # Moins de deux minutes : elle n'existait pas avant cet appel.
+          case "$age" in
+            ''|*[!0-9]*) age=-1 ;;
+          esac
+
+          if [ "$age" -ge 0 ] && [ "$age" -lt 120 ]; then
+            etat="**Instance reveillee.** Elle dormait : elle tourne depuis ${age}s."
+            echo "::notice::Instance reveillee apres ${duree}s (age ${age}s)."
+          elif [ "$age" -ge 0 ]; then
+            etat="Instance deja eveillee depuis $((age / 60)) min."
+          else
+            etat="Instance eveillee (age non lisible : \`$corps\`)."
+          fi
+
+          {
+            echo "## $etat"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Reponse | \`$corps\` |"
+            echo "| Delai | ${duree}s |"
+          } >> "$GITHUB_STEP_SUMMARY"

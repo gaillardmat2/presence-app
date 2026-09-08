@@ -2226,6 +2226,66 @@
           <li>Ports SMTP sortants bloqués (voir plus haut).</li>
           <li>Instance limitée, pool de connexions réglé à 5.</li>
         </ul>
+
+        <h3>Le réveil automatique</h3>
+        <p class="section-note">
+          <code>.github/workflows/reveil.yml</code> et <code>SanteController</code>.
+        </p>
+
+        <p>
+          Aucun code du projet ne peut <em>détecter</em> que l'instance s'éteint : quand elle dort,
+          rien n'y tourne pour s'en apercevoir. Le réveil vient donc de l'extérieur — un workflow
+          planifié chez GitHub, qui appelle l'application à intervalle régulier. Il n'attend pas
+          l'extinction pour agir : <strong>il l'empêche</strong>, en ne laissant jamais passer le
+          quart d'heure d'inactivité au bout duquel Render endort le conteneur.
+        </p>
+
+        <p>
+          L'appel vise <code>/sante</code> — deux mots en texte brut, <strong>sans aucun accès à la
+          base</strong>. Ce point d'entrée existe pour ne rien coûter : il revient toutes les dix
+          minutes pendant des heures, et le faire passer par PostgreSQL userait une connexion du
+          pool pour ne rien apprendre. Ce qu'il affirme est donc précis et limité : <em>le serveur
+          web répond</em>.
+        </p>
+
+        <div class="callout">
+          <span class="label">Ce que la réponse apprend</span>
+          <p><code>/sante</code> rend <code>ok &lt;âge en secondes&gt;</code>. Un âge de quelques secondes dans le journal du run signifie que l'instance <strong>dormait</strong> et vient d'être réveillée par cet appel : c'est la seule façon honnête de constater une extinction, après coup et de l'extérieur. Le workflow le signale en clair dans le résumé du run.</p>
+        </div>
+
+        <p>
+          Les créneaux suivent les heures d'entraînement, en heure belge : <strong>mardi et jeudi
+          17h-22h, samedi 9h-14h, dimanche 9h-14h puis 22h-minuit</strong>. Ils sont volontairement
+          restreints. Deux compteurs l'imposent : Render offre <strong>750 heures d'instance par
+          mois</strong> et une instance éveillée en permanence en consomme 730 ; GitHub facture
+          chaque run à la minute entamée, sur un forfait de <strong>2000 minutes par mois pour un
+          dépôt privé</strong> (les dépôts publics ne sont pas comptés). Ces créneaux consomment
+          environ 830 minutes et laissent largement la place aux compilations.
+        </p>
+
+        <div class="callout">
+          <span class="label">Pourquoi les lignes <code>cron</code> ne disent pas ces heures-là</span>
+          <p>GitHub ne planifie qu'en <strong>UTC</strong>, et ne connaît pas les saisons — la Belgique est à UTC+1 l'hiver, UTC+2 l'été, et « 17h chez nous » vaut donc 16h UTC six mois par an, 15h UTC les six autres. Une seule ligne ne peut pas dire les deux. Chaque créneau est écrit sur l'<strong>union des deux saisons</strong> : une heure de plus que nécessaire, avant le créneau l'hiver, après le créneau l'été. Le dépassement tombe du bon côté — le premier appel arrive au plus tard à l'heure d'ouverture voulue, jamais après. Concrètement, le mardi : 17h-23h50 l'été, 16h-22h50 l'hiver.</p>
+        </div>
+
+        <p>
+          Un serveur qui ne répond pas après trois tentatives fait <strong>échouer le run</strong>,
+          et GitHub envoie l'alerte par e-mail. C'est délibéré : un réveil qui échoue en silence ne
+          vaut pas mieux que pas de réveil du tout.
+        </p>
+
+        <div class="callout">
+          <span class="label">Le piège des soixante jours</span>
+          <p>GitHub <strong>désactive les workflows planifiés</strong> d'un dépôt resté soixante jours sans poussée. Si le réveil s'arrête un jour de lui-même, c'est la première chose à vérifier : onglet <em>Actions</em>, bouton <em>Enable workflow</em>. Le déclenchement manuel (<code>workflow_dispatch</code>) reste disponible en attendant.</p>
+        </div>
+
+        <p>
+          Reste ce que ce mécanisme ne fait pas : les crons de GitHub partent
+          <em>au mieux</em> — un retard de dix minutes aux heures chargées est courant, et un réveil
+          peut donc manquer. En dehors des créneaux, le premier visiteur attend toujours la
+          cinquantaine de secondes de démarrage. Seul le plan payant de Render supprime la mise en
+          veille elle-même.
+        </p>
       </section>
 
       <section id="local">

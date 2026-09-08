@@ -60,6 +60,11 @@ public class SecurityConfig {
                                 "/hors-ligne",
                                 "/favicon.ico",
                                 "/error",
+                                // Le point d'appel du reveil automatique. Il ne
+                                // rend qu'un mot et une duree, sans toucher a la
+                                // base ; exiger un compte reviendrait a demander
+                                // au workflow de se connecter pour dire bonjour.
+                                "/sante",
                                 // Le formulaire de sondage a lien public. Le
                                 // jeton EST l'autorisation : long, tire au
                                 // hasard, et porte par l'adresse. Exiger un
