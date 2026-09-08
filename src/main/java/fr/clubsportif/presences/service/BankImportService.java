@@ -292,8 +292,11 @@ public class BankImportService {
             // « Autres », marque A CLASSER : la banque ne connait pas les
             // rubriques du modele legal, et personne ne doit pouvoir deposer un
             // etat sans avoir relu les siennes.
-            CashEntry mouvement = livre.depuisLigne(ligne, auteur);
-            ligne.setMatchedEntry(mouvement);
+            // Nom distinct de la variable de boucle : « mouvement » designe deja
+            // la ligne lue dans le fichier de la banque. Reutiliser le mot pour
+            // l'ecriture du livre ne compile pas.
+            CashEntry ecriture = livre.depuisLigne(ligne, auteur);
+            ligne.setMatchedEntry(ecriture);
             ligne.setMatchedAt(Instant.now());
             ligne.setMatchedBy(auteur);
             transactions.save(ligne);

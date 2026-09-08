@@ -294,6 +294,8 @@ public class DeletionService {
         for (String suppression : List.of(
                 "delete from student_attendance",
                 "delete from monitor_attendance",
+                // Le vu de chacun avant les alertes : il les reference.
+                "delete from alert_popup_seen",
                 "delete from alert",
                 "delete from alert_recipient",
                 "delete from account_event",

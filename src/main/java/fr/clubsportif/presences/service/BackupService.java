@@ -84,6 +84,8 @@ public class BackupService {
             "student_attendance",
             "monitor_attendance",
             "alert",
+            // Le vu de chacun, apres alert et monitor : il les reference.
+            "alert_popup_seen",
             "alert_recipient",
             "account_event",
             "system_setting");

@@ -566,6 +566,7 @@
               <tr><td><code>WeekdayPass</code></td><td>Laissez-passer daté</td><td>Moniteur × groupe × <strong>date</strong>, unique ; demandé par le moniteur, accordé par un admin du club</td></tr>
               <tr><td><code>StudentPhoto</code></td><td>Photo d'un élève</td><td>Même mécanique que <code>MonitorPhoto</code> ; lecture gardée par <code>requireStudentAccess</code></td></tr>
               <tr><td><code>CashEntry</code></td><td>Ligne du livre comptable</td><td>Club, sens, rubrique légale, date, montant <strong>en centimes</strong>, moyen, pièce justificative</td></tr>
+              <tr><td><code>AlertPopupSeen</code></td><td>« Cette personne a vu cette alerte »</td><td>Une ligne par (alerte, moniteur) ; sans elle, écarter une pop-up l'effacerait pour tout le groupe</td></tr>
               <tr><td><code>BankCsvMapping</code></td><td>Réglage des colonnes CSV d'un club</td><td>Un par club ; l'emporte sur la reconnaissance par nom</td></tr>
               <tr><td><code>BankStatement</code></td><td>Un extrait importé</td><td>Le dépôt, pas les lignes : c'est ce qui permet de défaire un import</td></tr>
               <tr><td><code>BankTransaction</code></td><td>Une ligne d'extrait</td><td>Montant <strong>signé</strong> (la source est la banque) ; empreinte unique par club ; rapprochement vers <code>CashEntry</code></td></tr>
@@ -593,7 +594,8 @@
           <code>bank_transaction</code> ;
           <code>V20__extrait_par_boite_mail.sql</code> ajoute l'origine et l'expéditeur d'un
           extrait ; <code>V21__colonnes_csv.sql</code> crée <code>bank_csv_mapping</code> ;
-          <code>V22__mouvements_a_classer.sql</code> ajoute <code>cash_entry.to_classify</code>.</p>
+          <code>V22__mouvements_a_classer.sql</code> ajoute <code>cash_entry.to_classify</code> ;
+          <code>V23__alerte_vue_par_personne.sql</code> crée <code>alert_popup_seen</code>.</p>
           <p>Une règle apprise en chemin : une colonne obligatoire s'ajoute <strong>avec une valeur par défaut</strong>. Sans défaut, la restauration d'une sauvegarde prise avant la migration devient impossible — c'est exactement le cas que <code>RestoreService</code> refuse.</p>
         </div>
 
@@ -1182,6 +1184,25 @@
           Les colonnes <code>matched_entry_id</code>, <code>matched_at</code> et
           <code>matched_by_id</code> existent déjà et restent vides : l'écran de rapprochement
           n'aura pas à migrer la table qu'il vient de remplir.
+        </p>
+
+        <h3>La pop-up s'ouvre à toute l'équipe du groupe</h3>
+        <p>
+          Le courriel part au responsable ; la pop-up, elle, s'ouvre chez tous les moniteurs du
+          groupe. Celui qui est sur le tapis ce jour-là doit savoir qu'une famille attend d'être
+          contactée, et ce n'est pas forcément le destinataire du message.
+        </p>
+        <div class="callout attention">
+          <span class="label">Pourquoi une table plutôt qu'une colonne</span>
+          <p>Une alerte a <em>un</em> destinataire et <em>une</em> colonne <code>popup_dismissed_at</code>. Élargir l'affichage sans toucher au stockage aurait suffi à casser la fonction : le premier moniteur cliquant « Plus tard » aurait fait disparaître l'alerte pour le responsable, c'est-à-dire pour celui à qui elle était adressée. <code>V23</code> crée <code>alert_popup_seen</code> — une ligne par (alerte, personne) — et reprend l'existant, sans quoi toutes les alertes écartées d'hier auraient rouvert une pop-up le soir du déploiement. La colonne d'origine reste en place, inutilisée pour l'affichage : elle porte l'historique, et la retirer rendrait irrestaurables les sauvegardes antérieures.</p>
+        </div>
+        <p>
+          Le périmètre est le même pour la pop-up, la cloche et la boîte : <em>les alertes de mes
+          groupes, plus celles qui me sont adressées</em> — ces dernières, comme l'absence d'un
+          moniteur, n'ayant pas de groupe. <code>groupesDe()</code> ne rend jamais une liste vide :
+          un identifiant impossible en tient lieu, parce qu'un <code>in ()</code> sans élément n'a
+          pas le même sens partout et que cette requête s'exécute à chaque page. Clore reste ouvert
+          à tout encadrant du groupe : c'est souvent celui qui a téléphoné, pas le responsable.
         </p>
 
         <h3>Le réglage des colonnes CSV</h3>

@@ -34,6 +34,7 @@ public class AlertService {
 
     private final AlertRepository alertRepository;
     private final AlertRecipientRepository recipientRepository;
+    private final AlertPopupSeenRepository seenRepository;
     private final StudentRepository studentRepository;
     private final MonitorRepository monitorRepository;
     private final TrainingSessionRepository sessionRepository;
@@ -44,6 +45,7 @@ public class AlertService {
 
     public AlertService(AlertRepository alertRepository,
                         AlertRecipientRepository recipientRepository,
+                        AlertPopupSeenRepository seenRepository,
                         StudentRepository studentRepository,
                         MonitorRepository monitorRepository,
                         TrainingSessionRepository sessionRepository,
@@ -53,6 +55,7 @@ public class AlertService {
                         MailService mailService) {
         this.alertRepository = alertRepository;
         this.recipientRepository = recipientRepository;
+        this.seenRepository = seenRepository;
         this.studentRepository = studentRepository;
         this.monitorRepository = monitorRepository;
         this.sessionRepository = sessionRepository;
@@ -64,20 +67,47 @@ public class AlertService {
 
     // ---------------------------------------------------------------- lecture
 
+    /**
+     * Ce que ce moniteur doit voir s'ouvrir en arrivant.
+     *
+     * <p>Les alertes de <strong>ses groupes</strong>, et pas seulement celles
+     * qui lui sont adressees : le courriel part au responsable, mais l'equipe
+     * encadre ensemble, et celui qui est sur le tapis ce jour-la doit savoir
+     * qu'une famille attend d'etre contactee.</p>
+     */
     @Transactional(readOnly = true)
     public List<Alert> pendingPopups(Monitor monitor) {
-        return alertRepository
-                .findByTargetMonitorAndPopupDismissedAtIsNullAndResolvedAtIsNullOrderByCreatedAtAsc(monitor);
+        return alertRepository.popupsPour(monitor.getId(), groupesDe(monitor));
     }
 
     @Transactional(readOnly = true)
     public List<Alert> inbox(Monitor monitor) {
-        return alertRepository.findByTargetMonitorOrderByCreatedAtDesc(monitor);
+        return alertRepository.boitePour(monitor.getId(), groupesDe(monitor));
     }
 
     @Transactional(readOnly = true)
     public long unreadCount(Monitor monitor) {
-        return alertRepository.countByTargetMonitorAndReadAtIsNull(monitor);
+        return alertRepository.compterNonLues(monitor.getId(), groupesDe(monitor));
+    }
+
+    /**
+     * Les groupes qu'encadre ce moniteur, tous clubs confondus.
+     *
+     * <p>Jamais vide : un identifiant impossible tient lieu de liste vide. Un
+     * {@code in ()} sans element n'a pas le meme sens partout, et cette
+     * requete-la s'execute a chaque page.</p>
+     */
+    private List<Long> groupesDe(Monitor monitor) {
+        List<Long> groupes = new ArrayList<>();
+        for (fr.clubsportif.presences.domain.ClubMembership membership : monitor.getMemberships()) {
+            if (membership.getGroup() != null) {
+                groupes.add(membership.getGroup().getId());
+            }
+        }
+        if (groupes.isEmpty()) {
+            groupes.add(-1L);
+        }
+        return groupes;
     }
 
     @Transactional(readOnly = true)
@@ -88,29 +118,55 @@ public class AlertService {
     // ------------------------------------------------------------- traitement
 
     @Transactional
+    /**
+     * « Plus tard », pour cette personne-la seulement.
+     *
+     * <p>Le vu est individuel : ecarter la pop-up ne doit pas la retirer des
+     * yeux du responsable, a qui l'alerte est adressee. Ce que la colonne
+     * {@code popupDismissedAt} ne savait pas faire.</p>
+     */
+    @Transactional
     public void dismissPopup(Long alertId, Monitor monitor) {
         alertRepository.findById(alertId)
-                .filter(alert -> alert.getTargetMonitor().getId().equals(monitor.getId()))
+                .filter(alert -> peutVoir(alert, monitor))
                 .ifPresent(alert -> {
-                    alert.setPopupDismissedAt(Instant.now());
-                    if (alert.getReadAt() == null) {
-                        alert.setReadAt(Instant.now());
+                    seenRepository.save(new AlertPopupSeen(alert.getId(), monitor.getId()));
+                    if (alert.getTargetMonitor().getId().equals(monitor.getId())) {
+                        // Le destinataire garde son horodatage historique.
+                        alert.setPopupDismissedAt(Instant.now());
+                        if (alert.getReadAt() == null) {
+                            alert.setReadAt(Instant.now());
+                        }
                     }
                 });
+    }
+
+    /**
+     * Ce moniteur a-t-il affaire a cette alerte ? Son destinataire, ou un
+     * encadrant du groupe concerne.
+     */
+    private boolean peutVoir(Alert alert, Monitor monitor) {
+        if (alert.getTargetMonitor() != null
+                && alert.getTargetMonitor().getId().equals(monitor.getId())) {
+            return true;
+        }
+        return alert.getGroup() != null && groupesDe(monitor).contains(alert.getGroup().getId());
     }
 
     @Transactional
     public void markRead(Long alertId, Monitor monitor) {
         alertRepository.findById(alertId)
-                .filter(alert -> alert.getTargetMonitor().getId().equals(monitor.getId()))
+                .filter(alert -> peutVoir(alert, monitor))
                 .ifPresent(alert -> alert.setReadAt(Instant.now()));
     }
 
     /** Le moniteur declare avoir contacte la famille : l'alerte est close. */
     @Transactional
     public void resolve(Long alertId, Monitor monitor) {
+        // Tout encadrant du groupe peut clore : c'est souvent celui qui etait
+        // sur le tapis qui a telephone, pas le responsable.
         alertRepository.findById(alertId)
-                .filter(alert -> alert.getTargetMonitor().getId().equals(monitor.getId()))
+                .filter(alert -> peutVoir(alert, monitor))
                 .ifPresent(alert -> {
                     Instant now = Instant.now();
                     alert.setResolvedAt(now);

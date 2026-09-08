@@ -3,6 +3,7 @@ package fr.clubsportif.presences.web;
 import fr.clubsportif.presences.domain.Alert;
 import fr.clubsportif.presences.domain.Monitor;
 import fr.clubsportif.presences.security.AccountChangeFilter;
+import fr.clubsportif.presences.security.AccessGuard;
 import fr.clubsportif.presences.security.CurrentUser;
 import fr.clubsportif.presences.security.MonitorPrincipal;
 import fr.clubsportif.presences.service.AccountJournal;
@@ -39,15 +40,18 @@ public class GlobalModelAdvice {
     private final AlertService alertService;
     private final AccountJournal journal;
     private final MailReceipts mailReceipts;
+    private final AccessGuard guard;
 
     public GlobalModelAdvice(CurrentUser currentUser,
                              AlertService alertService,
                              AccountJournal journal,
-                             MailReceipts mailReceipts) {
+                             MailReceipts mailReceipts,
+                             AccessGuard guard) {
         this.currentUser = currentUser;
         this.alertService = alertService;
         this.journal = journal;
         this.mailReceipts = mailReceipts;
+        this.guard = guard;
     }
 
     /** Disponible sur toutes les pages, y compris avant la connexion. */
@@ -112,6 +116,17 @@ public class GlobalModelAdvice {
         }
         List<Alert> popups = alertService.pendingPopups(monitor.get());
         model.addAttribute("popupAlerts", popups);
+
+        // La pop-up s'ouvre maintenant a toute l'equipe du groupe, et pas au
+        // seul responsable. Or « Completer la fiche » n'est pas ouvert a tous :
+        // proposer un bouton qui repondra « acces refuse » serait pire que de
+        // ne pas le proposer.
+        boolean peutCompleter = false;
+        if (!popups.isEmpty() && popups.get(0).getStudent() != null
+                && popups.get(0).getStudent().getGroup() != null) {
+            peutCompleter = guard.canEditStudentRecord(popups.get(0).getStudent().getGroup().getId());
+        }
+        model.addAttribute("popupPeutCompleter", peutCompleter);
         // La cloche annonce tout ce qui concerne le moniteur : les alertes de son
         // groupe et les changements survenus sur son compte.
         model.addAttribute("unreadAlerts",

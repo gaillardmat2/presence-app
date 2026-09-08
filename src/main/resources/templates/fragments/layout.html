@@ -243,6 +243,13 @@
         </div>
 
         <h2 class="modal-title" th:text="${alert.student != null} ? ${alert.student.fullName} : ${alert.message}">Élève</h2>
+        <!--
+          Le groupe concerné : la pop-up s'ouvre à toute l'équipe, et sans lui
+          un moniteur qui encadre deux groupes ne saurait pas duquel on parle.
+        -->
+        <p class="modal-message" th:if="${alert.group != null}" style="margin-bottom: 4px">
+            <span class="pill pill-muted" th:text="${alert.group.name}">Groupe</span>
+        </p>
         <p class="modal-message" th:text="${alert.message}">Message</p>
 
         <!-- Coordonnees connues -->
@@ -276,7 +283,7 @@
                 <input type="hidden" name="retour" th:value="${popupReturnUrl != null} ? ${popupReturnUrl} : '/'">
                 <button class="btn btn-ghost" type="submit">Plus tard</button>
             </form>
-            <a class="btn btn-outline" th:if="${alert.student != null}"
+            <a class="btn btn-outline" th:if="${alert.student != null and popupPeutCompleter}"
                th:href="|/eleves/${alert.student.id}/modifier|">Compléter la fiche</a>
             <form method="post" th:action="|/alertes/${alert.id}/traitee|" class="inline">
                 <button class="btn btn-accent" type="submit">Famille contactée</button>
