@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -126,14 +127,20 @@ public class SurveyController {
                               @RequestParam(value = "anonyme", defaultValue = "false") boolean anonyme,
                               @RequestParam(value = "ouvertureLe", required = false) String ouvertureLe,
                               @RequestParam(value = "clotureLe", required = false) String clotureLe,
+                              @RequestParam(value = "questions", required = false) String questions,
                               RedirectAttributes redirect) {
         try {
             Survey sondage;
             if (id == null) {
+                // Les questions ecrites sur la meme page partent avec la
+                // fiche, dans la meme transaction : on ne separe pas en deux
+                // gestes ce qui se pense d'un coup, et une ligne fautive annule
+                // la creation plutot que de laisser un sondage vide derriere.
                 Club club = clubChoisi(clubsVisibles(), clubId);
-                sondage = sondages.creer(club, titre, description,
+                sondage = sondages.creerAvecQuestions(club, titre, description,
                         SurveyAudience.parse(audience), anonyme,
-                        date(ouvertureLe), date(clotureLe), currentUser.requireMonitor());
+                        date(ouvertureLe), date(clotureLe), questions,
+                        currentUser.requireMonitor());
             } else {
                 sondage = sondages.modifier(id, titre, description,
                         SurveyAudience.parse(audience), anonyme,
@@ -159,6 +166,17 @@ public class SurveyController {
         model.addAttribute("types", QuestionType.values());
         model.addAttribute("reponses", sondages.nombreDeReponses(id));
         model.addAttribute("statuts", SurveyStatus.values());
+
+        // Une adresse COMPLETE, et non un chemin. « /s/AbCd » ne se colle pas
+        // dans un e-mail : celui qui le recoit n'a pas de quoi le completer, et
+        // ce lien s'adresse justement a des gens qui ne connaissent pas le site.
+        // Elle est construite a partir de la requete, ForwardedHeaderFilter
+        // ayant deja retabli le protocole et le nom d'hote vus par le visiteur —
+        // sans quoi on afficherait l'adresse interne du conteneur.
+        String base = ServletUriComponentsBuilder.fromCurrentContextPath().build().toUriString();
+        model.addAttribute("lienPublic", sondage.getPublicToken() == null
+                ? null : base + "/s/" + sondage.getPublicToken());
+        model.addAttribute("lienInterne", base + "/repondre/" + sondage.getId());
         return "sondages/questions";
     }
 
@@ -173,6 +191,22 @@ public class SurveyController {
         try {
             sondages.ajouterQuestion(id, QuestionType.parse(type), intitule, aide,
                     obligatoire, propositions);
+        } catch (IllegalArgumentException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/sondages/" + id;
+    }
+
+    /** Plusieurs questions d'un coup, une par ligne. */
+    @PostMapping("/{id}/questions/lot")
+    public String ajouterQuestions(@PathVariable Long id,
+                                   @RequestParam("saisie") String saisie,
+                                   RedirectAttributes redirect) {
+        try {
+            int ajoutees = sondages.ajouterQuestions(id, saisie);
+            redirect.addFlashAttribute("info", ajoutees == 0
+                    ? "Rien à ajouter."
+                    : ajoutees + " question(s) ajoutée(s).");
         } catch (IllegalArgumentException e) {
             redirect.addFlashAttribute("error", e.getMessage());
         }

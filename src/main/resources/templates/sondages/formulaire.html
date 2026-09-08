@@ -92,6 +92,36 @@
             </div>
         </div>
 
+        <!--
+          Les premières questions, écrites ici. Créer la fiche puis aller les
+          ajouter ailleurs coupait en deux un geste qui se pense d'un coup ; et
+          si une ligne est fautive, rien n'est créé — plutôt qu'un sondage vide
+          laissé derrière.
+        -->
+        <div class="card section" th:if="${sondage == null}">
+            <div class="card-head">Les questions, tout de suite</div>
+            <div class="card-body">
+                <div class="field">
+                    <label for="questions">Saisie rapide (facultatif)</label>
+                    <textarea id="questions" name="questions" rows="7" spellcheck="false"
+                              placeholder="Nom de l'enfant *&#10;Participera au stage ? [oui/non] *&#10;Jours souhaités [multiple] : Lundi | Mardi | Mercredi&#10;Remarques [long]"></textarea>
+                    <span class="hint">
+                        Une question par ligne. Terminez par <code>*</code> pour la rendre
+                        obligatoire. Le type se met entre crochets —
+                        <code>[texte]</code> <code>[long]</code> <code>[choix]</code>
+                        <code>[multiple]</code> <code>[liste]</code> <code>[nombre]</code>
+                        <code>[date]</code> <code>[oui/non]</code> — et les propositions après
+                        <code>:</code>, séparées par <code>|</code>. Sans type, c'est du texte
+                        court, ou un choix unique si des propositions suivent.
+                    </span>
+                </div>
+                <p class="hint" style="margin: 12px 0 0">
+                    Vous pourrez en ajouter, en retirer et les réordonner ensuite, tant que le
+                    sondage reste un brouillon.
+                </p>
+            </div>
+        </div>
+
         <div class="form-actions section">
             <button class="btn btn-accent" type="submit">Enregistrer</button>
             <a class="btn btn-ghost" th:href="@{/sondages(club=${club.id})}">Annuler</a>

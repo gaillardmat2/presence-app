@@ -50,23 +50,35 @@
               Le lien à partager. Il est long et tiré au hasard : c'est lui, et
               rien d'autre, qui donne accès au formulaire.
             -->
-            <div class="contact-box section" th:if="${sondage.publicToken != null}">
-                <div class="contact-row">
-                    <span class="contact-label">Lien public</span>
-                    <code th:text="|/s/${sondage.publicToken}|">/s/xxx</code>
+            <div class="lien-partage section" th:if="${lienPublic != null}">
+                <label for="lien-public">Lien à partager</label>
+                <div class="lien-partage-ligne">
+                    <input id="lien-public" type="text" readonly th:value="${lienPublic}"
+                           onfocus="this.select()">
+                    <button class="btn btn-outline btn-sm" type="button"
+                            data-copier="#lien-public">Copier</button>
                 </div>
+                <span class="hint">
+                    Adresse complète, à coller telle quelle dans un e-mail ou un message :
+                    elle s'ouvre sans compte. Partagez-la à qui doit répondre, et pas au-delà.
+                    Elle ne change jamais, pour qu'un lien déjà distribué continue de marcher.
+                </span>
             </div>
-            <p class="hint" th:if="${sondage.publicToken != null}" style="margin: 8px 0 0">
-                Ce lien donne accès au formulaire sans compte : partagez-le à qui doit répondre,
-                et pas au-delà. Il ne change pas, pour qu'un lien déjà distribué continue de marcher.
-            </p>
 
             <!-- Sondage interne : le lien pour les personnes connectées. -->
-            <div class="contact-box section" th:unless="${sondage.publicToken != null}">
-                <div class="contact-row">
-                    <span class="contact-label">Lien interne</span>
-                    <code th:text="|/repondre/${sondage.id}|">/repondre/1</code>
+            <div class="lien-partage section" th:if="${lienPublic == null}">
+                <label for="lien-interne">Lien à partager</label>
+                <div class="lien-partage-ligne">
+                    <input id="lien-interne" type="text" readonly th:value="${lienInterne}"
+                           onfocus="this.select()">
+                    <button class="btn btn-outline btn-sm" type="button"
+                            data-copier="#lien-interne">Copier</button>
                 </div>
+                <span class="hint">
+                    Ce sondage est réservé aux personnes connectées : ce lien leur demandera de
+                    s'identifier. Pour ouvrir le formulaire sans compte, passez le sondage en
+                    « lien public » sur sa fiche.
+                </span>
             </div>
 
             <div class="form-actions section">
@@ -153,8 +165,39 @@
         </div>
     </div>
 
+    <!-- Plusieurs questions d'un coup. -->
     <div class="card section" th:if="${sondage.modifiable}">
-        <div class="card-head">Ajouter une question</div>
+        <div class="card-head">Ajouter plusieurs questions</div>
+        <div class="card-body">
+            <form method="post" th:action="@{'/sondages/' + ${sondage.id} + '/questions/lot'}">
+                <div class="field">
+                    <label for="saisie">Une question par ligne</label>
+                    <textarea id="saisie" name="saisie" rows="7" spellcheck="false" required
+                              placeholder="Nom de l'enfant *&#10;Participera au stage ? [oui/non] *&#10;Jours souhaités [multiple] : Lundi | Mardi | Mercredi&#10;Remarques [long]"></textarea>
+                    <span class="hint">
+                        Une question par ligne. Terminez par <code>*</code> pour la rendre
+                        obligatoire. Le type se met entre crochets —
+                        <code>[texte]</code> <code>[long]</code> <code>[choix]</code>
+                        <code>[multiple]</code> <code>[liste]</code> <code>[nombre]</code>
+                        <code>[date]</code> <code>[oui/non]</code> — et les propositions après
+                        <code>:</code>, séparées par <code>|</code>. Sans type, c'est du texte
+                        court, ou un choix unique si des propositions suivent.
+                    </span>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-accent" type="submit">Ajouter ces questions</button>
+                </div>
+            </form>
+            <p class="hint" style="margin: 12px 0 0">
+                Tout ou rien : si une ligne est fautive, aucune n'est ajoutée et le message dit
+                laquelle. Un sondage à moitié écrit est plus difficile à réparer qu'une ligne à
+                corriger.
+            </p>
+        </div>
+    </div>
+
+    <div class="card section" th:if="${sondage.modifiable}">
+        <div class="card-head">Ajouter une question, en détail</div>
         <div class="card-body">
             <form method="post" th:action="@{'/sondages/' + ${sondage.id} + '/questions'}" class="form-grid">
                 <div class="field full">

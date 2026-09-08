@@ -16,7 +16,7 @@ package fr.clubsportif.presences.domain;
  */
 public enum AppModule {
 
-    PRESENCES("Présences", "Appels, élèves, moniteurs, statistiques", "/"),
+    PRESENCES("Présences", "Appels, élèves, moniteurs, statistiques", "/presences"),
     COMPTABILITE("Comptabilité", "Livre des recettes et dépenses, cotisations", "/compta"),
     SONDAGES("Sondages", "Questionnaires aux membres, aux parents, à l'équipe", "/sondages");
 
@@ -38,7 +38,13 @@ public enum AppModule {
         return description;
     }
 
-    /** Ou l'on atterrit en entrant dans ce module. */
+    /**
+     * Ou l'on atterrit en entrant dans ce module.
+     *
+     * <p>Les presences ont leur propre adresse, {@code /presences}, et non la
+     * racine : depuis que la racine affiche le choix des applications, y
+     * renvoyer aurait fait tourner en rond — le choix menant au choix.</p>
+     */
     public String getHome() {
         return home;
     }

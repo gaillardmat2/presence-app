@@ -98,14 +98,17 @@ public class GlobalModelAdvice {
         // page affichee qui fait foi, pas le dernier choix enregistre.
         AppModule courant = moduleDeLAdresse(request);
         model.addAttribute("moduleCourant", courant);
-        model.addAttribute("moduleCourantLabel", courant.getLabel().toUpperCase(java.util.Locale.FRENCH));
+        // Null a l'accueil : aucune application n'y est ouverte, et le
+        // selecteur ne doit en marquer aucune comme active.
+        model.addAttribute("moduleCourantLabel", courant == null
+                ? "ACCUEIL" : courant.getLabel().toUpperCase(java.util.Locale.FRENCH));
         model.addAttribute("comptaSide", courant == AppModule.COMPTABILITE);
 
         // Ou revenir apres avoir change de club : la ou l'on etait. Calcule ici
         // plutot qu'en trois conditions imbriquees dans le gabarit — un
         // ternaire de trop y a deja coute une erreur 500.
-        model.addAttribute("retourCourant",
-                isAdminSide(request) ? "/admin" : courant.getHome());
+        model.addAttribute("retourCourant", isAdminSide(request) ? "/admin"
+                : courant == null ? "/" : courant.getHome());
 
         // Le bouton d'administration, decide ici de bout en bout.
         remplirBoutonAdmin(model, principal.get(), request);
@@ -163,7 +166,7 @@ public class GlobalModelAdvice {
         if (isAdminSide(request)) {
             AppModule retour = me.getActiveModule();
             boolean versPresences = retour == null || retour == AppModule.PRESENCES;
-            lien = versPresences ? "/" : retour.getHome();
+            lien = versPresences ? AppModule.PRESENCES.getHome() : retour.getHome();
             libelle = versPresences ? "Vue moniteur" : retour.getLabel();
             // Un administrateur sans groupe n'a pas de vue moniteur : lui
             // proposer d'y retourner l'enverrait sur un ecran vide. Les autres
@@ -189,7 +192,7 @@ public class GlobalModelAdvice {
     }
 
     /**
-     * Le module auquel appartient l'adresse affichee.
+     * Le module auquel appartient l'adresse affichee, ou null a l'accueil.
      *
      * <p>Deduit du chemin d'accueil declare par chaque module, et non d'une
      * liste de {@code if} : ajouter un module se fait dans {@link AppModule} et
@@ -197,15 +200,21 @@ public class GlobalModelAdvice {
      * le suivant — c'est exactement ce qui est arrive au bouton
      * d'administration, invisible depuis la comptabilite pendant deux
      * livraisons.</p>
+     *
+     * <p>La racine rend <strong>null</strong> : c'est l'ecran de choix, ou
+     * aucune application n'est ouverte. Y repondre « presences » ferait marquer
+     * une carte comme active alors qu'on n'a encore rien choisi. Toutes les
+     * autres adresses inconnues appartiennent aux presences, qui sont le
+     * metier de base : l'appel, les eleves, les statistiques.</p>
      */
     public static AppModule moduleDeLAdresse(HttpServletRequest request) {
         String path = request.getServletPath();
-        if (path != null) {
-            for (AppModule module : AppModule.values()) {
-                String accueil = module.getHome();
-                if (!"/".equals(accueil) && path.startsWith(accueil)) {
-                    return module;
-                }
+        if (path == null || "/".equals(path)) {
+            return null;
+        }
+        for (AppModule module : AppModule.values()) {
+            if (path.startsWith(module.getHome())) {
+                return module;
             }
         }
         return AppModule.PRESENCES;

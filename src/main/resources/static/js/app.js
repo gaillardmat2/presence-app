@@ -352,6 +352,30 @@
     // comportement d'avant confirm(), et il reste sur.
 
     function equiperActionsSensibles() {
+        // Copier un lien. Le presse-papiers moderne n'existe qu'en HTTPS ; on
+        // garde donc la selection du champ comme repli, qui marche partout et
+        // laisse la personne finir au clavier plutot que de ne rien obtenir.
+        document.querySelectorAll('[data-copier]').forEach(function (bouton) {
+            bouton.addEventListener('click', function () {
+                var champ = document.querySelector(bouton.getAttribute('data-copier'));
+                if (!champ) { return; }
+                champ.focus();
+                champ.select();
+                var dire = function (mot) {
+                    var avant = bouton.textContent;
+                    bouton.textContent = mot;
+                    setTimeout(function () { bouton.textContent = avant; }, 1600);
+                };
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(champ.value).then(
+                        function () { dire('Copié'); },
+                        function () { dire('Ctrl+C'); });
+                } else {
+                    dire('Ctrl+C');
+                }
+            });
+        });
+
         document.querySelectorAll('form[data-confirmer]').forEach(function (formulaire) {
             var bouton = formulaire.querySelector('button[type=submit]');
             if (!bouton) {

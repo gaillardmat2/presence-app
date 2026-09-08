@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fr" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Choisir une application')}"></head>
+<head th:replace="~{fragments/layout :: head('Accueil')}"></head>
 <body>
 
 <header th:replace="~{fragments/layout :: topbar}"></header>
@@ -10,20 +10,33 @@
 
     <div class="page-head">
         <div>
-            <div class="overline">Gestion du club</div>
+            <div class="overline" th:text="${me.clubName}">Club</div>
             <h1>Par où commencer ?</h1>
             <div class="subtitle">
-                Votre choix est retenu : vous retomberez ici seulement si vous le changez.
+                Trois métiers dans la même application. Choisissez celui du moment.
             </div>
         </div>
     </div>
 
+    <!--
+      Une carte par application ouverte à la personne, jamais écrite en dur :
+      la liste vient de me.modules, et un module ajouté apparaît ici sans qu'on
+      ait à y penser.
+
+      Celui de la dernière fois est marqué, pas rouvert d'autorité : le rouvrir
+      priverait du choix qu'on vient d'installer, ne rien rappeler obligerait à
+      relire les trois cartes chaque matin.
+    -->
     <div class="module-choice">
         <form method="post" th:action="@{/module}" th:each="m : ${modules}">
-            <button class="module-card" type="submit" name="module" th:value="${m.name()}">
+            <button class="module-card" type="submit" name="module" th:value="${m.name()}"
+                    th:classappend="${m == moduleRetenu} ? 'module-card-retenu' : ''">
                 <span class="module-card-name" th:text="${m.label}">Module</span>
                 <span class="module-card-desc" th:text="${m.description}">Description</span>
-                <span class="module-card-go">Ouvrir →</span>
+                <span class="module-card-go">
+                    <span th:if="${m == moduleRetenu}">Reprendre →</span>
+                    <span th:unless="${m == moduleRetenu}">Ouvrir →</span>
+                </span>
             </button>
         </form>
     </div>
@@ -31,8 +44,8 @@
     <div class="card section">
         <div class="card-body">
             <p class="hint" style="margin: 0">
-                Une fois dedans, le bouton en haut de l'écran fait passer de l'une à l'autre
-                sans repasser par ici.
+                Une fois dedans, le sélecteur en haut de l'écran fait passer de l'une à l'autre sans
+                repasser par ici. Le logo, lui, ramène toujours à cet écran.
             </p>
         </div>
     </div>

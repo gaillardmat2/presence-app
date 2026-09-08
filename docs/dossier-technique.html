@@ -1461,6 +1461,35 @@
         </p>
 
         <p>
+          <strong>La racine est l'accueil, et les presences ont leur propre adresse.</strong>
+          <code>/</code> presente les applications ouvertes a la personne&nbsp;; les presences vivent
+          a <code>/presences</code>. C'est ce qui empeche le choix de mener au choix&nbsp;: si les
+          presences habitaient encore la racine, le bouton « Presences » de l'accueil aurait renvoye
+          a l'accueil. <code>moduleDeLAdresse</code> rend <code>null</code> pour <code>/</code> — a
+          l'accueil, aucune application n'est ouverte, et le selecteur ne doit en marquer aucune
+          comme active. L'ecran ne s'affiche que pour qui a plusieurs modules&nbsp;: un moniteur va
+          directement a l'appel, comme avant.
+        </p>
+
+        <p>
+          <strong>La saisie rapide des questions est du texte, et se teste comme tel.</strong>
+          <code>QuestionDraft</code> lit une liste de questions ecrites une par ligne et rend soit
+          des brouillons, soit des erreurs <em>numerotees par ligne</em> — « une question est
+          invalide » ne se retrouve nulle part, « ligne 3 » se retrouve dans la zone de saisie. La
+          creation d'un sondage avec ses premieres questions est <strong>transactionnelle</strong>&nbsp;:
+          une ligne fautive annule la creation, plutot que de laisser une fiche vide derriere elle.
+        </p>
+
+        <p>
+          <strong>Le lien de partage est une adresse complete.</strong> Il etait affiche comme un
+          chemin, <code>/s/AbCd</code>&nbsp;: illisible pour son destinataire, qui n'a pas de quoi le
+          completer — et ce lien s'adresse justement a des gens qui ne connaissent pas le site.
+          <code>ServletUriComponentsBuilder.fromCurrentContextPath()</code> le construit a partir de
+          la requete, <code>ForwardedHeaderFilter</code> ayant deja retabli le protocole et le nom
+          d'hote vus par le visiteur — sans quoi on afficherait l'adresse interne du conteneur.
+        </p>
+
+        <p>
           Ajouter un module se fait dans <code>AppModule</code> et nulle part ailleurs. L'en-tête
           boucle sur <code>me.modules</code>, le module affiché se déduit du chemin d'accueil déclaré
           par chaque module (<code>GlobalModelAdvice.moduleDeLAdresse</code>), et le choix d'entrée

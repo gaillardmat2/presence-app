@@ -135,7 +135,8 @@
 
       C'est un POST : le choix est enregistré sur le compte, pas seulement suivi.
     -->
-    <form class="module-switch" method="post" th:action="@{/module}" th:if="${me.plusieursModules}">
+    <form class="module-switch" method="post" th:action="@{/module}"
+          th:if="${me.plusieursModules and moduleCourant != null}">
         <button th:each="m : ${me.modules}" type="submit" name="module" th:value="${m.name()}"
                 th:classappend="${m == moduleCourant} ? 'active' : ''"
                 th:title="${m.description}" th:text="${m.label}">Module</button>

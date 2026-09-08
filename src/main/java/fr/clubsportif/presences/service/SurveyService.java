@@ -2,6 +2,7 @@ package fr.clubsportif.presences.service;
 
 import fr.clubsportif.presences.domain.Club;
 import fr.clubsportif.presences.domain.Monitor;
+import fr.clubsportif.presences.domain.QuestionDraft;
 import fr.clubsportif.presences.domain.QuestionType;
 import fr.clubsportif.presences.domain.Survey;
 import fr.clubsportif.presences.domain.SurveyAnswer;
@@ -152,6 +153,31 @@ public class SurveyService {
         return surveys.save(sondage);
     }
 
+    /**
+     * Cree le sondage <em>et</em> ses premieres questions, ou rien.
+     *
+     * <p>Les deux gestes sont dans la meme transaction, et c'est le point : une
+     * ligne de question fautive doit annuler la creation. Autrement, une faute
+     * de frappe laisserait derriere elle un sondage vide, et l'auteur
+     * retaperait tout son formulaire pour en creer un second a cote.</p>
+     */
+    @Transactional
+    public Survey creerAvecQuestions(Club club, String titre, String description,
+                                     SurveyAudience audience, boolean anonyme,
+                                     LocalDate ouvertureLe, LocalDate clotureLe,
+                                     String saisieQuestions, Monitor auteur) {
+        // Lu d'abord : inutile d'ecrire quoi que ce soit si la saisie est
+        // fautive, et le message doit parler des lignes, pas de la base.
+        QuestionDraft.Lecture lecture = QuestionDraft.lire(saisieQuestions);
+        if (!lecture.valide()) {
+            throw new IllegalArgumentException(String.join(" ", lecture.erreurs()));
+        }
+        Survey sondage = creer(club, titre, description, audience, anonyme,
+                ouvertureLe, clotureLe, auteur);
+        ajouterQuestions(sondage.getId(), saisieQuestions);
+        return sondage;
+    }
+
     @Transactional
     public Survey modifier(Long id, String titre, String description,
                            SurveyAudience audience, boolean anonyme,
@@ -236,6 +262,44 @@ public class SurveyService {
         question.setRequired(obligatoire);
         question.setChoices(type.isAvecChoix() ? String.join("\n", choix) : null);
         return questions.save(question);
+    }
+
+    /**
+     * Ajoute d'un coup toutes les questions ecrites en saisie rapide.
+     *
+     * <p>Tout ou rien : si une seule ligne est fautive, rien n'est enregistre et
+     * le message nomme les lignes en cause. Enregistrer les bonnes et taire les
+     * mauvaises laisserait un sondage a moitie ecrit sans que personne sache
+     * lesquelles manquent.</p>
+     *
+     * @return le nombre de questions ajoutees
+     */
+    @Transactional
+    public int ajouterQuestions(Long surveyId, String saisie) {
+        Survey sondage = require(surveyId);
+        exigerModifiable(sondage);
+
+        QuestionDraft.Lecture lecture = QuestionDraft.lire(saisie);
+        if (!lecture.valide()) {
+            throw new IllegalArgumentException(String.join(" ", lecture.erreurs()));
+        }
+        if (lecture.questions().isEmpty()) {
+            return 0;
+        }
+
+        int rang = (int) questions.countBySurveyId(surveyId);
+        for (QuestionDraft.Brouillon brouillon : lecture.questions()) {
+            SurveyQuestion question = new SurveyQuestion();
+            question.setSurvey(sondage);
+            question.setPosition(++rang);
+            question.setType(brouillon.type());
+            question.setLabel(brouillon.intitule());
+            question.setRequired(brouillon.obligatoire());
+            question.setChoices(brouillon.propositions().isEmpty()
+                    ? null : String.join("\n", brouillon.propositions()));
+            questions.save(question);
+        }
+        return lecture.questions().size();
     }
 
     @Transactional

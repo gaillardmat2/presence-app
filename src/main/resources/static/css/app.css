@@ -909,6 +909,22 @@ td.actions { text-align: right; white-space: nowrap; }
 .plain { list-style: none; margin: 0; padding: 0; }
 .plain li { padding: 3px 0; }
 
+/* La carte du module ouvert la derniere fois : marquee, pas preselectionnee.
+   Un liere de couleur suffit — un contraste plus fort ferait lire les autres
+   comme indisponibles. */
+.module-card-retenu { border-color: var(--accent); }
+.module-card-retenu .module-card-go { color: var(--accent); }
+
+/* Un lien qu'on colle ailleurs : champ selectionnable plein format, et le
+   bouton a cote. Le presenter en <code> aurait fait joli et se serait copie a
+   moitie. */
+.lien-partage label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.lien-partage-ligne { display: flex; gap: 8px; align-items: center; }
+.lien-partage-ligne input {
+    flex: 1 1 auto; min-width: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px;
+}
+
 /* ------------------------------------------------------------- sondages */
 
 /* Une barre par proposition. La jauge est un fond et une part : deux boites,
