@@ -95,29 +95,25 @@
         <!--
           Les premières questions, écrites ici. Créer la fiche puis aller les
           ajouter ailleurs coupait en deux un geste qui se pense d'un coup ; et
-          si une ligne est fautive, rien n'est créé — plutôt qu'un sondage vide
-          laissé derrière.
+          si un bloc est incomplet, rien n'est créé — plutôt qu'une fiche vide
+          laissée derrière.
         -->
         <div class="card section" th:if="${sondage == null}">
             <div class="card-head">Les questions, tout de suite</div>
             <div class="card-body">
-                <div class="field">
-                    <label for="questions">Saisie rapide (facultatif)</label>
-                    <textarea id="questions" name="questions" rows="7" spellcheck="false"
-                              placeholder="Nom de l'enfant *&#10;Participera au stage ? [oui/non] *&#10;Jours souhaités [multiple] : Lundi | Mardi | Mercredi&#10;Remarques [long]"></textarea>
-                    <span class="hint">
-                        Une question par ligne. Terminez par <code>*</code> pour la rendre
-                        obligatoire. Le type se met entre crochets —
-                        <code>[texte]</code> <code>[long]</code> <code>[choix]</code>
-                        <code>[multiple]</code> <code>[liste]</code> <code>[nombre]</code>
-                        <code>[date]</code> <code>[oui/non]</code> — et les propositions après
-                        <code>:</code>, séparées par <code>|</code>. Sans type, c'est du texte
-                        court, ou un choix unique si des propositions suivent.
-                    </span>
+                <div data-questions-liste>
+                    <div th:replace="~{sondages/bloc-question :: bloc(${types})}"></div>
                 </div>
-                <p class="hint" style="margin: 12px 0 0">
-                    Vous pourrez en ajouter, en retirer et les réordonner ensuite, tant que le
-                    sondage reste un brouillon.
+
+                <div class="form-actions">
+                    <button class="btn btn-outline" type="button" data-ajouter-question>
+                        + Une question de plus
+                    </button>
+                </div>
+
+                <p class="hint" style="margin: 14px 0 0">
+                    Facultatif : vous pourrez en ajouter, en retirer et les réordonner ensuite,
+                    tant que le sondage reste un brouillon. Un bloc laissé vide est ignoré.
                 </p>
             </div>
         </div>

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+  Un bloc de question, répétable.
+
+  Usage : th:replace="~{sondages/bloc-question :: bloc(${types})}"
+
+  Les champs portent tous le même nom : le navigateur envoie des listes
+  parallèles, et le contrôleur les recompose. « Obligatoire » fait exception et
+  transmet le RANG du bloc plutôt qu'un booléen — une case non cochée n'est pas
+  envoyée du tout, et une colonne de booléens se serait décalée dès le premier
+  bloc laissé libre, la question 4 héritant du caractère obligatoire de la 2.
+
+  data-rang est renuméroté par app.js à chaque ajout ou retrait.
+-->
+<div th:fragment="bloc(types)" class="question-bloc" data-question-bloc data-rang="0">
+
+    <div class="question-bloc-tete">
+        <span class="question-bloc-numero">Question <span data-question-numero>1</span></span>
+        <button class="btn btn-ghost btn-sm" type="button" data-retirer-question
+                title="Retirer cette question">Retirer</button>
+    </div>
+
+    <div class="form-grid">
+        <div class="field full">
+            <label>Intitulé</label>
+            <input type="text" name="intitule" maxlength="300"
+                   placeholder="Votre enfant participera-t-il au stage ?">
+        </div>
+        <div class="field">
+            <label>Type</label>
+            <select name="type" data-type-question>
+                <option th:each="t : ${types}" th:value="${t.name()}" th:text="${t.label}">Texte court</option>
+            </select>
+        </div>
+        <div class="field">
+            <label>Obligatoire</label>
+            <label class="case">
+                <input type="checkbox" name="obligatoire" value="0" data-obligatoire>
+                Une réponse est exigée
+            </label>
+        </div>
+        <div class="field full">
+            <label>Précision (facultative)</label>
+            <input type="text" name="aide" maxlength="500"
+                   placeholder="Affichée sous la question, en petit.">
+        </div>
+        <!--
+          Les propositions n'ont de sens que pour les questions à choix. Le
+          bloc les masque pour les autres types : un champ qui ne sert à rien
+          pose une question à laquelle personne ne peut répondre.
+        -->
+        <div class="field full" data-propositions hidden>
+            <label>Propositions</label>
+            <textarea name="propositions" rows="4" maxlength="2000"
+                      placeholder="Une par ligne. Au moins deux."></textarea>
+            <span class="hint">Une proposition par ligne, deux au minimum.</span>
+        </div>
+        <!--
+          Le champ existe toujours, même masqué : sans lui, la liste envoyée
+          serait plus courte que celle des intitulés, et les propositions de la
+          question 5 atterriraient sur la question 2.
+        -->
+    </div>
+</div>
+
+</body>
+</html>

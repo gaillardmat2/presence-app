@@ -2,7 +2,6 @@ package fr.clubsportif.presences.service;
 
 import fr.clubsportif.presences.domain.Club;
 import fr.clubsportif.presences.domain.Monitor;
-import fr.clubsportif.presences.domain.QuestionDraft;
 import fr.clubsportif.presences.domain.QuestionType;
 import fr.clubsportif.presences.domain.Survey;
 import fr.clubsportif.presences.domain.SurveyAnswer;
@@ -165,16 +164,10 @@ public class SurveyService {
     public Survey creerAvecQuestions(Club club, String titre, String description,
                                      SurveyAudience audience, boolean anonyme,
                                      LocalDate ouvertureLe, LocalDate clotureLe,
-                                     String saisieQuestions, Monitor auteur) {
-        // Lu d'abord : inutile d'ecrire quoi que ce soit si la saisie est
-        // fautive, et le message doit parler des lignes, pas de la base.
-        QuestionDraft.Lecture lecture = QuestionDraft.lire(saisieQuestions);
-        if (!lecture.valide()) {
-            throw new IllegalArgumentException(String.join(" ", lecture.erreurs()));
-        }
+                                     List<Brouillon> brouillons, Monitor auteur) {
         Survey sondage = creer(club, titre, description, audience, anonyme,
                 ouvertureLe, clotureLe, auteur);
-        ajouterQuestions(sondage.getId(), saisieQuestions);
+        ajouterQuestions(sondage.getId(), brouillons);
         return sondage;
     }
 
@@ -236,70 +229,89 @@ public class SurveyService {
 
     // -------------------------------------------------------------- questions
 
-    @Transactional
-    public SurveyQuestion ajouterQuestion(Long surveyId, QuestionType type, String intitule,
-                                          String aide, boolean obligatoire, String propositions) {
-        Survey sondage = require(surveyId);
-        exigerModifiable(sondage);
-        if (type == null) {
-            throw new IllegalArgumentException("Type de question inconnu");
-        }
-        if (intitule == null || intitule.isBlank()) {
-            throw new IllegalArgumentException("Une question a besoin d'un intitulé");
-        }
-        List<String> choix = QuestionType.choix(propositions);
-        if (type.isAvecChoix() && choix.size() < 2) {
-            throw new IllegalArgumentException(
-                    "Une question à choix a besoin d'au moins deux propositions, une par ligne");
-        }
+    /**
+     * Une question telle que le formulaire la decrit, avant enregistrement.
+     *
+     * <p>Un seul chemin d'entree pour une question comme pour quinze : le
+     * formulaire en envoie toujours une liste, longue d'un element quand il n'y
+     * en a qu'une. Deux chemins auraient fini par valider differemment.</p>
+     */
+    public record Brouillon(QuestionType type, String intitule, String aide,
+                            boolean obligatoire, String propositions) {
 
-        SurveyQuestion question = new SurveyQuestion();
-        question.setSurvey(sondage);
-        question.setPosition((int) questions.countBySurveyId(surveyId) + 1);
-        question.setType(type);
-        question.setLabel(intitule.trim());
-        question.setHelp(aide == null || aide.isBlank() ? null : aide.trim());
-        question.setRequired(obligatoire);
-        question.setChoices(type.isAvecChoix() ? String.join("\n", choix) : null);
-        return questions.save(question);
+        /** Un bloc laisse vide n'est pas une erreur : on ne l'enregistre pas. */
+        public boolean vide() {
+            return intitule == null || intitule.isBlank();
+        }
     }
 
     /**
-     * Ajoute d'un coup toutes les questions ecrites en saisie rapide.
+     * Ajoute les questions decrites, dans l'ordre, a la suite des existantes.
      *
-     * <p>Tout ou rien : si une seule ligne est fautive, rien n'est enregistre et
-     * le message nomme les lignes en cause. Enregistrer les bonnes et taire les
-     * mauvaises laisserait un sondage a moitie ecrit sans que personne sache
-     * lesquelles manquent.</p>
+     * <p>Tout ou rien : si un seul bloc est fautif, rien n'est enregistre et le
+     * message nomme le bloc en cause. Enregistrer les bons et taire les mauvais
+     * laisserait un sondage a moitie ecrit sans que personne sache lesquels
+     * manquent.</p>
      *
      * @return le nombre de questions ajoutees
      */
     @Transactional
-    public int ajouterQuestions(Long surveyId, String saisie) {
+    public int ajouterQuestions(Long surveyId, List<Brouillon> brouillons) {
         Survey sondage = require(surveyId);
         exigerModifiable(sondage);
 
-        QuestionDraft.Lecture lecture = QuestionDraft.lire(saisie);
-        if (!lecture.valide()) {
-            throw new IllegalArgumentException(String.join(" ", lecture.erreurs()));
+        List<Brouillon> retenus = new ArrayList<>();
+        for (Brouillon brouillon : brouillons == null ? List.<Brouillon>of() : brouillons) {
+            if (!brouillon.vide()) {
+                retenus.add(brouillon);
+            }
         }
-        if (lecture.questions().isEmpty()) {
+        if (retenus.isEmpty()) {
             return 0;
         }
 
+        // Tout verifier avant d'ecrire quoi que ce soit.
+        for (int i = 0; i < retenus.size(); i++) {
+            verifier(retenus.get(i), i + 1, retenus.size());
+        }
+
         int rang = (int) questions.countBySurveyId(surveyId);
-        for (QuestionDraft.Brouillon brouillon : lecture.questions()) {
+        for (Brouillon brouillon : retenus) {
+            List<String> choix = QuestionType.choix(brouillon.propositions());
             SurveyQuestion question = new SurveyQuestion();
             question.setSurvey(sondage);
             question.setPosition(++rang);
             question.setType(brouillon.type());
-            question.setLabel(brouillon.intitule());
+            question.setLabel(brouillon.intitule().trim());
+            question.setHelp(brouillon.aide() == null || brouillon.aide().isBlank()
+                    ? null : brouillon.aide().trim());
             question.setRequired(brouillon.obligatoire());
-            question.setChoices(brouillon.propositions().isEmpty()
-                    ? null : String.join("\n", brouillon.propositions()));
+            question.setChoices(brouillon.type().isAvecChoix() ? String.join("\n", choix) : null);
             questions.save(question);
         }
-        return lecture.questions().size();
+        return retenus.size();
+    }
+
+    /**
+     * Verifie un bloc, en le designant par son rang quand il y en a plusieurs.
+     *
+     * <p>« La question 3 attend des propositions » se retrouve dans le
+     * formulaire&nbsp;; « une question est invalide » ne se retrouve nulle
+     * part.</p>
+     */
+    private void verifier(Brouillon brouillon, int rang, int total) {
+        String ou = total > 1 ? "Question " + rang + " : " : "";
+        if (brouillon.type() == null) {
+            throw new IllegalArgumentException(ou + "type de question inconnu.");
+        }
+        if (brouillon.intitule().length() > 300) {
+            throw new IllegalArgumentException(ou + "l'intitulé dépasse 300 caractères.");
+        }
+        if (brouillon.type().isAvecChoix() && QuestionType.choix(brouillon.propositions()).size() < 2) {
+            throw new IllegalArgumentException(ou + "« " + brouillon.intitule().trim()
+                    + " » est une question à choix et a besoin d'au moins deux propositions, "
+                    + "une par ligne.");
+        }
     }
 
     @Transactional

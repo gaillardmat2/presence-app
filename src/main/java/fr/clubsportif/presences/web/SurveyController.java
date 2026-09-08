@@ -105,6 +105,7 @@ public class SurveyController {
         contexte(model, clubChoisi(clubs, clubId), clubs);
         model.addAttribute("sondage", null);
         model.addAttribute("audiences", SurveyAudience.values());
+        model.addAttribute("types", QuestionType.values());
         return "sondages/formulaire";
     }
 
@@ -115,6 +116,10 @@ public class SurveyController {
         contexte(model, sondage.getClub(), clubs);
         model.addAttribute("sondage", sondage);
         model.addAttribute("audiences", SurveyAudience.values());
+        // Pose meme en modification, ou le bloc de questions ne s'affiche pas :
+        // le gabarit passe ${types} au fragment avant d'evaluer le th:if, et un
+        // argument absent y vaudrait une erreur 500.
+        model.addAttribute("types", QuestionType.values());
         return "sondages/formulaire";
     }
 
@@ -127,7 +132,11 @@ public class SurveyController {
                               @RequestParam(value = "anonyme", defaultValue = "false") boolean anonyme,
                               @RequestParam(value = "ouvertureLe", required = false) String ouvertureLe,
                               @RequestParam(value = "clotureLe", required = false) String clotureLe,
-                              @RequestParam(value = "questions", required = false) String questions,
+                              @RequestParam(value = "intitule", required = false) String[] intitules,
+                              @RequestParam(value = "type", required = false) String[] types,
+                              @RequestParam(value = "aide", required = false) String[] aides,
+                              @RequestParam(value = "propositions", required = false) String[] propositions,
+                              @RequestParam(value = "obligatoire", required = false) String[] obligatoires,
                               RedirectAttributes redirect) {
         try {
             Survey sondage;
@@ -139,7 +148,8 @@ public class SurveyController {
                 Club club = clubChoisi(clubsVisibles(), clubId);
                 sondage = sondages.creerAvecQuestions(club, titre, description,
                         SurveyAudience.parse(audience), anonyme,
-                        date(ouvertureLe), date(clotureLe), questions,
+                        date(ouvertureLe), date(clotureLe),
+                        brouillons(intitules, types, aides, propositions, obligatoires),
                         currentUser.requireMonitor());
             } else {
                 sondage = sondages.modifier(id, titre, description,
@@ -180,37 +190,66 @@ public class SurveyController {
         return "sondages/questions";
     }
 
+    /**
+     * Ajoute les questions du formulaire — une, ou quinze.
+     *
+     * <p>Un seul point d'entree : le formulaire envoie toujours des listes
+     * paralleles, longues d'un element quand il n'y a qu'une question. Deux
+     * endpoints auraient fini par valider differemment, et l'ecran a une seule
+     * rubrique n'aurait plus correspondu au code.</p>
+     */
     @PostMapping("/{id}/questions")
-    public String ajouterQuestion(@PathVariable Long id,
-                                  @RequestParam("type") String type,
-                                  @RequestParam("intitule") String intitule,
-                                  @RequestParam(value = "aide", required = false) String aide,
-                                  @RequestParam(value = "obligatoire", defaultValue = "false") boolean obligatoire,
-                                  @RequestParam(value = "propositions", required = false) String propositions,
-                                  RedirectAttributes redirect) {
+    public String ajouterQuestions(@PathVariable Long id,
+                                   @RequestParam(value = "intitule", required = false) String[] intitules,
+                                   @RequestParam(value = "type", required = false) String[] types,
+                                   @RequestParam(value = "aide", required = false) String[] aides,
+                                   @RequestParam(value = "propositions", required = false) String[] propositions,
+                                   @RequestParam(value = "obligatoire", required = false) String[] obligatoires,
+                                   RedirectAttributes redirect) {
         try {
-            sondages.ajouterQuestion(id, QuestionType.parse(type), intitule, aide,
-                    obligatoire, propositions);
+            int ajoutees = sondages.ajouterQuestions(id,
+                    brouillons(intitules, types, aides, propositions, obligatoires));
+            redirect.addFlashAttribute("info", ajoutees == 0
+                    ? "Rien à ajouter : aucun intitulé n'était rempli."
+                    : ajoutees + " question(s) ajoutée(s).");
         } catch (IllegalArgumentException e) {
             redirect.addFlashAttribute("error", e.getMessage());
         }
         return "redirect:/sondages/" + id;
     }
 
-    /** Plusieurs questions d'un coup, une par ligne. */
-    @PostMapping("/{id}/questions/lot")
-    public String ajouterQuestions(@PathVariable Long id,
-                                   @RequestParam("saisie") String saisie,
-                                   RedirectAttributes redirect) {
-        try {
-            int ajoutees = sondages.ajouterQuestions(id, saisie);
-            redirect.addFlashAttribute("info", ajoutees == 0
-                    ? "Rien à ajouter."
-                    : ajoutees + " question(s) ajoutée(s).");
-        } catch (IllegalArgumentException e) {
-            redirect.addFlashAttribute("error", e.getMessage());
+    /**
+     * Recompose les blocs a partir des listes paralleles du formulaire.
+     *
+     * <p>« Obligatoire » arrive a part, comme une liste de rangs, et non comme
+     * une case par bloc : une case non cochee n'est pas transmise, et la
+     * colonne se serait decalee des le premier bloc laisse libre — la question 4
+     * aurait herite du caractere obligatoire de la question 2.</p>
+     */
+    private List<SurveyService.Brouillon> brouillons(String[] intitules, String[] types,
+                                                     String[] aides, String[] propositions,
+                                                     String[] obligatoires) {
+        List<SurveyService.Brouillon> blocs = new ArrayList<>();
+        if (intitules == null) {
+            return blocs;
         }
-        return "redirect:/sondages/" + id;
+        List<String> rangsObligatoires = obligatoires == null
+                ? List.of() : List.of(obligatoires);
+
+        for (int i = 0; i < intitules.length; i++) {
+            blocs.add(new SurveyService.Brouillon(
+                    QuestionType.parse(valeur(types, i)),
+                    intitules[i],
+                    valeur(aides, i),
+                    rangsObligatoires.contains(String.valueOf(i)),
+                    valeur(propositions, i)));
+        }
+        return blocs;
+    }
+
+    /** La i-eme valeur d'une liste qui peut etre plus courte, ou absente. */
+    private String valeur(String[] valeurs, int i) {
+        return valeurs == null || i >= valeurs.length ? null : valeurs[i];
     }
 
     @PostMapping("/{id}/questions/{questionId}/supprimer")

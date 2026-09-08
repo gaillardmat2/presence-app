@@ -165,77 +165,32 @@
         </div>
     </div>
 
-    <!-- Plusieurs questions d'un coup. -->
+    <!--
+      Une seule rubrique pour ajouter des questions : une ou quinze, c'est le
+      même formulaire, répété. Deux rubriques — « une question » et « plusieurs
+      questions » — posaient au moment d'écrire une question de trop : laquelle
+      des deux utiliser.
+    -->
     <div class="card section" th:if="${sondage.modifiable}">
-        <div class="card-head">Ajouter plusieurs questions</div>
+        <div class="card-head">Ajouter des questions</div>
         <div class="card-body">
-            <form method="post" th:action="@{'/sondages/' + ${sondage.id} + '/questions/lot'}">
-                <div class="field">
-                    <label for="saisie">Une question par ligne</label>
-                    <textarea id="saisie" name="saisie" rows="7" spellcheck="false" required
-                              placeholder="Nom de l'enfant *&#10;Participera au stage ? [oui/non] *&#10;Jours souhaités [multiple] : Lundi | Mardi | Mercredi&#10;Remarques [long]"></textarea>
-                    <span class="hint">
-                        Une question par ligne. Terminez par <code>*</code> pour la rendre
-                        obligatoire. Le type se met entre crochets —
-                        <code>[texte]</code> <code>[long]</code> <code>[choix]</code>
-                        <code>[multiple]</code> <code>[liste]</code> <code>[nombre]</code>
-                        <code>[date]</code> <code>[oui/non]</code> — et les propositions après
-                        <code>:</code>, séparées par <code>|</code>. Sans type, c'est du texte
-                        court, ou un choix unique si des propositions suivent.
-                    </span>
+            <form method="post" th:action="@{'/sondages/' + ${sondage.id} + '/questions'}">
+                <div data-questions-liste>
+                    <div th:replace="~{sondages/bloc-question :: bloc(${types})}"></div>
                 </div>
-                <div class="form-actions">
-                    <button class="btn btn-accent" type="submit">Ajouter ces questions</button>
-                </div>
-            </form>
-            <p class="hint" style="margin: 12px 0 0">
-                Tout ou rien : si une ligne est fautive, aucune n'est ajoutée et le message dit
-                laquelle. Un sondage à moitié écrit est plus difficile à réparer qu'une ligne à
-                corriger.
-            </p>
-        </div>
-    </div>
 
-    <div class="card section" th:if="${sondage.modifiable}">
-        <div class="card-head">Ajouter une question, en détail</div>
-        <div class="card-body">
-            <form method="post" th:action="@{'/sondages/' + ${sondage.id} + '/questions'}" class="form-grid">
-                <div class="field full">
-                    <label for="intitule">Intitulé</label>
-                    <input id="intitule" name="intitule" maxlength="300" required
-                           placeholder="Votre enfant participera-t-il au stage ?">
-                </div>
-                <div class="field">
-                    <label for="type">Type</label>
-                    <select id="type" name="type">
-                        <option th:each="t : ${types}" th:value="${t.name()}" th:text="${t.label}">Texte court</option>
-                    </select>
-                </div>
-                <div class="field">
-                    <label for="obligatoire">Obligatoire</label>
-                    <label>
-                        <input id="obligatoire" type="checkbox" name="obligatoire" value="true">
-                        Une réponse est exigée
-                    </label>
-                </div>
-                <div class="field full">
-                    <label for="aide">Précision (facultative)</label>
-                    <input id="aide" name="aide" maxlength="500"
-                           placeholder="Affichée sous la question, en petit.">
-                </div>
-                <div class="field full">
-                    <label for="propositions">Propositions</label>
-                    <textarea id="propositions" name="propositions" rows="4" maxlength="2000"
-                              placeholder="Une par ligne. Uniquement pour les questions à choix."></textarea>
-                    <span class="hint">
-                        Nécessaire pour « choix unique », « choix multiple » et « liste déroulante » :
-                        au moins deux lignes. Ignoré pour les autres types.
-                    </span>
-                </div>
                 <div class="form-actions">
+                    <button class="btn btn-outline" type="button" data-ajouter-question>
+                        + Une question de plus
+                    </button>
                     <button class="btn btn-accent" type="submit">Ajouter</button>
                 </div>
             </form>
+
+            <p class="hint" style="margin: 14px 0 0">
+                Tout ou rien : si un bloc est incomplet, aucun n'est enregistré et le message dit
+                lequel. Un bloc laissé entièrement vide est simplement ignoré.
+            </p>
         </div>
     </div>
 

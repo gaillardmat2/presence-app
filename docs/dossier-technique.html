@@ -1472,12 +1472,22 @@
         </p>
 
         <p>
-          <strong>La saisie rapide des questions est du texte, et se teste comme tel.</strong>
-          <code>QuestionDraft</code> lit une liste de questions ecrites une par ligne et rend soit
-          des brouillons, soit des erreurs <em>numerotees par ligne</em> — « une question est
-          invalide » ne se retrouve nulle part, « ligne 3 » se retrouve dans la zone de saisie. La
-          creation d'un sondage avec ses premieres questions est <strong>transactionnelle</strong>&nbsp;:
-          une ligne fautive annule la creation, plutot que de laisser une fiche vide derriere elle.
+          <strong>Une question ou quinze passent par le meme chemin.</strong> Le formulaire envoie
+          toujours des listes paralleles — <code>intitule</code>, <code>type</code>,
+          <code>aide</code>, <code>propositions</code> — longues d'un element quand il n'y a qu'une
+          question, et le controleur les recompose en <code>SurveyService.Brouillon</code>. Deux
+          points d'entree, un pour l'unite et un pour le lot, auraient fini par valider
+          differemment. <code>obligatoire</code> fait exception et transmet le <em>rang</em> du bloc
+          plutot qu'un booleen&nbsp;: une case non cochee n'est pas transmise du tout, et une colonne
+          de booleens se serait decalee des le premier bloc laisse libre — la question 4 heritant du
+          caractere obligatoire de la question 2. Le rang se renumerote donc en JavaScript a chaque
+          ajout et chaque retrait, et ce n'est pas cosmetique.
+        </p>
+        <p>
+          Tout ou rien&nbsp;: les blocs sont tous verifies avant qu'aucun ne soit ecrit, et le
+          message designe le bloc en cause par son rang. La creation d'un sondage avec ses premieres
+          questions est <strong>transactionnelle</strong> pour la meme raison&nbsp;: un bloc fautif
+          annule la creation, plutot que de laisser une fiche vide derriere lui.
         </p>
 
         <p>

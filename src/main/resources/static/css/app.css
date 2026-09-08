@@ -915,6 +915,24 @@ td.actions { text-align: right; white-space: nowrap; }
 .module-card-retenu { border-color: var(--accent); }
 .module-card-retenu .module-card-go { color: var(--accent); }
 
+/* Un bloc de question, repete autant de fois qu'on en ecrit. Encadre plutot
+   que separe d'un trait : ce qui est dedans forme un tout, et il faut le voir
+   d'un coup d'oeil quand il y en a huit a la suite. */
+.question-bloc {
+    border: 1px solid var(--border); border-radius: var(--radius-lg);
+    padding: 14px 16px; margin-bottom: 14px;
+}
+.question-bloc-tete {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 12px; margin-bottom: 10px;
+}
+.question-bloc-numero {
+    font-size: 12px; font-weight: 600; letter-spacing: .06em;
+    text-transform: uppercase; color: var(--faint);
+}
+/* Case a cocher et son libelle sur une ligne, alignes sur la case. */
+.case { display: flex; align-items: center; gap: 8px; font-weight: 400; }
+
 /* Un lien qu'on colle ailleurs : champ selectionnable plein format, et le
    bouton a cote. Le presenter en <code> aurait fait joli et se serait copie a
    moitie. */
