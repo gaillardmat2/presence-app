@@ -168,6 +168,14 @@ public class CashBookService {
 
         entry.setDirection(form.getDirection());
         entry.setCategory(rubrique);
+
+        // Le rattachement a un membre ne survit pas au changement de rubrique :
+        // une ligne qui n'est plus une cotisation n'est plus due par personne,
+        // et la laisser rattachee ferait un versement fantome sur sa fiche.
+        if (rubrique != CashCategory.COTISATIONS) {
+            entry.setPerson(null);
+            entry.setFeeSeason(null);
+        }
         entry.setEntryDate(form.getEntryDate());
         entry.setLabel(form.getLabel().trim());
         entry.setAmountCents(centimes);

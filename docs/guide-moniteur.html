@@ -1559,7 +1559,7 @@
           <p>L'&eacute;tat annuel d&eacute;pos&eacute; au greffe reprend ces rubriques <strong>telles quelles</strong>&nbsp;: elles ne sont pas une pr&eacute;sentation mais une forme impos&eacute;e. Les rendre modifiables aurait permis de tenir un livre qu'on ne peut pas d&eacute;poser, et le club ne s'en serait aper&ccedil;u qu'au moment du d&eacute;p&ocirc;t. Le <em>libell&eacute;</em>, lui, est libre&nbsp;: c'est l&agrave; que va le d&eacute;tail.</p>
         </div>
 
-        <h3>Les deux &eacute;crans</h3>
+        <h3>Les &eacute;crans</h3>
         <div class="screens">
           <div>
             <code>Tableau de bord</code>
@@ -1568,6 +1568,18 @@
           <div>
             <code>Livre</code>
             <p>Toutes les lignes de l'exercice, dans l'ordre o&ugrave; elles ont &eacute;t&eacute; inscrites, avec les totaux en pied de tableau. C'est le document que l'on relit avant de d&eacute;poser.</p>
+          </div>
+          <div>
+            <code>Banque</code>
+            <p>Les extraits import&eacute;s et leurs lignes, le r&eacute;glage des colonnes CSV, et la rel&egrave;ve par bo&icirc;te mail.</p>
+          </div>
+          <div>
+            <code>Cotisations</code>
+            <p>Par saison sportive&nbsp;: ce qui est attendu de chaque membre, ce qu'il a vers&eacute;, ce qui manque — et les versements bancaires &agrave; rattacher.</p>
+          </div>
+          <div>
+            <code>Exercice</code>
+            <p>L'&eacute;tat annuel dans la forme du mod&egrave;le l&eacute;gal, &agrave; imprimer ou &agrave; exporter en classeur.</p>
           </div>
         </div>
 
@@ -1706,7 +1718,72 @@
 
         <div class="callout">
           <span class="label">Ce qui n'y est pas encore</span>
-          <p>L'exercice est l'<strong>ann&eacute;e civile</strong>. Les soldes affich&eacute;s sont ceux des <em>mouvements</em> de l'exercice, sans le solde d'ouverture au 1<sup>er</sup> janvier&nbsp;: celui-l&agrave; entrera dans l'<strong>&eacute;tat du patrimoine</strong>, qui reste &agrave; &eacute;crire. Les <strong>cotisations</strong> rattach&eacute;es aux personnes, qui alimenteront le livre toutes seules, arrivent ensuite.</p>
+          <p>L'exercice est l'<strong>ann&eacute;e civile</strong>. Les soldes affich&eacute;s sont ceux des <em>mouvements</em> de l'exercice, sans le solde d'ouverture au 1<sup>er</sup> janvier&nbsp;: celui-l&agrave; entrera dans l'<strong>&eacute;tat du patrimoine</strong>, qui reste &agrave; &eacute;crire.</p>
+        </div>
+
+        <h3>Les cotisations</h3>
+        <p>
+          L'onglet <strong>Cotisations</strong> r&eacute;pond &agrave; une question que le livre ne sait pas poser&nbsp;:
+          <em>qui n'a pas pay&eacute;&nbsp;?</em> Il montre, pour une saison, ce qui est attendu de chaque
+          membre, ce qu'il a vers&eacute;, et ce qui manque.
+        </p>
+
+        <div class="callout attention">
+          <span class="label">Une saison n'est pas un exercice</span>
+          <p>La cotisation se compte par <strong>saison sportive</strong>, de septembre &agrave; ao&ucirc;t&nbsp;; le livre, lui, reste en <strong>ann&eacute;e civile</strong>, parce que c'est ce que le greffe attend. Un versement de septembre 2025 est donc une recette de l'exercice <strong>2025</strong> et une cotisation de la saison <strong>2025-2026</strong>. Ce n'est pas une incoh&eacute;rence&nbsp;: le club et le greffe ne comptent pas la m&ecirc;me chose. Le s&eacute;lecteur de cet &eacute;cran affiche « 2025-2026 » et non « 2025 » pour que la diff&eacute;rence se voie.</p>
+        </div>
+
+        <h4>Commencer par le bar&egrave;me</h4>
+        <p>
+          Tant qu'aucun tarif n'est d&eacute;fini pour la saison, rien n'est d&ucirc; et la colonne « reste » ne
+          veut rien dire — l'&eacute;cran le dit en haut. Le bar&egrave;me se saisit en bas de la page&nbsp;: un nom
+          libre (« Adulte », « Enfant », « Second membre »), un montant, et &eacute;ventuellement un
+          <strong>cursus</strong>. Un tarif rattach&eacute; &agrave; un cursus s'applique de lui-m&ecirc;me aux &eacute;l&egrave;ves de
+          ce cursus. Un &eacute;l&egrave;ve que rien ne d&eacute;signe appara&icirc;t <strong>« sans tarif »</strong> plut&ocirc;t que
+          d'&ecirc;tre compt&eacute; &agrave; z&eacute;ro&nbsp;: une dette oubli&eacute;e est plus co&ucirc;teuse qu'une ligne qui se voit.
+        </p>
+        <p>
+          Un bouton reprend le bar&egrave;me de la saison pr&eacute;c&eacute;dente. Les tarifs bougent peu d'une ann&eacute;e
+          sur l'autre, et sans cette reprise le premier geste de chaque rentr&eacute;e serait de resaisir
+          quatre lignes &agrave; l'identique.
+        </p>
+
+        <h4>Rattacher les versements venus de la banque</h4>
+        <p>
+          Quand un extrait est import&eacute;, l'application relit les recettes <strong>&agrave; classer</strong> et y
+          cherche deux choses&nbsp;: le <strong>nom d'un membre</strong> et, souvent &agrave; c&ocirc;t&eacute;, le nom d'une
+          <strong>mutualit&eacute;</strong> — l'intervention « sport » que beaucoup remboursent. Ce sont deux
+          signaux ind&eacute;pendants&nbsp;; un montant qui correspond exactement &agrave; un tarif du bar&egrave;me en est un
+          troisi&egrave;me.
+        </p>
+        <p>
+          Les lignes reconnues apparaissent en haut de l'&eacute;cran, avec ce sur quoi la reconnaissance
+          s'appuie&nbsp;: « nom et pr&eacute;nom », « nom seul », le nom de la mutualit&eacute; trouv&eacute;e, « montant du
+          bar&egrave;me ». <strong>Rien n'est rattach&eacute; tout seul</strong>&nbsp;: vous choisissez le membre et vous
+          cliquez. Deux personnes portent le m&ecirc;me nom&nbsp;? Les deux sont propos&eacute;es, et c'est vous qui
+          tranchez.
+        </p>
+        <p>
+          Confirmer fait trois choses d'un coup, parce qu'elles n'en font qu'une&nbsp;: la rubrique passe
+          en <strong>Cotisations</strong>, le membre et la saison sont inscrits, et le drapeau « &agrave;
+          classer » retombe.
+        </p>
+
+        <div class="callout">
+          <span class="label">Pourquoi l'application ne d&eacute;cide pas</span>
+          <p>Une somme port&eacute;e sur la mauvaise fiche fait deux erreurs d'un coup&nbsp;: elle appara&icirc;t l&agrave; o&ugrave; elle n'a rien &agrave; faire, et elle manque l&agrave; o&ugrave; on la cherche. La seconde ne se d&eacute;couvre qu'&agrave; la relecture des comptes, des mois plus tard. Un clic co&ucirc;te moins cher.</p>
+        </div>
+
+        <h4>Un versement de la main &agrave; la main</h4>
+        <p>
+          L'esp&egrave;ce remise un dimanche matin s'inscrit directement depuis cet &eacute;cran&nbsp;: le membre, le
+          montant, la date, le moyen. Elle devient une recette du livre en rubrique Cotisations — il
+          n'y a pas deux comptabilit&eacute;s, celle des cotisations et celle du club.
+        </p>
+
+        <div class="callout attention">
+          <span class="label">Les mutualit&eacute;s ne sont enregistr&eacute;es nulle part</span>
+          <p>Le nom d'une mutualit&eacute; sert &agrave; <strong>lire</strong> une ligne de banque, le temps de la lire. Aucune mutualit&eacute; n'est rattach&eacute;e &agrave; une personne ni inscrite sur sa fiche&nbsp;: l'affiliation &agrave; une mutualit&eacute; est une donn&eacute;e de sant&eacute;, et n'a pas sa place dans un logiciel de club. L'application conna&icirc;t les mutualit&eacute;s belges courantes&nbsp;; si l'une manque, ajoutez-la sur la fiche du club (Administration &rarr; Clubs), une par ligne.</p>
         </div>
       </section>
 

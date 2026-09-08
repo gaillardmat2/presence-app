@@ -572,6 +572,11 @@ select {
 .form-grid { display: grid; grid-template-columns: 1fr; gap: 0 14px; }
 .form-actions { display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
 
+/* Choisir puis valider, sur une ligne : le choix et son geste ne se
+   separent pas d'un retour a la ligne. */
+.inline-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.inline-form select { min-width: 160px; }
+
 /* ---------------------------------------------------------------- tableaux */
 
 .table-wrap { overflow-x: auto; border-radius: var(--radius-lg); border: 1px solid var(--border); }

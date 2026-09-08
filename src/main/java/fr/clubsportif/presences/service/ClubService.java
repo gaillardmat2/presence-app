@@ -25,6 +25,7 @@ public class ClubService {
     private final StudentRepository studentRepository;
     private final TrainingSessionRepository sessionRepository;
     private final fr.clubsportif.presences.repository.CashEntryRepository cashEntryRepository;
+    private final fr.clubsportif.presences.repository.FeeRateRepository feeRateRepository;
     private final AccessGuard guard;
 
     public ClubService(ClubRepository clubRepository,
@@ -33,6 +34,7 @@ public class ClubService {
                        StudentRepository studentRepository,
                        TrainingSessionRepository sessionRepository,
                        fr.clubsportif.presences.repository.CashEntryRepository cashEntryRepository,
+                       fr.clubsportif.presences.repository.FeeRateRepository feeRateRepository,
                        AccessGuard guard) {
         this.clubRepository = clubRepository;
         this.groupRepository = groupRepository;
@@ -40,6 +42,7 @@ public class ClubService {
         this.studentRepository = studentRepository;
         this.sessionRepository = sessionRepository;
         this.cashEntryRepository = cashEntryRepository;
+        this.feeRateRepository = feeRateRepository;
         this.guard = guard;
     }
 
@@ -87,6 +90,13 @@ public class ClubService {
         if (cashEntryRepository.countByClubId(club.getId()) > 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Ce club a une comptabilite. Un livre ne se supprime pas : desactivez le club.");
+        }
+        // Le bareme des cotisations tient au club de la meme facon. Il ne porte
+        // aucun euro, mais la cle etrangere ne fait pas la difference : mieux
+        // vaut le dire ici qu'a l'ecran d'erreur.
+        if (feeRateRepository.countByClubId(club.getId()) > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Ce club a un bareme de cotisations. Supprimez-le d'abord ou desactivez le club.");
         }
         clubRepository.delete(club);
     }
@@ -157,6 +167,12 @@ public class ClubService {
         return propre;
     }
 
+    /** Les lignes non vides, telles quelles, ou null si le champ ne dit rien. */
+    private String mutuellesPropres(String saisi) {
+        java.util.List<String> lignes = fr.clubsportif.presences.domain.Mutuelles.lignes(saisi);
+        return lignes.isEmpty() ? null : String.join("\n", lignes);
+    }
+
     private void applyClub(ClubForm form, Club club) {
         club.setName(form.getName().trim());
         club.setCity(blankToNull(form.getCity()));
@@ -166,6 +182,10 @@ public class ClubService {
         // reviendrait a le refaire a chaque comparaison.
         club.setIban(ibanPropre(form.getIban()));
         club.setBankName(blankToNull(form.getBankName()));
+        // Une mutualite par ligne, sans les blancs de bord : le champ est
+        // saisi a la main, et une ligne vide au milieu ne doit pas devenir un
+        // nom a chercher dans tous les libelles.
+        club.setMutuelles(mutuellesPropres(form.getMutuelles()));
         club.setAbsenceThresholdWeeks(form.getAbsenceThresholdWeeks());
         club.setActive(form.isActive());
 

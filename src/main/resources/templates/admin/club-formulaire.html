@@ -54,6 +54,21 @@
                         <input type="text" id="bankName" th:field="*{bankName}" maxlength="80"
                                placeholder="Belfius, BNP Paribas Fortis, ING…">
                     </div>
+                    <!--
+                      Les mutualités que l'application ne connaît pas encore. Un
+                      champ libre plutôt qu'une liste figée : une mutuelle
+                      manquante ne doit pas demander un déploiement.
+                    -->
+                    <div class="field full">
+                        <label for="mutuelles">Mutualités à reconnaître</label>
+                        <textarea id="mutuelles" th:field="*{mutuelles}" rows="3" maxlength="600"
+                                  placeholder="Une par ligne"></textarea>
+                        <span class="hint">
+                            Elles s'ajoutent à celles que l'application connaît déjà, et servent à
+                            reconnaître un versement de cotisation dans un extrait bancaire.
+                            Aucune mutualité n'est enregistrée sur la fiche d'un membre.
+                        </span>
+                    </div>
                     <div class="field">
                         <label for="absenceThresholdWeeks">Seuil d'absences</label>
                         <input type="number" id="absenceThresholdWeeks" th:field="*{absenceThresholdWeeks}"

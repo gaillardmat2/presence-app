@@ -30,6 +30,15 @@ public class ClubForm {
 
     private String bankName;
 
+    /**
+     * Les mutualites que ce club rencontre, une par ligne.
+     *
+     * <p>Elles servent a reconnaitre un versement de cotisation dans un extrait
+     * bancaire. Aucune n'est jamais rattachee a une personne : l'affiliation a
+     * une mutualite est une donnee de sante, et ne figure sur aucune fiche.</p>
+     */
+    private String mutuelles;
+
     private boolean active = true;
 
     /** Jours ou le club tient cours, choisis a la creation. */
@@ -100,6 +109,7 @@ public class ClubForm {
         form.setContactEmail(club.getContactEmail());
         form.setIban(club.getIban());
         form.setBankName(club.getBankName());
+        form.setMutuelles(club.getMutuelles());
         form.setAbsenceThresholdWeeks(club.getAbsenceThresholdWeeks());
         form.setActive(club.isActive());
         form.setDays(nomsDe(club.getDays()));

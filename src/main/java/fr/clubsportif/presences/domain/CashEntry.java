@@ -95,6 +95,34 @@ public class CashEntry {
     @Column(name = "to_classify", nullable = false)
     private boolean toClassify = false;
 
+    /**
+     * Le membre dont cette ligne est la cotisation, quand c'en est une.
+     *
+     * <p>Une cotisation versee <em>est</em> une recette du livre : lui donner sa
+     * propre table aurait cree une seconde verite, et la question de savoir
+     * pourquoi les deux ne tombent pas pareil. Deux colonnes suffisent — de qui,
+     * et pour quelle saison.</p>
+     *
+     * <p>C'est la <strong>personne</strong> et non l'eleve : un membre change de
+     * groupe, quitte le club, revient ; son identite, elle, ne bouge pas. Une
+     * cotisation rattachee a une fiche d'eleve se perdrait au premier
+     * changement de groupe.</p>
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "person_id")
+    private Person person;
+
+    /**
+     * La saison payee, par son annee de depart : 2025 vaut 2025-2026.
+     *
+     * <p>Distincte de l'exercice, qui se lit sur {@link #entryDate} : un
+     * versement de septembre 2025 est une recette de l'exercice 2025 et une
+     * cotisation de la saison 2025-2026. Le greffe compte en annee civile, le
+     * club en saisons ; aucun des deux n'a tort.</p>
+     */
+    @Column(name = "fee_season")
+    private Integer feeSeason;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 

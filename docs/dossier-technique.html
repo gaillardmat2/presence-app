@@ -595,7 +595,10 @@
           <code>V20__extrait_par_boite_mail.sql</code> ajoute l'origine et l'expéditeur d'un
           extrait ; <code>V21__colonnes_csv.sql</code> crée <code>bank_csv_mapping</code> ;
           <code>V22__mouvements_a_classer.sql</code> ajoute <code>cash_entry.to_classify</code> ;
-          <code>V23__alerte_vue_par_personne.sql</code> crée <code>alert_popup_seen</code>.</p>
+          <code>V23__alerte_vue_par_personne.sql</code> crée <code>alert_popup_seen</code> ;
+          <code>V24__cotisations.sql</code> ajoute <code>cash_entry.person_id</code> et
+          <code>cash_entry.fee_season</code>, crée <code>fee_rate</code> et ajoute
+          <code>club.mutuelles</code>.</p>
           <p>Une règle apprise en chemin : une colonne obligatoire s'ajoute <strong>avec une valeur par défaut</strong>. Sans défaut, la restauration d'une sauvegarde prise avant la migration devient impossible — c'est exactement le cas que <code>RestoreService</code> refuse.</p>
         </div>
 
@@ -1299,6 +1302,58 @@
           aucun droit humain n'entre en jeu. La distinction est écrite dans la javadoc de la
           méthode, parce qu'une méthode publique sans garde est exactement ce qu'on relit de
           travers six mois plus tard.
+        </p>
+
+        <h3>Les cotisations</h3>
+        <p>
+          Trois decisions portent tout le reste.
+        </p>
+
+        <p>
+          <strong>Il n'y a pas de table de paiements.</strong> Une cotisation versee <em>est</em> une
+          recette du livre, en rubrique <code>COTISATIONS</code>&nbsp;; elle porte simplement deux
+          colonnes de plus, <code>person_id</code> et <code>fee_season</code>. Une table separee
+          aurait cree une seconde verite — un paiement enregistre d'un cote, une recette de l'autre —
+          et l'obligation de les reconcilier chaque annee. Un versement en deux fois fait deux
+          lignes, ce qui est exactement ce que la banque a vu. Le rattachement est fait a la
+          <strong>personne</strong> et non a la fiche d'eleve&nbsp;: un membre change de groupe, part,
+          revient&nbsp;; son identite ne bouge pas.
+        </p>
+
+        <p>
+          <strong>La saison n'est pas l'exercice.</strong> La cotisation se compte de septembre a
+          aout, le livre en annee civile. Les deux notions cohabitent sans se confondre — voir
+          <code>Season</code> — parce que le club et le greffe ne comptent pas la meme chose&nbsp;;
+          aligner l'une sur l'autre aurait fausse celle qu'on aligne. Un versement de septembre 2025
+          est une recette de l'exercice 2025 et une cotisation de la saison 2025-2026. Le lien de
+          menu vers les cotisations ne transporte donc <em>pas</em> l'annee de l'exercice&nbsp;:
+          passer 2025 a un ecran qui attend 2025-2026 afficherait la mauvaise saison sans rien
+          signaler.
+        </p>
+
+        <p>
+          <strong>Rien n'est rattache tout seul.</strong> <code>FeeMatcher</code> lit le libelle
+          d'une recette encore a classer et cherche le nom d'un membre&nbsp;; <code>Mutuelles</code> y
+          cherche un nom de mutualite. Ce sont deux signaux independants, et un montant conforme au
+          bareme en fait un troisieme. Un seul signal ne suffit jamais&nbsp;: un patronyme seul n'est
+          propose que flanque d'un autre. Une homonymie produit deux propositions, jamais un choix.
+          La raison est asymetrique&nbsp;: une somme portee sur la mauvaise fiche apparait la ou elle
+          n'a rien a faire <em>et</em> manque la ou on la cherche, et la seconde moitie de l'erreur
+          ne se decouvre qu'a la relecture des comptes.
+        </p>
+
+        <div class="callout attention">
+          <span class="label">Les mutualites ne sont jamais rattachees a une personne</span>
+          <p>Le nom d'une mutualite sert a lire une ligne de banque, le temps de la lire. Il n'est stocke sur aucune fiche&nbsp;: l'affiliation a une mutualite est une donnee de sante, et n'a pas sa place dans un logiciel de club — a fortiori pour des mineurs. Ce qui est conserve, c'est le libelle du virement tel que la banque l'a ecrit&nbsp;: la piece comptable, que le club garde de toute facon. La liste des noms a chercher vit dans <code>Mutuelles.CONNUES</code>, completee par <code>club.mutuelles</code>&nbsp;; c'est une liste de <em>chaines a reconnaitre</em>, pas un annuaire d'affiliations.</p>
+        </div>
+
+        <p>
+          Le reste suit&nbsp;: <code>FeeMatcher</code> est sans dependance, et se teste comme du texte
+          — quatorze cas, dont la sous-chaine (« LEE » ne se reconnait pas dans « COLLEEN »), le nom
+          compose cherche d'un seul tenant, et « CM » qui ne doit pas se lire au milieu d'une
+          reference structuree. Le bareme (<code>fee_rate</code>) ne porte aucun euro&nbsp;: il dit ce
+          qui est attendu. Un eleve qu'aucun tarif ne designe apparait « sans tarif » plutot que
+          compte a zero — une dette oubliee coute plus cher qu'une ligne qui se voit.
         </p>
 
         <h3>Ouvrir sur un exercice qui porte quelque chose</h3>
@@ -2033,6 +2088,10 @@ mvn spring-boot:run
         <p class="section-note">Ce qui a été tranché, et pourquoi — pour ne pas refaire les mêmes essais.</p>
 
         <div class="log">
+          <div>
+            <h4>Les gabarits lisent des getX(), y compris sur un record</h4>
+            <p>SpEL cherche un accesseur nomme <code>getX()</code> ou <code>isX()</code>&nbsp;; l'accesseur canonique d'un record — <code>x()</code> — ne suffit pas ici. Un record expose au gabarit doit donc porter ses <code>getX()</code> explicites, comme <code>CashBookService.Totaux</code> le fait depuis le debut. Rien ne le signale a la compilation&nbsp;: la faute se decouvre en 500 a l'affichage.</p>
+          </div>
           <div>
             <h4>Le bouton d'administration nomme ce qu'il exige, pas les écrans qu'il fuit</h4>
             <p>La condition d'affichage énumérait les côtés où le bouton devait disparaître — <code>!comptaSide</code> —, liste condamnée à oublier le module suivant : la comptabilité arrivée, l'administration devenait inatteignable depuis le livre. La condition ne nomme plus qu'une chose, celle que <code>/admin/**</code> exige de toute façon : être administrateur du club en cours. Visibilité, destination et libellé sont calculés dans <code>GlobalModelAdvice</code> ; le gabarit ne fait plus que les lire. Le retour ramène au module ouvert sur le compte, et non systématiquement aux présences.</p>

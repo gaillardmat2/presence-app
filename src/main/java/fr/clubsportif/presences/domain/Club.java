@@ -208,6 +208,19 @@ public class Club {
     @Column(name = "absence_threshold_weeks")
     private Integer absenceThresholdWeeks;
 
+    /**
+     * Les mutualites que ce club rencontre et que l'application ne connait pas,
+     * une par ligne.
+     *
+     * <p>Elles servent a <strong>reconnaitre</strong> un versement de cotisation
+     * dans un extrait bancaire, jamais a decrire quelqu'un : aucune mutuelle
+     * n'est rattachee a une personne ni inscrite sur sa fiche. L'affiliation a
+     * une mutualite est une donnee de sante, et n'a pas sa place dans un
+     * logiciel de club.</p>
+     */
+    @Column(name = "mutuelles", length = 600)
+    private String mutuelles;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 

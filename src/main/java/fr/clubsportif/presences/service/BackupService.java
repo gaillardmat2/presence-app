@@ -72,6 +72,11 @@ public class BackupService {
             // ses pieces. Le club garde ses originaux — l'application est un
             // classeur commode, pas l'archive de reference.
             "cash_entry",
+            // Le bareme des cotisations. Apres club et monitor, qu'il
+            // reference. Les VERSEMENTS, eux, sont deja dans cash_entry : une
+            // cotisation encaissee est une ligne du livre, pas une table a
+            // part.
+            "fee_rate",
             // Les extraits bancaires : du texte, leger, et la moitie de la
             // preuve. Contrairement aux pieces justificatives, rien n'empeche
             // de les sauvegarder.

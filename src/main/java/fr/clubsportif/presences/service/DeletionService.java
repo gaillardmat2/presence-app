@@ -312,6 +312,10 @@ public class DeletionService {
                 "delete from bank_statement",
                 "delete from cash_document",
                 "delete from cash_entry",
+                // Le bareme des cotisations : il tient au club par sa cle
+                // etrangere, et ne porte aucun euro — seulement ce qui etait
+                // attendu.
+                "delete from fee_rate",
                 "delete from training_session",
                 // Avant les eleves : la cascade suffirait, mais elle rendrait la
                 // liste incomplete a la lecture, et c'est cette liste qu'on
