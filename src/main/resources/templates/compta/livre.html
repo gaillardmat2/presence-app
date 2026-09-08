@@ -26,6 +26,11 @@
 
     <form th:replace="~{compta/nav :: filtres('/compta/livre')}"></form>
 
+    <div class="flash flash-mail" th:if="${exerciceRedirige}">
+        L'exercice en cours ne porte aucun mouvement : voici l'exercice
+        <strong th:text="${annee}">2025</strong>, le dernier qui en a.
+    </div>
+
     <!--
       Ce qui reste à faire. Les mouvements venus de la banque entrent en rubrique
       « Autres » : le total est juste, la ventilation ne l'est pas encore, et

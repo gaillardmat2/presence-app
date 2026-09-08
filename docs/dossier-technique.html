@@ -1301,6 +1301,27 @@
           travers six mois plus tard.
         </p>
 
+        <h3>Ouvrir sur un exercice qui porte quelque chose</h3>
+        <p>
+          L'exercice par défaut est l'année civile en cours. Au 1<sup>er</sup> janvier, ou après
+          l'import d'un extrait de l'an dernier, cela donne un écran à zéro alors que l'exercice
+          précédent est plein — et un tableau de bord vide ne se lit pas « rien cette année », il se
+          lit « l'application a perdu mes chiffres ».
+        </p>
+        <p>
+          La règle : quand <em>aucune</em> année n'est demandée et que l'année en cours est vide,
+          l'écran s'ouvre sur le dernier exercice qui porte des mouvements, et le dit en bandeau.
+          Une année explicitement demandée est toujours respectée, vide ou non — sans quoi on ne
+          pourrait plus consulter un exercice sans écriture.
+        </p>
+        <p>
+          Seul l'écran banque appliquait cette règle. Le livre et le tableau de bord restaient sur
+          l'année en cours : on voyait 561 lignes d'un côté et zéro de l'autre. Les trois écrans la
+          partagent désormais, la banque sur la date des <em>mouvements bancaires</em>
+          (<code>BankImportService.dernierExercice</code>), le livre et le tableau de bord sur la
+          date des <em>écritures</em> (<code>CashBookService.dernierExercice</code>).
+        </p>
+
         <h3>Sortir l'exercice</h3>
         <p>
           <code>ExerciceExportService</code> produit un classeur à trois onglets — état annuel dans
@@ -1978,6 +1999,33 @@ mvn spring-boot:run
           <span class="label">Vérification de la compilation</span>
           <p>Le workflow GitHub Actions exécute <code>mvn -B clean verify</code> à chaque poussée et conserve le jar en artefact. C'est le filet de sécurité quand on ne peut pas compiler en local.</p>
         </div>
+
+        <h3>Deux contrôles que le compilateur ne fait pas</h3>
+        <p>
+          Deux familles de fautes ont atteint la production sans qu'aucun outil ne les arrête. Elles
+          ont chacune leur vérificateur, à passer avant de pousser.
+        </p>
+        <p>
+          <strong>Annotation posée deux fois.</strong> Insérer un commentaire entre une annotation et
+          sa méthode laisse facilement l'ancienne annotation au-dessus et la nouvelle en dessous.
+          <code>@Transactional</code> n'est pas répétable : la compilation échoue. Mais un
+          <code>javac</code> lancé sans Spring au classpath déclare l'annotation
+          <em>introuvable</em> bien avant de remarquer qu'elle est répétée — le message qui compte est
+          masqué par celui qui ne compte pas. Le vérificateur lit donc le texte des fichiers et
+          signale toute annotation posée deux fois devant une même déclaration, en ignorant les
+          annotations de paramètre, qui se répètent légitimement.
+        </p>
+        <p>
+          <strong>Attribut de modèle absent, lu dans une opération.</strong> Thymeleaf tolère un
+          attribut manquant tant qu'on le teste seul : <code>th:if="${x}"</code> sur
+          <code>null</code> vaut « faux ». Dès que le nom entre dans une opération —
+          <code>and</code>, <code>or</code>, <code>!</code>, une comparaison — SpEL doit convertir
+          <code>null</code> en booléen, ne sait pas le faire, et la page tombe en 500. Deux écrans de
+          comptabilité sont tombés ainsi : un attribut posé dans une seule branche d'un
+          <code>if</code>, un autre jamais posé du tout. Le vérificateur liste, gabarit par gabarit,
+          les noms qui apparaissent dans une opération : ce sont ceux-là, et eux seuls, qui exigent
+          un attribut <strong>toujours</strong> posé, valeur par défaut comprise.
+        </p>
       </section>
 
       <section id="decisions">
@@ -1985,6 +2033,10 @@ mvn spring-boot:run
         <p class="section-note">Ce qui a été tranché, et pourquoi — pour ne pas refaire les mêmes essais.</p>
 
         <div class="log">
+          <div>
+            <h4>Le bouton d'administration nomme ce qu'il exige, pas les écrans qu'il fuit</h4>
+            <p>La condition d'affichage énumérait les côtés où le bouton devait disparaître — <code>!comptaSide</code> —, liste condamnée à oublier le module suivant : la comptabilité arrivée, l'administration devenait inatteignable depuis le livre. La condition ne nomme plus qu'une chose, celle que <code>/admin/**</code> exige de toute façon : être administrateur du club en cours. Visibilité, destination et libellé sont calculés dans <code>GlobalModelAdvice</code> ; le gabarit ne fait plus que les lire. Le retour ramène au module ouvert sur le compte, et non systématiquement aux présences.</p>
+          </div>
           <div>
             <h4>Deux modules dans une application plutôt que deux applications</h4>
             <p>Présences et Comptabilité partagent comptes, clubs, personnes et droits. Deux déploiements auraient dupliqué tout cela, et fait diverger les deux copies au premier changement de rôle. Un module est donc une vue sur le même domaine, choisie à l'entrée et retenue sur le compte — au prix d'une barre de bascule que seuls les gérants voient.</p>

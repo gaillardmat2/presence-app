@@ -21,6 +21,16 @@
 
     <form th:replace="~{compta/nav :: filtres('/compta')}"></form>
 
+    <!--
+      L'exercice en cours était vide : on ouvre sur le dernier qui porte
+      quelque chose, et on le dit — sans quoi la personne lit les chiffres
+      d'une année en croyant lire ceux d'une autre.
+    -->
+    <div class="flash flash-mail" th:if="${exerciceRedirige}">
+        L'exercice en cours ne porte aucun mouvement : voici l'exercice
+        <strong th:text="${annee}">2025</strong>, le dernier qui en a.
+    </div>
+
     <div class="flash flash-mail" th:if="${aClasser > 0}">
         <strong th:text="${aClasser}">12</strong> mouvement(s) venus de la banque sont en
         rubrique « Autres » et attendent leur classement. Les totaux sont justes ; la ventilation

@@ -26,6 +26,17 @@ public interface CashEntryRepository extends JpaRepository<CashEntry, Long> {
                              @Param("fin") LocalDate fin);
 
     /**
+     * La date du dernier mouvement inscrit, ou null si le livre est vide.
+     *
+     * <p>Sert a ouvrir la comptabilite sur un exercice qui porte quelque chose.
+     * Un tableau de bord a zero parce qu'on est en janvier d'une annee neuve,
+     * alors que l'exercice precedent est plein, ne se lit pas comme « rien
+     * cette annee » : il se lit comme « l'application a perdu mes chiffres ».</p>
+     */
+    @Query("select max(e.entryDate) from CashEntry e where e.club.id = :clubId")
+    LocalDate derniereDate(@Param("clubId") Long clubId);
+
+    /**
      * Le livre d'un club est-il vide ? Lu avant la suppression du club : sans
      * cette question, la cle etrangere repondrait a notre place, en SQL brut et
      * sur un ecran d'erreur.

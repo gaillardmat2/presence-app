@@ -65,6 +65,21 @@ public class CashBookService {
         return repository.ofPeriod(clubId, LocalDate.of(annee, 1, 1), LocalDate.of(annee, 12, 31));
     }
 
+    /**
+     * Le dernier exercice qui porte des mouvements, ou 0 si le livre est vide.
+     *
+     * <p>La banque avait deja cette regle : ouvrir sur un exercice vide alors
+     * que le precedent en porte est une impasse silencieuse. Le livre et le
+     * tableau de bord la partagent desormais, sans quoi les deux ecrans du meme
+     * module montrent deux annees differentes.</p>
+     */
+    @Transactional(readOnly = true)
+    public int dernierExercice(Long clubId) {
+        guard.requireClubAccess(clubId);
+        LocalDate derniere = repository.derniereDate(clubId);
+        return derniere == null ? 0 : derniere.getYear();
+    }
+
     @Transactional(readOnly = true)
     public CashEntry require(Long id) {
         CashEntry entry = repository.findById(id)

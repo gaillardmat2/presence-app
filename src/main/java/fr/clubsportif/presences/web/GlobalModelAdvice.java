@@ -103,6 +103,9 @@ public class GlobalModelAdvice {
         // ternaire de trop y a deja coute une erreur 500.
         model.addAttribute("retourCourant", compta ? "/compta" : isAdminSide(request) ? "/admin" : "/");
 
+        // Le bouton d'administration, decide ici de bout en bout.
+        remplirBoutonAdmin(model, principal.get(), request);
+
         // Accuse d'envoi d'e-mail : consomme sur les GET uniquement, pour la
         // meme raison que le message de changement de droits — un POST se
         // termine par une redirection, sans rien afficher.
@@ -131,6 +134,41 @@ public class GlobalModelAdvice {
         // groupe et les changements survenus sur son compte.
         model.addAttribute("unreadAlerts",
                 alertService.unreadCount(monitor.get()) + journal.unseenCount(monitor.get()));
+    }
+
+    /**
+     * Le bouton d'administration : visible ou non, ou il mene, ce qu'il annonce.
+     *
+     * <p>Il etait masque dans la comptabilite, et le restait dans tout module
+     * qui serait venu ensuite : la condition nommait les ecrans ou l'on <em>ne
+     * voulait pas</em> du bouton, liste qui s'allonge a chaque extension et que
+     * personne ne pense a completer. Elle nomme desormais la seule chose qui
+     * compte — etre administrateur du club en cours, ce que
+     * {@code /admin/**} exige de toute facon.</p>
+     *
+     * <p>Le retour, lui, ramene au module ouvert sur le compte, et non
+     * systematiquement aux presences : quitter l'administration depuis la
+     * comptabilite doit rendre la comptabilite. Le module inconnu — un compte
+     * qui n'a jamais touche a la bascule — vaut les presences.</p>
+     */
+    private void remplirBoutonAdmin(Model model, MonitorPrincipal me, HttpServletRequest request) {
+        boolean visible = me.isAdmin();
+        String lien = "/admin";
+        String libelle = "Administration";
+
+        if (isAdminSide(request)) {
+            fr.clubsportif.presences.domain.AppModule retour = me.getActiveModule();
+            boolean versCompta = retour == fr.clubsportif.presences.domain.AppModule.COMPTABILITE;
+            lien = versCompta ? "/compta" : "/";
+            libelle = versCompta ? "Comptabilité" : "Vue moniteur";
+            // Un administrateur sans groupe n'a pas de vue moniteur : lui
+            // proposer d'y retourner l'enverrait sur un ecran vide.
+            visible = visible && (versCompta || me.getGroupId() != null);
+        }
+
+        model.addAttribute("adminVisible", visible);
+        model.addAttribute("adminLien", lien);
+        model.addAttribute("adminLibelle", libelle);
     }
 
     /** Vrai sur les ecrans d'administration, faux sur les ecrans moniteur. */

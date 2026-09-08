@@ -93,12 +93,17 @@ public class ComptaBankController {
         // vide alors que 561 lignes dorment un an plus tot est une impasse
         // silencieuse, et c'est celle qu'on a rencontree.
         int dernier = banque.dernierExercice(club.getId());
+        boolean redirige = false;
         if (annee == null && dernier > 0 && banque.lignes(club.getId(), exercice).isEmpty()) {
             exercice = dernier;
-            model.addAttribute("exerciceRedirige", true);
+            redirige = true;
         }
 
         contexte(model, club, clubs, exercice);
+        // Toujours pose, meme faux : le gabarit l'ecrit dans une operation
+        // (« ... and !exerciceRedirige »), et SpEL ne sait pas convertir un
+        // attribut absent en booleen — c'est une erreur 500, pas un « faux ».
+        model.addAttribute("exerciceRedirige", redirige);
         model.addAttribute("dernierExercice", dernier);
         model.addAttribute("nonInscrites", banque.nonRapprochees(club.getId()));
         model.addAttribute("extraits", banque.extraitsDeLExercice(club.getId(), exercice));

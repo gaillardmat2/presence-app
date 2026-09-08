@@ -48,16 +48,18 @@
     <nav class="topbar-actions" th:if="${me != null}">
 
         <!--
-          Bascule vers l'autre côté de l'application, pour les seuls
-          administrateurs. Le bouton annonce sa destination : on lit où il mène,
-          pas où l'on est — la page, elle, le dit déjà.
+          Bascule vers l'administration, pour les seuls administrateurs, et
+          depuis n'importe quel module : présences, comptabilité, et ce qui
+          viendra. Le bouton annonce sa destination — on lit où il mène, pas où
+          l'on est ; la page, elle, le dit déjà.
 
-          Masqué quand la destination n'a rien à montrer : un administrateur sans
-          groupe n'a pas de vue moniteur.
+          Visibilité, destination et libellé sont décidés dans
+          GlobalModelAdvice : une condition qui énumérait les modules où le
+          bouton devait disparaître était condamnée à oublier le suivant.
         -->
-        <a class="side-toggle" th:if="${me.admin and !comptaSide and (!adminSide or me.groupId != null)}"
-           th:href="${adminSide} ? @{/} : @{/admin}"
-           th:title="${adminSide} ? 'Revenir à la vue moniteur' : 'Ouvrir l\'administration'">
+        <a class="side-toggle" th:if="${adminVisible}"
+           th:href="@{${adminLien}}"
+           th:title="${adminLibelle}">
             <svg th:if="${adminSide}" viewBox="0 0 24 24" width="19" height="19" fill="none"
                  stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"
                  aria-hidden="true">
@@ -71,7 +73,7 @@
                 <rect x="14" y="12" width="7" height="9" rx="1.5"></rect>
                 <rect x="3" y="16" width="7" height="5" rx="1.5"></rect>
             </svg>
-            <span class="hide-mobile" th:text="${adminSide} ? 'Vue moniteur' : 'Administration'">Administration</span>
+            <span class="hide-mobile" th:text="${adminLibelle}">Administration</span>
         </a>
 
         <!--

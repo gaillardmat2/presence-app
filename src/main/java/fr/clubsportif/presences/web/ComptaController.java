@@ -99,7 +99,7 @@ public class ComptaController {
             return "compta/sans-club";
         }
         Club club = clubChoisi(clubs, clubId);
-        int exercice = exercice(annee);
+        int exercice = exerciceOuvert(club.getId(), annee);
 
         List<CashEntry> mouvements = comptabilite.livre(club.getId(), exercice);
         List<CashEntry> derniers = derniers(mouvements, 8);
@@ -114,15 +114,25 @@ public class ComptaController {
         model.addAttribute("depenses", comptabilite.parRubrique(mouvements, CashDirection.DEPENSE));
         model.addAttribute("nombre", mouvements.size());
         model.addAttribute("aClasser", comptabilite.aClasser(club.getId(), exercice));
+        model.addAttribute("exerciceRedirige", exercice != exercice(annee));
         model.addAttribute("derniers", derniers);
         return "compta/accueil";
     }
 
     // --------------------------------------------------------------- livre
 
+    /**
+     * Le livre de l'exercice, entier ou reduit aux mouvements a classer.
+     *
+     * <p>Les totaux affiches restent ceux de l'exercice <strong>entier</strong>,
+     * meme quand la liste est filtree : le filtre sert a travailler, pas a
+     * changer les comptes. Un total qui suivrait le filtre serait un chiffre
+     * faux affiche a la place du vrai.</p>
+     */
     @GetMapping("/livre")
     public String livre(@RequestParam(value = "club", required = false) Long clubId,
                         @RequestParam(value = "annee", required = false) Integer annee,
+                        @RequestParam(value = "filtre", required = false) String filtre,
                         Model model) {
 
         List<Club> clubs = clubsVisibles();
@@ -130,17 +140,25 @@ public class ComptaController {
             return "compta/sans-club";
         }
         Club club = clubChoisi(clubs, clubId);
-        int exercice = exercice(annee);
+        int exercice = exerciceOuvert(club.getId(), annee);
 
         List<CashEntry> mouvements = comptabilite.livre(club.getId(), exercice);
+        boolean aClasserSeulement = "a-classer".equals(filtre);
+        List<CashEntry> affiches = aClasserSeulement
+                ? mouvements.stream().filter(CashEntry::isToClassify).toList()
+                : mouvements;
 
         model.addAttribute("club", club);
         model.addAttribute("clubs", clubs);
         model.addAttribute("plusieursClubs", clubs.size() > 1);
         model.addAttribute("annee", exercice);
         model.addAttribute("annees", exercices());
-        model.addAttribute("mouvements", mouvements);
+        model.addAttribute("mouvements", affiches);
+        // Totaux et compteur sur le livre complet, jamais sur la liste filtree.
         model.addAttribute("totaux", comptabilite.totaux(mouvements));
+        model.addAttribute("aClasser", comptabilite.aClasser(club.getId(), exercice));
+        model.addAttribute("filtreAClasser", aClasserSeulement);
+        model.addAttribute("exerciceRedirige", exercice != exercice(annee));
         model.addAttribute("avecPiece", pieces.avecPiece(club.getId(), exercice));
         return "compta/livre";
     }
@@ -417,6 +435,28 @@ public class ComptaController {
     }
 
     /** L'exercice demande, borne au raisonnable : l'annee en cours a defaut. */
+    /**
+     * L'exercice a ouvrir : celui demande, ou — quand rien n'est demande et que
+     * l'annee civile en cours est vide — le dernier qui porte des mouvements.
+     *
+     * <p>C'est la regle que l'ecran banque appliquait deja seul. Le tableau de
+     * bord et le livre restaient, eux, sur l'annee en cours : au 1er janvier,
+     * ou apres l'import d'un extrait de l'an dernier, ils affichaient zero
+     * pendant que l'onglet banque montrait des centaines de lignes. Deux
+     * ecrans du meme module ne peuvent pas repondre deux annees differentes.</p>
+     */
+    private int exerciceOuvert(Long clubId, Integer annee) {
+        int exercice = exercice(annee);
+        if (annee != null) {
+            return exercice;
+        }
+        int dernier = comptabilite.dernierExercice(clubId);
+        if (dernier > 0 && dernier != exercice && comptabilite.livre(clubId, exercice).isEmpty()) {
+            return dernier;
+        }
+        return exercice;
+    }
+
     private int exercice(Integer annee) {
         int courante = LocalDate.now().getYear();
         if (annee == null || annee < courante - 20 || annee > courante + 1) {
