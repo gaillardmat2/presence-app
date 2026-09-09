@@ -21,6 +21,7 @@ import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.ArrayList;
@@ -186,6 +187,15 @@ public class AdminPeopleController {
     /**
      * Le grade d'un moniteur. Il porte sur la personne : s'il est aussi inscrit
      * comme eleve, la meme ceinture apparait sur sa fiche eleve.
+     *
+     * <h2>Un refus revient sur la fiche, pas sur une page d'erreur</h2>
+     * Il n'y revenait pas : le moindre refus rendait la page d'erreur generale,
+     * qui n'offre qu'un bouton « retour a l'accueil ». On perdait la fiche, et
+     * la saisie avec — pour deux listes deroulantes. Or c'est la seule porte ou
+     * se saisit le grade d'un moniteur, et le grade commande la regle des jours
+     * reserves : rester coince ici bloque le rattachement d'un moniteur a un
+     * jour. Le refus s'affiche donc en rouge <em>sur la fiche</em>, comme
+     * partout ailleurs dans l'application.
      */
     @PostMapping("/moniteurs/{id}/grade")
     public String setMonitorBelt(@PathVariable Long id,
@@ -194,12 +204,18 @@ public class AdminPeopleController {
                                  @RequestParam(value = "club", required = false) Long clubId,
                                  RedirectAttributes redirect) {
 
-        var monitor = monitorService.setBelt(id, categorieDeGrade(categorie),
-                Belt.parse(ceinture), currentUser.requireMonitor());
-        redirect.addFlashAttribute("info", monitor.hasBelt()
-                ? "Grade enregistre : " + monitor.getBeltLabel() + "."
-                : "Grade retire de la fiche.");
-        return "redirect:/admin/moniteurs/" + id + (clubId == null ? "" : "?club=" + clubId);
+        String retour = "redirect:/admin/moniteurs/" + id + (clubId == null ? "" : "?club=" + clubId);
+        try {
+            var monitor = monitorService.setBelt(id, categorieDeGrade(categorie),
+                    Belt.parse(ceinture), currentUser.requireMonitor());
+            redirect.addFlashAttribute("info", monitor.hasBelt()
+                    ? "Grade enregistre : " + monitor.getBeltLabel() + "."
+                    : "Grade retire de la fiche.");
+        } catch (ResponseStatusException e) {
+            redirect.addFlashAttribute("error", e.getReason() == null
+                    ? "Le grade n'a pas pu etre enregistre." : e.getReason());
+        }
+        return retour;
     }
 
     private BeltCategory categorieDeGrade(String nom) {

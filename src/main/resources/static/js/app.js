@@ -245,9 +245,16 @@
 
     // --------------------------------------------------- grade d'un eleve
     //
-    // La liste des ceintures contient les deux cursus, en deux groupes. Sans
-    // script on les voit tous les deux et le serveur refuse une ceinture du
-    // mauvais cursus ; avec, seule la liste du cursus choisi reste visible.
+    // La liste des ceintures contient les deux cursus, en deux groupes. Choisir
+    // un cursus ne garde que le sien : c'est un confort de lecture, plus une
+    // règle — le serveur déduit désormais le cursus de la ceinture reçue.
+    //
+    // AUCUN cursus choisi montre donc TOUT, et non plus rien. La règle
+    // précédente disait « visible seulement si le cursus est choisi ET
+    // correspond » : sur une fiche sans grade — le cas de tous les moniteurs
+    // dont on n'a jamais saisi la ceinture — elle masquait les deux groupes, et
+    // la liste « Ceinture » n'offrait plus que « Aucune ». L'écran semblait en
+    // panne alors qu'il attendait un choix dans une liste d'à côté.
     //
     // Changer de cursus vide la sélection, et c'est voulu : les deux
     // progressions n'ont pas d'équivalence, et convertir à la place du
@@ -269,7 +276,7 @@
         function filtrer(premierAffichage) {
             var choisi = categorie.value;
             groupes.forEach(function (groupe) {
-                var visible = choisi !== '' && groupe.getAttribute('data-grade-groupe') === choisi;
+                var visible = choisi === '' || groupe.getAttribute('data-grade-groupe') === choisi;
                 groupe.hidden = !visible;
                 groupe.disabled = !visible;
             });
@@ -286,7 +293,8 @@
                     rappel.textContent = 'Ancienne ceinture : ' + libelleDepart
                         + '. Choisissez le grade atteint dans le nouveau cursus.';
                 } else if (categorie.value === '') {
-                    rappel.textContent = 'Choisissez d\'abord un cursus.';
+                    rappel.textContent = 'Les deux cursus sont proposés. '
+                        + 'Le cursus se déduit de la ceinture choisie.';
                 } else {
                     rappel.textContent = '';
                 }

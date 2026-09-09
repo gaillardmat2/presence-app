@@ -124,10 +124,25 @@ public class PersonService {
      * Passer un enfant chez les adultes ne convertit pas sa ceinture : les deux
      * progressions n'ont pas d'equivalence, et une conversion automatique se
      * serait trompee sans que personne ne la valide. Le grade est redemande, et
-     * l'ancien reste visible dans l'historique. Une ceinture d'un cursus qui
-     * n'est pas celui declare est refusee — sans quoi une fiche afficherait
-     * « ceinture jaune, 2 barrettes » pour un adulte, et l'incoherence ne se
-     * verrait nulle part.
+     * l'ancien reste visible dans l'historique.
+     *
+     * <h2>Le cursus se deduit de la ceinture</h2>
+     * Il etait <em>demande</em>, et deux refus en decoulaient : « indiquez
+     * d'abord le cursus », et « cette ceinture n'appartient pas au cursus
+     * choisi ». Tous deux tombaient en page d'erreur, sans retour possible vers
+     * la fiche — un ecran sans issue pour une saisie de deux listes.
+     *
+     * <p>Or la question ne se pose pas : <strong>une ceinture ne vit que dans un
+     * cursus</strong>, et {@code Belt} le porte. « Ceinture noire » est adulte,
+     * quoi que dise l'autre liste. La liste « Cursus » n'est donc plus une
+     * donnee a valider : elle <em>filtre</em> l'affichage, et la ceinture
+     * choisie decide. Une desynchronisation des deux listes — script non
+     * execute, page revenue du cache, retour arriere du navigateur — ne peut
+     * plus rien casser, parce qu'il n'y a plus deux versions de la meme
+     * information.</p>
+     *
+     * <p>Sans ceinture, le cursus reste ce qu'on a declare : « suit la
+     * progression des enfants, grade pas encore pose » est un etat legitime.</p>
      *
      * <h2>Un seul chemin</h2>
      * La fiche eleve et la fiche moniteur passent toutes deux par ici. Deux
@@ -143,15 +158,9 @@ public class PersonService {
         if (person == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Identite inconnue");
         }
-        if (grade != null && categorie == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Indiquez d'abord si la progression suivie est celle des enfants ou des adultes.");
-        }
-        if (grade != null && grade.getCategory() != categorie) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "« " + grade.getLabel() + " » n'appartient pas au cursus "
-                            + categorie.getLabel().toLowerCase()
-                            + " : choisissez un grade dans la liste de ce cursus.");
+        // La ceinture porte son cursus : c'est elle qui fait foi.
+        if (grade != null) {
+            categorie = grade.getCategory();
         }
 
         boolean change = person.getBelt() != grade || person.getBeltCategory() != categorie;

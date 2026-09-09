@@ -246,11 +246,20 @@ public class StudentController {
                           @RequestParam(value = "retour", required = false) String retour,
                           RedirectAttributes redirect) {
 
-        Student student = studentService.setBelt(id, categorie(categorie), Belt.parse(ceinture),
-                currentUser.requireMonitor());
-        redirect.addFlashAttribute("info", student.hasBelt()
-                ? "Grade enregistre : " + student.getBeltLabel() + "."
-                : "Grade retire de la fiche.");
+        // Un refus revient sur la fiche, en rouge, et non sur la page d'erreur
+        // generale : celle-ci n'offre qu'un retour a l'accueil, et la saisie
+        // serait perdue. Meme traitement que la fiche moniteur — le grade
+        // s'ecrit des deux cotes, il doit echouer pareil des deux cotes.
+        try {
+            Student student = studentService.setBelt(id, categorie(categorie), Belt.parse(ceinture),
+                    currentUser.requireMonitor());
+            redirect.addFlashAttribute("info", student.hasBelt()
+                    ? "Grade enregistre : " + student.getBeltLabel() + "."
+                    : "Grade retire de la fiche.");
+        } catch (org.springframework.web.server.ResponseStatusException e) {
+            redirect.addFlashAttribute("error", e.getReason() == null
+                    ? "Le grade n'a pas pu etre enregistre." : e.getReason());
+        }
         return "redirect:" + interne(retour, "/eleves/" + id);
     }
 

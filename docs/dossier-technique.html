@@ -2359,6 +2359,14 @@ mvn spring-boot:run
 
         <div class="log">
           <div>
+            <h4>Le cursus se déduit de la ceinture, il ne se demande plus</h4>
+            <p>La carte du grade posait deux listes — <em>Cursus</em> et <em>Ceinture</em> — et le serveur vérifiait qu'elles s'accordaient : deux refus, « indiquez d'abord le cursus » et « cette ceinture n'appartient pas au cursus choisi », rendus en <strong>page d'erreur générale</strong>, dont la seule issue est un retour à l'accueil. Pire, le script masquait les deux groupes tant qu'aucun cursus n'était choisi : sur une fiche sans grade — tous les moniteurs, justement — la liste « Ceinture » n'offrait que « Aucune », et l'écran paraissait en panne. Or <code>Belt</code> porte sa catégorie : une ceinture ne vit que dans un cursus. La liste « Cursus » ne filtre donc plus que l'affichage, la ceinture reçue décide, et aucune désynchronisation des deux listes ne peut plus rien casser. Le blocage n'était pas cosmétique : c'est ici, et nulle part ailleurs, que se saisit le grade d'un moniteur, dont dépend la règle des jours réservés aux ceintures noires.</p>
+          </div>
+          <div>
+            <h4>Une saisie refusée revient sur sa fiche, jamais sur la page d'erreur</h4>
+            <p>Un <code>ResponseStatusException</code> levé depuis un POST de formulaire rend la page d'erreur générale : la fiche est perdue, la saisie avec, et l'utilisateur n'a qu'un bouton « retour à l'accueil ». Les deux écrans de grade — moniteur et élève — attrapent donc le refus et le réaffichent en rouge sur la fiche d'où il vient. La règle vaut pour tout formulaire dont l'échec est <em>prévisible</em> : une erreur de saisie n'est pas une panne.</p>
+          </div>
+          <div>
             <h4>Les gabarits lisent des getX(), y compris sur un record</h4>
             <p>SpEL cherche un accesseur nomme <code>getX()</code> ou <code>isX()</code>&nbsp;; l'accesseur canonique d'un record — <code>x()</code> — ne suffit pas ici. Un record expose au gabarit doit donc porter ses <code>getX()</code> explicites, comme <code>CashBookService.Totaux</code> le fait depuis le debut. Rien ne le signale a la compilation&nbsp;: la faute se decouvre en 500 a l'affichage.</p>
           </div>
