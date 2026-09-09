@@ -55,6 +55,45 @@
                         <input type="date" id="birthDate" th:field="*{birthDate}">
                     </div>
                 </div>
+
+                <!--
+                  Le grade, à l'inscription seulement. Sur une fiche existante,
+                  c'est la carte « Grade » plus bas qui s'en charge : elle porte
+                  l'historique des passages, qu'un champ de formulaire ne saurait
+                  pas tenir. Ici, il s'agit d'autre chose — la ceinture avec
+                  laquelle la personne arrive, et qu'il serait absurde de devoir
+                  saisir dans un second écran juste après avoir cliqué
+                  « Enregistrer ».
+                -->
+                <div class="form-grid" th:if="${student == null}">
+                    <div class="field">
+                        <label for="beltCategory">Cursus</label>
+                        <select id="beltCategory" th:field="*{beltCategory}" data-grade="categorie">
+                            <option value="">Non renseigné</option>
+                            <option th:each="c : ${beltCategories}" th:value="${c.name()}"
+                                    th:text="${c.label}">Cursus</option>
+                        </select>
+                        <span class="hint">
+                            Enfant ou adulte : ce n'est pas un âge, c'est la progression suivie.
+                            Laissé sur « non renseigné », les deux listes sont proposées.
+                        </span>
+                    </div>
+                    <div class="field">
+                        <label for="belt">Ceinture à l'inscription</label>
+                        <select id="belt" th:field="*{belt}" data-grade="ceinture">
+                            <option value="">Aucune</option>
+                            <optgroup label="Enfant" data-grade-groupe="ENFANT">
+                                <option th:each="b : ${beltsEnfant}" th:value="${b.name()}"
+                                        th:text="${b.label}">Ceinture</option>
+                            </optgroup>
+                            <optgroup label="Adulte" data-grade-groupe="ADULTE">
+                                <option th:each="b : ${beltsAdulte}" th:value="${b.name()}"
+                                        th:text="${b.label}">Ceinture</option>
+                            </optgroup>
+                        </select>
+                        <span class="hint" data-grade="rappel"></span>
+                    </div>
+                </div>
             </div>
         </div>
 

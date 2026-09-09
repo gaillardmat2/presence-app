@@ -325,6 +325,11 @@ public class AdminPeopleController {
         form.setGroupId(groupId);
         model.addAttribute("studentForm", form);
         model.addAttribute("groups", clubService.groupsOf(club));
+        // Les listes du bloc « ceinture a l'inscription ». La carte « Grade »,
+        // elle, ne s'affiche pas ici : l'eleve n'existe pas encore.
+        model.addAttribute("beltCategories", BeltCategory.values());
+        model.addAttribute("beltsEnfant", Belt.of(BeltCategory.ENFANT));
+        model.addAttribute("beltsAdulte", Belt.of(BeltCategory.ADULTE));
         return "admin/eleve-formulaire";
     }
 
@@ -398,6 +403,9 @@ public class AdminPeopleController {
             // aurait propose les mauvais groupes et les mauvais jours.
             Club club = support.prepare(model, clubDuGroupe(form.getGroupId()));
             model.addAttribute("groups", clubService.groupsOf(club));
+            model.addAttribute("beltCategories", BeltCategory.values());
+            model.addAttribute("beltsEnfant", Belt.of(BeltCategory.ENFANT));
+            model.addAttribute("beltsAdulte", Belt.of(BeltCategory.ADULTE));
             if (form.getId() != null) {
                 // « student » commande l'affichage de la carte du grade : pose,
                 // il faut aussi ce dont elle vit. Absent, la carte ne s'affiche
@@ -413,6 +421,17 @@ public class AdminPeopleController {
         if (form.getId() == null) {
             student = studentService.create(form, currentUser.requireMonitor());
             redirect.addFlashAttribute("info", "Eleve ajoute.");
+            // La ceinture d'arrivee, si elle a ete saisie. Ecrite apres la
+            // creation et par le meme chemin que partout ailleurs : elle vit sur
+            // la personne, et le passage entre donc dans l'historique des
+            // grades des la premiere ligne.
+            Belt arrivee = Belt.parse(form.getBelt());
+            if (arrivee != null) {
+                student = studentService.setBelt(student.getId(), arrivee.getCategory(),
+                        arrivee, currentUser.requireMonitor());
+                redirect.addFlashAttribute("info",
+                        "Eleve ajoute, avec la " + arrivee.getLabel().toLowerCase() + ".");
+            }
         } else {
             student = studentService.update(form.getId(), form);
             redirect.addFlashAttribute("info", "Eleve mis a jour.");

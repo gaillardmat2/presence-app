@@ -43,6 +43,21 @@ public class StudentForm {
     private boolean active = true;
 
     /**
+     * Le grade a l'inscription, saisi une seule fois : a la creation de la
+     * fiche. Ensuite, c'est la carte « Grade » qui s'en charge, parce qu'elle
+     * tient l'historique des passages — ce qu'un champ de formulaire ne sait pas
+     * faire.
+     *
+     * <p>Des chaines, et non des enumerations : une valeur inconnue vaut « rien
+     * saisi » plutot qu'une erreur de liaison qui rejetterait toute
+     * l'inscription pour un choix de ceinture. Le cursus n'est ici qu'un filtre
+     * d'affichage — la ceinture porte le sien, et c'est elle qui decide.</p>
+     */
+    private String beltCategory;
+
+    private String belt;
+
+    /**
      * Jours d'entrainement coches. Une liste de noms de {@link java.time.DayOfWeek},
      * telle que la rend un groupe de cases a cocher.
      */
