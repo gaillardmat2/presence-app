@@ -110,10 +110,22 @@ public class AdminPeopleController {
         // La meme personne peut suivre les cours ailleurs : le dire ici evite de
         // recreer une fiche eleve en double sans le savoir.
         model.addAttribute("elevesLies", personService.studentsOf(monitor));
+        gradeDuMoniteur(model);
+        return "admin/moniteur-formulaire";
+    }
+
+    /**
+     * Les listes de la carte du grade, sur la fiche moniteur.
+     *
+     * <p>Ecrites une fois : elles etaient posees a l'ouverture de la fiche et
+     * oubliees au retour d'une saisie fautive, ou la meme carte s'affiche. Deux
+     * chemins vers un ecran, deux modeles differents — c'est la faute qui laisse
+     * un composant vide sans que rien n'echoue.</p>
+     */
+    private void gradeDuMoniteur(Model model) {
         model.addAttribute("beltCategories", BeltCategory.values());
         model.addAttribute("beltsEnfant", Belt.of(BeltCategory.ENFANT));
         model.addAttribute("beltsAdulte", Belt.of(BeltCategory.ADULTE));
-        return "admin/moniteur-formulaire";
     }
 
     /** Rattachement du moniteur a un club supplementaire. */
@@ -158,7 +170,14 @@ public class AdminPeopleController {
             model.addAttribute("groups", clubService.groupsOf(club));
             model.addAttribute("roles", availableRoles());
             if (form.getId() != null) {
+                // La carte du grade s'affiche des que « monitor » est pose : il
+                // lui faut donc aussi ses listes. Sans elles, le retour d'une
+                // saisie fautive rendait deux listes deroulantes vides — la
+                // fiche paraissait cassee alors qu'elle signalait une erreur de
+                // formulaire. Un ecran ne doit pas dependre de la porte par
+                // laquelle on y arrive.
                 model.addAttribute("monitor", monitorService.requireManageable(form.getId()));
+                gradeDuMoniteur(model);
             }
             return "admin/moniteur-formulaire";
         }
@@ -356,7 +375,13 @@ public class AdminPeopleController {
             Club club = support.prepare(model, clubDuGroupe(form.getGroupId()));
             model.addAttribute("groups", clubService.groupsOf(club));
             if (form.getId() != null) {
-                identitePartagee(model, studentService.require(form.getId()));
+                // « student » commande l'affichage de la carte du grade : pose,
+                // il faut aussi ce dont elle vit. Absent, la carte ne s'affiche
+                // pas — ce qui est juste sur une creation.
+                Student existant = studentService.require(form.getId());
+                model.addAttribute("student", existant);
+                identitePartagee(model, existant);
+                grade(model, existant);
             }
             return "admin/eleve-formulaire";
         }

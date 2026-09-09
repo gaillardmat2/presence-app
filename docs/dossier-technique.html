@@ -2313,11 +2313,11 @@ mvn spring-boot:run
           <p>Le workflow GitHub Actions exécute <code>mvn -B clean verify</code> à chaque poussée et conserve le jar en artefact. C'est le filet de sécurité quand on ne peut pas compiler en local.</p>
         </div>
 
-        <h3>Trois contrôles que le compilateur ne fait pas</h3>
+        <h3>Quatre contrôles que le compilateur ne fait pas</h3>
         <p>
-          Trois familles de fautes ont atteint l'intégration continue sans qu'aucun outil local ne
-          les arrête. Elles ont chacune leur vérificateur, dans <code>outils/</code>, à passer avant
-          de pousser.
+          Quatre familles de fautes ont atteint l'intégration continue — ou la production — sans
+          qu'aucun outil local ne les arrête. Elles ont chacune leur vérificateur, dans
+          <code>outils/</code>, à passer avant de pousser.
         </p>
         <p>
           <strong>Annotation posée deux fois.</strong> Insérer un commentaire entre une annotation et
@@ -2351,6 +2351,15 @@ mvn spring-boot:run
           avant d'atteindre l'appel fautif. Le vérificateur cherche donc les deux formes, sans tenir
           compte de la casse, dans le code comme dans les gabarits.
         </p>
+        <p>
+          <strong>Fragment inclus malgré sa condition.</strong> Un <code>th:if</code> posé sur la même
+          balise qu'un <code>th:replace</code> ne protège rien : l'inclusion de fragment a la
+          précédence 100, la condition 300, et la balise hôte est remplacée avant que le
+          <code>th:if</code> soit lu — il disparaît avec elle. La carte du grade était ainsi rendue
+          sur l'écran de création d'un élève, où elle lisait <code>student.beltLabel</code> sur rien.
+          Le vérificateur refuse cette forme et rappelle la bonne&nbsp;: la condition sur un
+          <code>&lt;th:block&gt;</code> englobant, qui ne rend aucune balise.
+        </p>
       </section>
 
       <section id="decisions">
@@ -2358,6 +2367,15 @@ mvn spring-boot:run
         <p class="section-note">Ce qui a été tranché, et pourquoi — pour ne pas refaire les mêmes essais.</p>
 
         <div class="log">
+          <div>
+            <h4>Une erreur « 200 » est une exception survenue trop tard</h4>
+            <p>La carte du grade s'affichait sur l'écran de <em>création</em> d'un élève et lisait <code>student.beltLabel</code> sur un élève qui n'existait pas encore. Le <code>th:if</code> censé l'en empêcher était posé sur la balise même qui portait le <code>th:replace</code> : Thymeleaf applique l'inclusion (précédence 100) <strong>avant</strong> la condition (300), si bien que le fragment entrait quoi qu'il arrive et que la garde disparaissait avec la balise qu'elle devait protéger. La condition va désormais sur un <code>&lt;th:block&gt;</code> englobant, et <code>outils/verif-fragments.py</code> refuse la forme fautive.</p>
+            <p>Le symptôme mérite d'être retenu, car il trompe : l'exception tombe <em>pendant</em> l'écriture de la réponse, l'en-tête déjà envoyé. Impossible de basculer sur la page d'erreur — le navigateur affiche le début de la page normalement, puis le bloc d'erreur à l'endroit exact du fragment, portant le code <strong>200</strong>, celui qui est parti avant que rien n'échoue. Un « 200 » affiché à la place d'un composant n'est donc pas un mystère : c'est une exception de gabarit, et le nom du composant dit où chercher.</p>
+          </div>
+          <div>
+            <h4>Un écran ne dépend pas de la porte par laquelle on y arrive</h4>
+            <p>La fiche moniteur posait <code>beltCategories</code> à l'ouverture, et l'oubliait au retour d'une saisie refusée — où la même carte s'affiche pourtant. Résultat : deux listes déroulantes vides, sans la moindre erreur, sur un écran qui signalait par ailleurs une faute de formulaire. Les attributs d'une carte sont désormais posés par une méthode unique, appelée par tous les chemins qui rendent la vue. La même correction vaut pour la fiche élève.</p>
+          </div>
           <div>
             <h4>Le cursus se déduit de la ceinture, il ne se demande plus</h4>
             <p>La carte du grade posait deux listes — <em>Cursus</em> et <em>Ceinture</em> — et le serveur vérifiait qu'elles s'accordaient : deux refus, « indiquez d'abord le cursus » et « cette ceinture n'appartient pas au cursus choisi », rendus en <strong>page d'erreur générale</strong>, dont la seule issue est un retour à l'accueil. Pire, le script masquait les deux groupes tant qu'aucun cursus n'était choisi : sur une fiche sans grade — tous les moniteurs, justement — la liste « Ceinture » n'offrait que « Aucune », et l'écran paraissait en panne. Or <code>Belt</code> porte sa catégorie : une ceinture ne vit que dans un cursus. La liste « Cursus » ne filtre donc plus que l'affichage, la ceinture reçue décide, et aucune désynchronisation des deux listes ne peut plus rien casser. Le blocage n'était pas cosmétique : c'est ici, et nulle part ailleurs, que se saisit le grade d'un moniteur, dont dépend la règle des jours réservés aux ceintures noires.</p>

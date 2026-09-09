@@ -187,7 +187,21 @@
         </div>
     </div>
 
-    <div th:replace="~{fragments/grade :: carte}" th:if="${student != null}"></div>
+    <!--
+      La condition est portée par le th:block, et non par la balise qui inclut
+      le fragment. Thymeleaf applique le th:replace AVANT le th:if : posés sur
+      la même balise, le fragment est inclus quoi qu'il arrive, et la condition
+      disparaît avec la balise qu'elle devait protéger.
+
+      Sur l'écran de création, où l'élève n'existe pas encore, la carte du grade
+      était donc rendue quand même et lisait « student.beltLabel » sur rien.
+      L'erreur tombait en cours d'écriture, l'en-tête déjà envoyé : le bloc
+      d'erreur s'affichait à la place du sélecteur de ceinture, portant le code
+      200. Un composant qui a l'air cassé, pas une exception.
+    -->
+    <th:block th:if="${student != null}">
+        <div th:replace="~{fragments/grade :: carte}"></div>
+    </th:block>
 
 </main>
 

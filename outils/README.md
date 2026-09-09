@@ -50,3 +50,35 @@ Le compilateur local ne rattrape pas ce cas : sans Spring au classpath, `javac`
 abandonne la résolution dès le premier type inconnu du fichier, bien avant
 d'atteindre l'appel fautif. Le contrôle textuel n'est donc pas une commodité,
 c'est le seul filet disponible ici.
+
+## verif-fragments.py
+
+```
+python3 outils/verif-fragments.py   # sort en erreur si un cas est trouvé
+```
+
+Un `th:if` posé sur la **même balise** qu'un `th:replace` ne protège rien.
+Thymeleaf applique ses attributs par précédence, et l'inclusion de fragment
+passe avant la condition : `th:insert`/`th:replace` valent 100, `th:each` 200,
+`th:if`/`th:unless` 300. La balise hôte est donc remplacée par le fragment
+**avant** que la condition soit lue — et elle ne le sera jamais, puisqu'elle
+disparaît avec la balise. Le fragment est inclus quoi qu'il arrive.
+
+La faute est invisible tant que le fragment tolère l'absence de ses données.
+Elle est tombée le jour où la carte du grade, incluse sur l'écran de *création*
+d'un élève, a lu `student.beltLabel` sur un élève qui n'existait pas encore.
+
+Et elle tombe mal. L'erreur survient en cours d'écriture de la réponse,
+l'en-tête déjà parti : le navigateur affiche le début de la page normalement,
+puis le bloc d'erreur à l'endroit exact du fragment, portant le code **200** —
+celui qui a été envoyé avant que quoi que ce soit n'échoue. On croit à un
+composant cassé, pas à une exception, et on cherche la panne au mauvais endroit.
+
+La forme correcte enveloppe l'inclusion dans un `th:block`, qui ne rend aucune
+balise :
+
+```html
+<th:block th:if="${student != null}">
+  <div th:replace="~{fragments/grade :: carte}"></div>
+</th:block>
+```
