@@ -8,6 +8,7 @@ import fr.clubsportif.presences.security.AccessGuard;
 import fr.clubsportif.presences.security.CurrentUser;
 import fr.clubsportif.presences.service.ClubService;
 import fr.clubsportif.presences.service.MonitorService;
+import fr.clubsportif.presences.service.StudentService;
 import fr.clubsportif.presences.web.form.ClubForm;
 import fr.clubsportif.presences.web.form.GroupForm;
 import jakarta.validation.Valid;
@@ -27,6 +28,7 @@ public class AdminController {
 
     private final ClubService clubService;
     private final MonitorService monitorService;
+    private final StudentService studentService;
     private final StudentRepository studentRepository;
     private final AdminSupport support;
     private final CurrentUser currentUser;
@@ -34,12 +36,14 @@ public class AdminController {
 
     public AdminController(ClubService clubService,
                            MonitorService monitorService,
+                           StudentService studentService,
                            StudentRepository studentRepository,
                            AdminSupport support,
                            CurrentUser currentUser,
                            AccessGuard guard) {
         this.clubService = clubService;
         this.monitorService = monitorService;
+        this.studentService = studentService;
         this.studentRepository = studentRepository;
         this.support = support;
         this.currentUser = currentUser;
@@ -154,6 +158,10 @@ public class AdminController {
         model.addAttribute("fromOtherClubs", monitorService.outsideOf(group.getClub()));
         model.addAttribute("students", studentRepository
                 .findByGroupIdAndActiveTrueOrderByLastNameAscFirstNameAsc(group.getId()));
+        // Un moniteur suit parfois le cours qu'il n'encadre pas. L'inscrire
+        // depuis ici evite de retaper son nom — et un nom retape est un doublon
+        // en puissance.
+        model.addAttribute("moniteursInscriptibles", studentService.moniteursInscriptibles(group));
         // Un administrateur qui encadre aussi peut se placer lui-meme, sans se
         // chercher dans les listes ci-dessus. Inutile s'il y est deja.
         Monitor moi = currentUser.requireMonitor();
@@ -225,6 +233,24 @@ public class AdminController {
                                      RedirectAttributes redirect) {
         monitorService.removeFromGroup(id, monitorId);
         redirect.addFlashAttribute("info", "Moniteur retire du groupe.");
+        return "redirect:/admin/groupes/" + id;
+    }
+
+    /**
+     * Inscrit un moniteur comme eleve de ce groupe.
+     *
+     * <p>Le geste complet — creer la fiche, la rattacher a la personne — tient
+     * dans une transaction de {@code StudentService}. Ici, on ne fait que dire
+     * ce qui s'est passe.</p>
+     */
+    @PostMapping("/groupes/{id}/eleves/moniteur")
+    public String inscrireMoniteur(@PathVariable Long id,
+                                   @RequestParam("monitorId") Long monitorId,
+                                   RedirectAttributes redirect) {
+        var eleve = studentService.inscrireMoniteur(id, monitorId, currentUser.requireMonitor());
+        redirect.addFlashAttribute("info", eleve.getFullName()
+                + " est inscrit comme eleve de ce groupe. Sa fiche eleve et son compte "
+                + "moniteur designent la meme personne : le grade est commun aux deux.");
         return "redirect:/admin/groupes/" + id;
     }
 

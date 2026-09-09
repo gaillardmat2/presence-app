@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -35,6 +36,7 @@ public class StudentService {
     private final BeltChangeRepository beltChangeRepository;
     private final StudentAttendanceRepository attendanceRepository;
     private final AlertRepository alertRepository;
+    private final fr.clubsportif.presences.repository.MonitorRepository monitorRepository;
 
     public StudentService(StudentRepository studentRepository,
                           TrainingGroupRepository groupRepository,
@@ -42,7 +44,8 @@ public class StudentService {
                           PersonService personService,
                           BeltChangeRepository beltChangeRepository,
                           StudentAttendanceRepository attendanceRepository,
-                          AlertRepository alertRepository) {
+                          AlertRepository alertRepository,
+                          fr.clubsportif.presences.repository.MonitorRepository monitorRepository) {
         this.studentRepository = studentRepository;
         this.groupRepository = groupRepository;
         this.guard = guard;
@@ -50,6 +53,7 @@ public class StudentService {
         this.beltChangeRepository = beltChangeRepository;
         this.attendanceRepository = attendanceRepository;
         this.alertRepository = alertRepository;
+        this.monitorRepository = monitorRepository;
     }
 
     @Transactional(readOnly = true)
@@ -79,6 +83,79 @@ public class StudentService {
         student.setCreatedBy(author);
         apply(form, student);
         return studentRepository.save(student);
+    }
+
+    /**
+     * Inscrit un moniteur comme eleve dans un groupe, d'un seul geste.
+     *
+     * <h2>Pourquoi ce raccourci</h2>
+     * Un moniteur du dimanche qui suit lui-meme le cours du mardi, c'est
+     * ordinaire dans un club ou l'on enseigne ce qu'on continue d'apprendre. La
+     * manoeuvre existait deja, mais en trois temps : creer une fiche eleve en
+     * retapant le nom, puis retrouver cette fiche, puis declarer « c'est la meme
+     * personne ». Trois ecrans pour une evidence — et un nom retape, c'est un
+     * doublon en puissance.
+     *
+     * <h2>Ce que la methode ne fait pas</h2>
+     * Elle ne redemande pas les jours : ceux du groupe s'appliquent, comme pour
+     * toute inscription qui n'en precise pas. Elle ne touche pas au grade : il
+     * vit sur la personne, et le rattachement le rend commun aux deux fiches —
+     * la ceinture saisie sur la fiche moniteur apparait donc aussitot ici.
+     *
+     * <p>Tout passe par {@link #create} et {@link PersonService#lier} : les
+     * regles du club sur les jours, les gardes d'acces et la reprise d'identite
+     * s'appliquent sans etre reecrites. Le tout dans une seule transaction —
+     * une fiche eleve creee mais non rattachee serait exactement le doublon
+     * qu'on cherche a eviter.</p>
+     *
+     * @return la fiche eleve, creee ou deja existante
+     */
+    @Transactional
+    public Student inscrireMoniteur(Long groupId, Long monitorId, Monitor auteur) {
+        guard.requireGroupAccess(groupId);
+        TrainingGroup group = groupRepository.findById(groupId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Groupe introuvable"));
+        Monitor moniteur = monitorRepository.findById(monitorId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Moniteur introuvable"));
+
+        // Deja inscrit ici : on rend sa fiche plutot que d'en creer une seconde.
+        for (Student deja : personService.studentsOf(moniteur)) {
+            if (deja.getGroup() != null && groupId.equals(deja.getGroup().getId())) {
+                return deja;
+            }
+        }
+
+        StudentForm form = new StudentForm();
+        form.setGroupId(groupId);
+        form.setFirstName(moniteur.getFirstName());
+        form.setLastName(moniteur.getLastName());
+        form.setStudentEmail(moniteur.getEmail());
+        form.setStudentPhone(moniteur.getPhone());
+        form.setActive(true);
+        // Jours laisses vides : create() prend ceux du groupe, et verifie la
+        // repartition du club comme pour n'importe quelle inscription.
+        Student student = create(form, auteur);
+        personService.lier(student.getId(), monitorId);
+        return student;
+    }
+
+    /** Les moniteurs du club de ce groupe qui n'y sont pas encore inscrits. */
+    @Transactional(readOnly = true)
+    public List<Monitor> moniteursInscriptibles(TrainingGroup group) {
+        List<Monitor> ouverts = new ArrayList<>();
+        for (Monitor moniteur : monitorRepository.findByClubOrderByLastNameAscFirstNameAsc(group.getClub())) {
+            boolean deja = false;
+            for (Student fiche : personService.studentsOf(moniteur)) {
+                if (fiche.getGroup() != null && fiche.getGroup().getId().equals(group.getId())) {
+                    deja = true;
+                    break;
+                }
+            }
+            if (!deja) {
+                ouverts.add(moniteur);
+            }
+        }
+        return ouverts;
     }
 
     @Transactional

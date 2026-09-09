@@ -207,6 +207,31 @@
                    th:text="${student.fullName}">Nom</a>
             </div>
             <div class="empty" th:if="${students.isEmpty()}">Aucun élève dans ce groupe.</div>
+
+            <!--
+              Un moniteur suit parfois le cours qu'il n'encadre pas : il tient le
+              dimanche et vient apprendre le mardi. La manœuvre existait — créer
+              une fiche élève, puis déclarer « c'est la même personne » — mais en
+              trois écrans, dont un où l'on retape un nom déjà connu. Un nom
+              retapé est un doublon en puissance.
+            -->
+            <form method="post" style="margin-top: 20px"
+                  th:action="@{/admin/groupes/{id}/eleves/moniteur(id=${groupForm.id})}"
+                  th:if="${moniteursInscriptibles != null and !moniteursInscriptibles.isEmpty()}">
+                <div class="field" style="max-width: 420px">
+                    <label for="eleveMonitorId">Inscrire un moniteur comme élève</label>
+                    <select id="eleveMonitorId" name="monitorId" required>
+                        <option th:each="m : ${moniteursInscriptibles}" th:value="${m.id}"
+                                th:text="${m.fullName}">Prénom Nom</option>
+                    </select>
+                    <span class="hint">
+                        Sa fiche élève est créée à partir de son compte, et les deux désignent
+                        la même personne : le grade et l'historique des passages sont communs.
+                        Les jours du groupe s'appliquent, comme pour toute inscription.
+                    </span>
+                </div>
+                <button class="btn btn-outline" type="submit">Inscrire comme élève</button>
+            </form>
         </div>
     </div>
 
