@@ -83,15 +83,40 @@ public class MonitorService {
         return membershipRepository.findByClubOrderByMonitor_LastNameAscMonitor_FirstNameAsc(club);
     }
 
+    /** Tous ceux qui encadrent ce groupe : par rattachement, ou en plus. */
     @Transactional(readOnly = true)
     public List<Monitor> ofGroup(TrainingGroup group) {
-        return monitorRepository.findByGroupOrderByLastNameAscFirstNameAsc(group);
+        return monitorRepository.findEncadrantsDuGroupe(group);
     }
 
-    /** Moniteurs du club qui n'encadrent encore aucun groupe. */
+    /**
+     * Les moniteurs du club qu'on peut encore ajouter a ce groupe.
+     *
+     * <h2>Ce que la liste proposait, et pourquoi c'etait un mur</h2>
+     * Elle ne montrait que les moniteurs <em>sans aucun groupe</em>. Celui qui
+     * tenait deja le dimanche n'y figurait donc pas, et il n'existait aucun
+     * ecran pour l'ajouter au cours du mardi : la seule facon d'y arriver etait
+     * de changer son groupe sur sa fiche, ce qui le retirait du dimanche sans
+     * le dire. La liste nomme desormais la seule condition qui compte —
+     * <strong>ne pas deja encadrer ce groupe-ci</strong>.
+     *
+     * <p>Le filtre est fait en memoire, sur la liste des moniteurs du club :
+     * quelques dizaines de lignes, deja chargees pour l'ecran. Une requete
+     * l'exprimant en JPQL demanderait une sous-requete correlee pour gagner un
+     * aller-retour sur un ensemble de cette taille.</p>
+     */
     @Transactional(readOnly = true)
-    public List<Monitor> unassignedIn(Club club) {
-        return monitorRepository.findUnassignedInClub(club);
+    public List<Monitor> attachablesTo(TrainingGroup group) {
+        Club club = group.getClub();
+        List<Monitor> resultat = new ArrayList<>();
+        for (Monitor monitor : monitorRepository.findByClubOrderByLastNameAscFirstNameAsc(club)) {
+            ClubMembership membership = monitor.membershipIn(club.getId());
+            if (membership != null && membership.encadre(group.getId())) {
+                continue;
+            }
+            resultat.add(monitor);
+        }
+        return resultat;
     }
 
     /**
@@ -105,12 +130,16 @@ public class MonitorService {
     }
 
     /**
-     * Rattache un moniteur a un groupe. S'il n'appartenait pas encore au club, il
-     * y est accueilli au passage, comme simple moniteur : c'est le cas de la
-     * personne qui encadre deja dans un autre club.
+     * Ajoute un groupe a ceux qu'un moniteur encadre. S'il n'appartenait pas
+     * encore au club, il y est accueilli au passage, comme simple moniteur :
+     * c'est le cas de la personne qui encadre deja dans un autre club.
      *
-     * Un moniteur n'a qu'un seul groupe par club : celui qu'il avait dans ce
-     * club est donc remplace, et la responsabilite qu'il y tenait liberee.
+     * <h2>Ajouter, et non remplacer</h2>
+     * Ce geste remplacait le groupe : ajouter quelqu'un au cours du mardi le
+     * retirait du dimanche, en silence. Le premier groupe devient donc le
+     * rattachement, et les suivants s'ajoutent. Un moniteur qui encadre deux
+     * cours est la situation ordinaire d'un petit club, pas une exception a
+     * corriger.
      */
     @Transactional
     public void assignToGroup(Long groupId, Long monitorId) {
@@ -125,7 +154,16 @@ public class MonitorService {
         if (nouveau) {
             membership.setRole(Role.MONITOR);
         }
-        assignGroup(membership, groupId, club);
+
+        if (membership.encadre(groupId)) {
+            return;
+        }
+        boolean premier = membership.getGroup() == null;
+        if (premier) {
+            membership.setGroup(group);
+        } else {
+            membership.getExtraGroups().add(group);
+        }
         monitorRepository.save(monitor);
 
         journal.recordAdmin(monitor, nouveau
@@ -134,7 +172,16 @@ public class MonitorService {
                 : "Vous encadrez maintenant le groupe " + group.getName() + ".");
     }
 
-    /** Retire un moniteur de son groupe, sans le retirer du club. */
+    /**
+     * Retire un groupe de ceux qu'un moniteur encadre, sans le retirer du club.
+     *
+     * <p>Le groupe retire peut etre le rattachement ou un groupe
+     * supplementaire ; l'ecran ne fait pas la difference, et cette methode non
+     * plus. Retirer le rattachement alors qu'il reste des groupes
+     * supplementaires en promeut un : un moniteur qui encadre encore quelque
+     * chose ne doit pas se retrouver « sans groupe », etat qui lui ouvrirait
+     * l'ecran de demande de rattachement.</p>
+     */
     @Transactional
     public void removeFromGroup(Long groupId, Long monitorId) {
         TrainingGroup group = groupRepository.findById(groupId)
@@ -143,12 +190,28 @@ public class MonitorService {
 
         Monitor monitor = require(monitorId);
         ClubMembership membership = monitor.membershipIn(group.getClub().getId());
-        if (membership == null || membership.getGroup() == null
-                || !membership.getGroup().getId().equals(groupId)) {
+        if (membership == null || !membership.encadre(groupId)) {
             return;
         }
-        detachFromGroup(membership);
-        membership.setGroup(null);
+
+        // Un moniteur qui quitte un groupe n'en reste pas le responsable.
+        if (group.getResponsibleMonitor() != null
+                && group.getResponsibleMonitor().getId().equals(monitor.getId())) {
+            group.setResponsibleMonitor(null);
+            groupRepository.save(group);
+        }
+
+        membership.getExtraGroups().removeIf(g -> groupId.equals(g.getId()));
+        if (membership.getGroup() != null && groupId.equals(membership.getGroup().getId())) {
+            java.util.Iterator<TrainingGroup> reste = membership.getExtraGroups().iterator();
+            if (reste.hasNext()) {
+                TrainingGroup promu = reste.next();
+                reste.remove();
+                membership.setGroup(promu);
+            } else {
+                membership.setGroup(null);
+            }
+        }
         monitorRepository.save(monitor);
         journal.recordAdmin(monitor, "Vous n'encadrez plus le groupe " + group.getName() + ".");
     }

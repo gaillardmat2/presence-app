@@ -82,6 +82,7 @@ public class AdminPeopleController {
         model.addAttribute("monitorForm", form);
         model.addAttribute("groups", clubService.groupsOf(club));
         model.addAttribute("roles", availableRoles());
+        model.addAttribute("autresGroupes", java.util.List.of());
         return "admin/moniteur-formulaire";
     }
 
@@ -110,8 +111,28 @@ public class AdminPeopleController {
         // La meme personne peut suivre les cours ailleurs : le dire ici evite de
         // recreer une fiche eleve en double sans le savoir.
         model.addAttribute("elevesLies", personService.studentsOf(monitor));
+        model.addAttribute("autresGroupes", autresGroupes(monitor, club));
         gradeDuMoniteur(model);
         return "admin/moniteur-formulaire";
+    }
+
+    /**
+     * Les autres groupes encadres dans ce club, par leur nom.
+     *
+     * <p>Le champ « Groupe » ne porte que le rattachement ; sans cette ligne,
+     * la fiche d'un moniteur qui tient le dimanche et le mardi n'en montrerait
+     * qu'un, et on le croirait retire de l'autre.</p>
+     */
+    private List<String> autresGroupes(fr.clubsportif.presences.domain.Monitor monitor, Club club) {
+        var membership = monitor.membershipIn(club == null ? null : club.getId());
+        if (membership == null) {
+            return List.of();
+        }
+        List<String> noms = new ArrayList<>();
+        for (var groupe : membership.getExtraGroups()) {
+            noms.add(groupe.getName());
+        }
+        return noms;
     }
 
     /**
@@ -169,6 +190,7 @@ public class AdminPeopleController {
             Club club = support.prepare(model, form.getClubId());
             model.addAttribute("groups", clubService.groupsOf(club));
             model.addAttribute("roles", availableRoles());
+            model.addAttribute("autresGroupes", java.util.List.of());
             if (form.getId() != null) {
                 // La carte du grade s'affiche des que « monitor » est pose : il
                 // lui faut donc aussi ses listes. Sans elles, le retour d'une
@@ -176,7 +198,9 @@ public class AdminPeopleController {
                 // fiche paraissait cassee alors qu'elle signalait une erreur de
                 // formulaire. Un ecran ne doit pas dependre de la porte par
                 // laquelle on y arrive.
-                model.addAttribute("monitor", monitorService.requireManageable(form.getId()));
+                var existant = monitorService.requireManageable(form.getId());
+                model.addAttribute("monitor", existant);
+                model.addAttribute("autresGroupes", autresGroupes(existant, club));
                 gradeDuMoniteur(model);
             }
             return "admin/moniteur-formulaire";

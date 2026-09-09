@@ -97,10 +97,17 @@
 
     <!--
       Équipe du groupe. Deux listes déroulantes de noms : d'abord les moniteurs
-      du club encore sans groupe, puis — si la personne n'y figure pas — ceux qui
-      encadrent dans un autre club. Le second cas la rattache au club au passage.
+      du club qui n'encadrent pas déjà ce groupe, puis — si la personne n'y figure
+      pas — ceux qui encadrent dans un autre club. Le second cas la rattache au
+      club au passage.
+
+      La première liste ne montrait que les moniteurs SANS groupe. Celui qui
+      tenait déjà le dimanche n'y apparaissait donc pas, et rien ne permettait de
+      l'ajouter au mardi : il fallait changer son groupe sur sa fiche, ce qui le
+      retirait du dimanche en silence. Un moniteur encadre maintenant autant de
+      groupes qu'il le faut.
     -->
-    <div class="card section" th:if="${groupForm.id != null and unassigned != null}">
+    <div class="card section" th:if="${groupForm.id != null and attachables != null}">
         <div class="card-head">Moniteurs du groupe</div>
         <div class="card-body">
 
@@ -126,22 +133,24 @@
 
             <form method="post" style="margin-top: 18px"
                   th:action="@{/admin/groupes/{id}/moniteurs(id=${groupForm.id})}"
-                  th:if="${!unassigned.isEmpty()}">
+                  th:if="${!attachables.isEmpty()}">
                 <div class="field" style="max-width: 420px">
                     <label for="monitorId">Ajouter un moniteur du club</label>
                     <select id="monitorId" name="monitorId" required>
-                        <option th:each="m : ${unassigned}" th:value="${m.id}"
+                        <option th:each="m : ${attachables}" th:value="${m.id}"
                                 th:text="${m.nameWithClubs}">Prénom Nom — Club</option>
                     </select>
                     <span class="hint">
-                        Les moniteurs de ce club qui n'encadrent encore aucun groupe.
+                        Tous les moniteurs de ce club qui n'encadrent pas déjà ce groupe.
+                        Ajouter quelqu'un ici ne le retire de nulle part : un moniteur peut
+                        tenir le cours du dimanche <strong>et</strong> venir encadrer en semaine.
                     </span>
                 </div>
                 <button class="btn btn-accent" type="submit">Ajouter au groupe</button>
             </form>
 
-            <div class="empty" th:if="${unassigned.isEmpty()}" style="margin-top: 18px">
-                Tous les moniteurs de ce club encadrent déjà un groupe.
+            <div class="empty" th:if="${attachables.isEmpty()}" style="margin-top: 18px">
+                Tous les moniteurs de ce club encadrent déjà ce groupe.
             </div>
 
             <!--
@@ -178,7 +187,7 @@
                 <button class="btn btn-outline" type="submit">M'ajouter à ce groupe</button>
                 <span class="hint" style="display: block; margin-top: 6px">
                     Vous serez rattaché à ce club et à ce groupe. Si vous encadrez déjà un autre
-                    groupe de ce club, celui-ci le remplace.
+                    groupe de ce club, celui-ci s'ajoute — vous n'en perdez aucun.
                 </span>
             </form>
 

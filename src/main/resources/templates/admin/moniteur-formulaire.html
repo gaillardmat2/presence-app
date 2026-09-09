@@ -80,7 +80,15 @@
                             <option th:value="${null}">Aucun groupe</option>
                             <option th:each="g : ${groups}" th:value="${g.id}" th:text="${g.name}">Groupe</option>
                         </select>
-                        <span class="hint">Un moniteur n'appartient qu'à un seul groupe.</span>
+                        <span class="hint">
+                            Le groupe de rattachement : celui qui s'ouvre à la connexion.
+                            Un moniteur peut en encadrer d'autres — cela s'ajoute depuis la
+                            fiche du groupe concerné, et ne le retire pas d'ici.
+                        </span>
+                        <span class="hint" th:if="${!autresGroupes.isEmpty()}">
+                            Encadre aussi :
+                            <strong th:text="${#strings.listJoin(autresGroupes, ', ')}">Groupes</strong>.
+                        </span>
                     </div>
                     <div class="field">
                         <label for="role">Rôle</label>

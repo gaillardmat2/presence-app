@@ -147,9 +147,10 @@ public class AdminController {
         model.addAttribute("group", group);
         // Le responsable se choisit parmi les moniteurs deja rattaches au groupe.
         model.addAttribute("candidates", monitorService.ofGroup(group));
-        // Pour completer l'equipe : d'abord ceux du club sans groupe, puis, si la
-        // personne n'y est pas, ceux qui encadrent dans un autre club.
-        model.addAttribute("unassigned", monitorService.unassignedIn(group.getClub()));
+        // Pour completer l'equipe : tous les moniteurs du club qui n'encadrent
+        // pas deja ce groupe — et non plus les seuls moniteurs sans groupe,
+        // liste qui rendait impossible d'ajouter au mardi celui du dimanche.
+        model.addAttribute("attachables", monitorService.attachablesTo(group));
         model.addAttribute("fromOtherClubs", monitorService.outsideOf(group.getClub()));
         model.addAttribute("students", studentRepository
                 .findByGroupIdAndActiveTrueOrderByLastNameAscFirstNameAsc(group.getId()));
@@ -157,10 +158,9 @@ public class AdminController {
         // chercher dans les listes ci-dessus. Inutile s'il y est deja.
         Monitor moi = currentUser.requireMonitor();
         var membership = moi.membershipIn(group.getClub());
-        var groupeIci = membership == null ? null : membership.getGroup();
         model.addAttribute("peutSAjouter",
                 guard.canAccessClub(group.getClub().getId())
-                        && (groupeIci == null || !groupeIci.getId().equals(group.getId())));
+                        && (membership == null || !membership.encadre(group.getId())));
         return "admin/groupe-formulaire";
     }
 
@@ -171,9 +171,18 @@ public class AdminController {
                             RedirectAttributes redirect) {
         if (binding.hasErrors()) {
             support.prepare(model, form.getClubId());
-            model.addAttribute("candidates", form.getId() == null
-                    ? java.util.List.of()
-                    : monitorService.ofGroup(clubService.requireGroup(form.getId())));
+            // La carte des moniteurs s'affiche des que le groupe existe : au
+            // retour d'une saisie refusee, elle doit retrouver ses deux listes,
+            // et non se vider a moitie.
+            if (form.getId() == null) {
+                model.addAttribute("candidates", java.util.List.of());
+            } else {
+                TrainingGroup group = clubService.requireGroup(form.getId());
+                model.addAttribute("candidates", monitorService.ofGroup(group));
+                model.addAttribute("attachables", monitorService.attachablesTo(group));
+                model.addAttribute("fromOtherClubs", monitorService.outsideOf(group.getClub()));
+                model.addAttribute("group", group);
+            }
             return "admin/groupe-formulaire";
         }
         TrainingGroup saved = form.getId() == null

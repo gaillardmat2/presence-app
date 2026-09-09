@@ -118,7 +118,10 @@ public class AttendanceService {
         // rien a faire sur la feuille du dimanche. Sans declaration, on le
         // garde — mieux vaut une ligne de trop qu'un moniteur absent de la
         // feuille alors qu'il est sur le tapis.
-        List<Monitor> monitors = monitorRepository.findByGroupOrderByLastNameAscFirstNameAsc(group).stream()
+        // « Qui encadre ce groupe » : le rattachement, et les groupes encadres
+        // en plus. Un moniteur du dimanche venu tenir le mardi doit figurer sur
+        // la feuille du mardi — c'est exactement ce que la question demande.
+        List<Monitor> monitors = monitorRepository.findEncadrantsDuGroupe(group).stream()
                 .filter(m -> encadreCeJour(m, group, date))
                 .toList();
         Map<Long, MonitorAttendance> byMonitor = new HashMap<>();

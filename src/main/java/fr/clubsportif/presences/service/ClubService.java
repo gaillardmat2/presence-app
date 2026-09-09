@@ -269,9 +269,13 @@ public class ClubService {
             // celle corrigee dans AccessGuard, restee ici.
             ClubMembership membership = group.getClub() == null
                     ? null : responsible.membershipIn(group.getClub());
-            TrainingGroup groupeIci = membership == null ? null : membership.getGroup();
 
-            if (groupeIci == null || group.getId() == null || !groupeIci.getId().equals(group.getId())) {
+            // « Encadre-t-il ce groupe », et non « est-ce SON groupe » : depuis
+            // qu'un moniteur peut en encadrer plusieurs, la seconde question
+            // refuserait de nommer responsable du mardi celui dont le
+            // rattachement est le dimanche — alors qu'il y est bien.
+            if (membership == null || group.getId() == null
+                    || !membership.encadre(group.getId())) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         group.getId() == null
                             ? "Enregistrez d'abord le groupe, puis rattachez-y ce moniteur avant "

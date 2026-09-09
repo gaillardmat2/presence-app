@@ -50,10 +50,72 @@ public class ClubMembership {
     @Column(nullable = false, length = 20)
     private Role role = Role.MONITOR;
 
-    /** Groupe encadre dans ce club. Au plus un ; null tant qu'aucun n'est assigne. */
+    /**
+     * Groupe de rattachement dans ce club. C'est celui qui s'ouvre a la
+     * connexion et qui sert de reference aux statistiques ; null tant qu'aucun
+     * n'est assigne.
+     *
+     * <p>Ce n'est plus le seul groupe encadre : voir {@link #getExtraGroups()}.
+     * La distinction est interne — a l'ecran, les groupes encadres se valent.
+     * Elle existe parce qu'il faut bien ouvrir <em>une</em> feuille d'appel
+     * quand on arrive sur l'application, et qu'un choix par defaut vaut mieux
+     * qu'une liste a trancher chaque matin.</p>
+     */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "group_id")
     private TrainingGroup group;
+
+    /**
+     * Les autres groupes encadres dans ce club.
+     *
+     * <h2>Pourquoi ils existent</h2>
+     * Une ceinture noire tient le cours du dimanche et vient aussi encadrer un
+     * soir de semaine. La regle « un moniteur, un groupe » le rendait
+     * impossible : l'ajouter au second le retirait du premier, sans le dire.
+     *
+     * <p>Ajoutes plutot que substitues au groupe de rattachement : aucun
+     * enregistrement existant ne change de sens, et les ecrans qui lisent
+     * {@code getGroup()} continuent de repondre ce qu'ils repondaient. Ce qui
+     * change, c'est la question posee par la feuille d'appel — « qui encadre ce
+     * groupe » — a laquelle ces lignes-ci participent desormais.</p>
+     */
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(name = "monitor_extra_group",
+            joinColumns = @JoinColumn(name = "membership_id"),
+            inverseJoinColumns = @JoinColumn(name = "group_id"))
+    private java.util.Set<TrainingGroup> extraGroups = new java.util.LinkedHashSet<>();
+
+    /**
+     * Cette appartenance encadre-t-elle ce groupe, a quelque titre que ce soit ?
+     *
+     * <p>Rattachement ou groupe supplementaire : la feuille d'appel ne fait pas
+     * la difference, et c'est voulu. Poser la question ici evite que chaque
+     * appelant reinvente le « ou bien », et en oublie un.</p>
+     */
+    public boolean encadre(Long groupId) {
+        if (groupId == null) {
+            return false;
+        }
+        if (group != null && groupId.equals(group.getId())) {
+            return true;
+        }
+        for (TrainingGroup autre : extraGroups) {
+            if (groupId.equals(autre.getId())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Tous les groupes encadres dans ce club, rattachement compris. */
+    public java.util.List<TrainingGroup> getGroupesEncadres() {
+        java.util.List<TrainingGroup> tous = new java.util.ArrayList<>();
+        if (group != null) {
+            tous.add(group);
+        }
+        tous.addAll(extraGroups);
+        return tous;
+    }
 
     /**
      * Designation accordee par un administrateur : consulter les statistiques de

@@ -31,6 +31,28 @@ public interface MonitorRepository extends JpaRepository<Monitor, Long> {
             """)
     List<Monitor> findByGroupOrderByLastNameAscFirstNameAsc(@Param("group") TrainingGroup group);
 
+    /**
+     * Tous ceux qui encadrent ce groupe : par rattachement, ou en plus.
+     *
+     * <p>C'est la question que pose la feuille d'appel, et celle que pose
+     * l'ecran du groupe. La requete au-dessus, qui ne regarde que le
+     * rattachement, ne repond plus qu'a « quel est le groupe de cette
+     * personne » — une autre question, gardee pour les ecrans qui la posent
+     * vraiment.</p>
+     *
+     * <p>Le {@code left join} est indispensable : une jointure ordinaire sur
+     * {@code extraGroups} eliminerait les moniteurs qui n'en ont aucun,
+     * c'est-a-dire presque tous.</p>
+     */
+    @Query("""
+            select distinct m from Monitor m
+              join m.memberships ms
+              left join ms.extraGroups eg
+             where ms.group = :group or eg = :group
+             order by m.lastName asc, m.firstName asc
+            """)
+    List<Monitor> findEncadrantsDuGroupe(@Param("group") TrainingGroup group);
+
     @Query("""
             select distinct m from Monitor m
               join m.memberships ms
@@ -74,18 +96,6 @@ public interface MonitorRepository extends JpaRepository<Monitor, Long> {
                                                                   @Param("role") Role role);
 
     /**
-     * Moniteurs du club qui n'encadrent encore aucun groupe : la liste proposee
-     * pour completer un groupe.
-     */
-    @Query("""
-            select distinct m from Monitor m
-              join m.memberships ms
-             where ms.club = :club and ms.group is null
-             order by m.lastName asc, m.firstName asc
-            """)
-    List<Monitor> findUnassignedInClub(@Param("club") Club club);
-
-    /**
      * Moniteurs qui n'appartiennent pas a ce club. Sert a accueillir dans un
      * groupe quelqu'un qui encadre deja ailleurs, sans recreer son compte.
      */
@@ -109,6 +119,16 @@ public interface MonitorRepository extends JpaRepository<Monitor, Long> {
     /** Le nombre d'administrateurs systeme est plafonne. */
     long countBySysadminTrue();
 
-    @Query("select count(ms) from ClubMembership ms where ms.group = :group")
+    /**
+     * Combien de moniteurs encadrent ce groupe — rattachement et groupes
+     * supplementaires confondus. Sert a refuser la suppression d'un groupe
+     * encore tenu par quelqu'un : ne compter que les rattachements aurait laisse
+     * supprimer un groupe dont toute l'equipe est arrivee « en plus ».
+     */
+    @Query("""
+            select count(distinct ms) from ClubMembership ms
+              left join ms.extraGroups eg
+             where ms.group = :group or eg = :group
+            """)
     long countByGroup(@Param("group") TrainingGroup group);
 }
