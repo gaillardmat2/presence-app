@@ -83,6 +83,7 @@ public class AdminPeopleController {
         model.addAttribute("groups", clubService.groupsOf(club));
         model.addAttribute("roles", availableRoles());
         model.addAttribute("autresGroupes", java.util.List.of());
+        gradeDuMoniteur(model);
         return "admin/moniteur-formulaire";
     }
 
@@ -191,6 +192,7 @@ public class AdminPeopleController {
             model.addAttribute("groups", clubService.groupsOf(club));
             model.addAttribute("roles", availableRoles());
             model.addAttribute("autresGroupes", java.util.List.of());
+            gradeDuMoniteur(model);
             if (form.getId() != null) {
                 // La carte du grade s'affiche des que « monitor » est pose : il
                 // lui faut donc aussi ses listes. Sans elles, le retour d'une
@@ -201,7 +203,6 @@ public class AdminPeopleController {
                 var existant = monitorService.requireManageable(form.getId());
                 model.addAttribute("monitor", existant);
                 model.addAttribute("autresGroupes", autresGroupes(existant, club));
-                gradeDuMoniteur(model);
             }
             return "admin/moniteur-formulaire";
         }

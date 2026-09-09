@@ -46,6 +46,24 @@ public class MonitorForm {
     private boolean sendInvitation = true;
 
     /**
+     * Le grade, a la creation du compte seulement. Ensuite, c'est la carte
+     * « Grade » de la fiche qui s'en charge, parce qu'elle tient l'historique
+     * des passages.
+     *
+     * <h2>Pourquoi il fallait le saisir ici</h2>
+     * La carte n'apparait qu'une fois le compte cree — elle lit un moniteur qui
+     * n'existe pas encore. Or, dans un club qui reserve un jour aux ceintures
+     * noires, cocher ce jour <em>a la creation</em> est refuse tant que le grade
+     * est inconnu. On ne pouvait donc pas creer d'un coup la personne et le jour
+     * qu'elle encadre : il fallait creer sans le jour, poser la ceinture, puis
+     * rouvrir la fiche pour cocher le jour. Le grade est desormais ecrit
+     * <strong>avant</strong> la verification des jours reserves.
+     */
+    private String beltCategory;
+
+    private String belt;
+
+    /**
      * Jours d'entrainement coches. Une liste de noms de {@link java.time.DayOfWeek},
      * telle que la rend un groupe de cases a cocher.
      */

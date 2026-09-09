@@ -100,8 +100,13 @@ public class AlertService {
     private List<Long> groupesDe(Monitor monitor) {
         List<Long> groupes = new ArrayList<>();
         for (fr.clubsportif.presences.domain.ClubMembership membership : monitor.getMemberships()) {
-            if (membership.getGroup() != null) {
-                groupes.add(membership.getGroup().getId());
+            // Tous les groupes encadres, et non le seul rattachement : les
+            // alertes du groupe du mardi doivent atteindre celui qui l'encadre
+            // le mardi.
+            for (var groupe : membership.getGroupesEncadres()) {
+                if (groupe.getId() != null) {
+                    groupes.add(groupe.getId());
+                }
             }
         }
         if (groupes.isEmpty()) {

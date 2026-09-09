@@ -242,6 +242,19 @@ public class MonitorService {
 
         Monitor monitor = new Monitor();
         applyIdentity(form, monitor, email);
+
+        // Le grade AVANT les jours encadres, et l'ordre n'est pas cosmetique :
+        // applyMembership refuse un jour reserve aux ceintures noires a qui n'en
+        // a pas. Ecrit apres, il aurait fallu creer le compte sans le jour,
+        // poser la ceinture, puis rouvrir la fiche pour cocher le jour.
+        fr.clubsportif.presences.domain.Belt arrivee =
+                fr.clubsportif.presences.domain.Belt.parse(form.getBelt());
+        if (arrivee != null) {
+            monitorRepository.save(monitor);
+            personService.ensureFor(monitor);
+            personService.setBelt(monitor.getPerson(), arrivee.getCategory(), arrivee, author, null);
+        }
+
         applyMembership(form, monitor, club);
         monitorRepository.save(monitor);
 

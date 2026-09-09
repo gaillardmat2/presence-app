@@ -138,7 +138,10 @@ public class AccessGuard {
         if (acces == null) {
             return false;
         }
-        return acces.isAdmin() || groupId.equals(acces.groupId());
+        // « Encadre-t-elle ce groupe », et non « est-ce son rattachement » : un
+        // moniteur ajoute au groupe du mardi apparaissait sur la feuille sans
+        // pouvoir l'ouvrir, ce qui est la pire des deux reponses.
+        return acces.isAdmin() || acces.encadre(groupId);
     }
 
     /** Le club d'un groupe, ou null si le groupe n'existe pas. */

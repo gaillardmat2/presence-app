@@ -64,6 +64,15 @@ public class MonitorUserDetailsService implements UserDetailsService {
                     membership.getGroup().getResponsibleMonitor().getId();
                 }
             }
+            // Les groupes encadres en plus, et leur responsable : le principal
+            // les retient, il faut donc qu'ils soient charges avant que la
+            // session ne se ferme.
+            for (var extra : membership.getExtraGroups()) {
+                extra.getName();
+                if (extra.getResponsibleMonitor() != null) {
+                    extra.getResponsibleMonitor().getId();
+                }
+            }
         }
         return monitor;
     }

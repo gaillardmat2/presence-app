@@ -233,8 +233,12 @@ public class PrestationService {
             return true;
         }
         for (MonitorPrincipal.ClubAccess acces : me.getClubs()) {
-            if (acces.groupId() != null && guard.canRecordDuration(acces.groupId())) {
-                return true;
+            // Tous les groupes encadres : celui dont on repond n'est pas
+            // forcement le rattachement.
+            for (Long groupe : acces.groupIds()) {
+                if (guard.canRecordDuration(groupe)) {
+                    return true;
+                }
             }
         }
         return false;

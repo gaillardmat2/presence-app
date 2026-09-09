@@ -58,7 +58,8 @@ public class MonitorPrincipal implements UserDetails {
      * existent pour le selecteur de la barre du haut.
      */
     public record ClubAccess(Long id, String name, Role role, Long groupId,
-                             boolean groupResponsible, boolean statsAllGroups) {
+                             boolean groupResponsible, boolean statsAllGroups,
+                             List<Long> groupIds, List<Long> responsibleGroupIds) {
 
         public Long getId() {
             return id;
@@ -70,6 +71,23 @@ public class MonitorPrincipal implements UserDetails {
 
         public boolean isAdmin() {
             return role != null && role.isAdmin();
+        }
+
+        /**
+         * Ce groupe fait-il partie de ceux encadres dans ce club ?
+         *
+         * <p>{@code groupId} n'est que le rattachement — celui qui s'ouvre a la
+         * connexion. Depuis qu'un moniteur peut encadrer plusieurs groupes, s'y
+         * fier revenait a refuser l'acces aux autres : la personne apparaissait
+         * sur la feuille du mardi sans pouvoir l'ouvrir.</p>
+         */
+        public boolean encadre(Long id) {
+            return id != null && groupIds.contains(id);
+        }
+
+        /** Responsable de ce groupe-la, et pas seulement de son rattachement. */
+        public boolean estResponsableDe(Long id) {
+            return id != null && responsibleGroupIds.contains(id);
         }
     }
 
@@ -95,13 +113,32 @@ public class MonitorPrincipal implements UserDetails {
         List<ClubAccess> acces = new ArrayList<>();
         for (ClubMembership membership : monitor.getMemberships()) {
             if (membership.getClub() != null) {
+                // Tous les groupes encadres dans ce club, et ceux dont la
+                // personne repond. Retenus a la connexion, comme le reste du
+                // principal : ce sont eux que consultera AccessGuard a chaque
+                // requete, sans retoucher la base.
+                List<Long> groupes = new ArrayList<>();
+                List<Long> responsable = new ArrayList<>();
+                for (var groupe : membership.getGroupesEncadres()) {
+                    if (groupe.getId() == null) {
+                        continue;
+                    }
+                    groupes.add(groupe.getId());
+                    if (groupe.getResponsibleMonitor() != null
+                            && groupe.getResponsibleMonitor().getId() != null
+                            && groupe.getResponsibleMonitor().getId().equals(monitor.getId())) {
+                        responsable.add(groupe.getId());
+                    }
+                }
                 acces.add(new ClubAccess(
                         membership.getClub().getId(),
                         membership.getClub().getName(),
                         membership.getRole(),
                         membership.getGroup() == null ? null : membership.getGroup().getId(),
                         membership.isGroupResponsible(),
-                        membership.isStatsAllGroups()));
+                        membership.isStatsAllGroups(),
+                        List.copyOf(groupes),
+                        List.copyOf(responsable)));
             }
         }
         acces.sort(Comparator.comparing(ClubAccess::name, Comparator.nullsLast(String::compareToIgnoreCase)));
@@ -191,7 +228,7 @@ public class MonitorPrincipal implements UserDetails {
             return false;
         }
         for (ClubAccess acces : clubs) {
-            if (groupId.equals(acces.groupId())) {
+            if (acces.encadre(groupId)) {
                 return true;
             }
         }
@@ -204,7 +241,7 @@ public class MonitorPrincipal implements UserDetails {
             return false;
         }
         for (ClubAccess acces : clubs) {
-            if (groupId.equals(acces.groupId()) && acces.groupResponsible()) {
+            if (acces.estResponsableDe(groupId)) {
                 return true;
             }
         }

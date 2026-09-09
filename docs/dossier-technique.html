@@ -2368,6 +2368,15 @@ mvn spring-boot:run
 
         <div class="log">
           <div>
+            <h4>Le principal retient tous les groupes encadrés, pas le seul rattachement</h4>
+            <p>La table des groupes supplémentaires avait été branchée sur la feuille d'appel, mais pas sur les droits. <code>ClubAccess</code> ne portait qu'un <code>groupId</code> — le rattachement — et <code>AccessGuard.canAccessGroup</code> comparait à celui-là : un moniteur ajouté au groupe du mardi <em>apparaissait sur la feuille sans pouvoir l'ouvrir</em>, ce qui est la pire des deux réponses. Le principal retient donc désormais, par club, la liste des groupes encadrés et celle des groupes dont la personne répond ; <code>encadre</code>, <code>isResponsibleForGroup</code>, l'accès aux groupes, les alertes et le droit d'encoder un temps presté lisent ces listes.</p>
+            <p>La leçon générale : ajouter une donnée au modèle ne suffit pas, il faut suivre <strong>toutes</strong> les questions qui portaient sur l'ancienne. Ici, cinq lectures — la feuille, les droits, la responsabilité, les alertes, les prestations — répondaient à « quel est son groupe » alors qu'elles demandaient « encadre-t-il celui-ci ».</p>
+          </div>
+          <div>
+            <h4>Le grade d'un moniteur se saisit à la création, et avant la vérification des jours</h4>
+            <p>La carte « Grade » n'apparaît qu'une fois le compte créé — elle lit un moniteur qui n'existe pas encore. Or dans un club qui réserve un jour aux ceintures noires, cocher ce jour <em>à la création</em> est refusé tant que le grade est inconnu. Les deux règles se bloquaient l'une l'autre : il fallait créer le compte sans le jour, poser la ceinture, rouvrir la fiche, cocher le jour. Le formulaire de création porte donc son propre bloc, et <code>MonitorService.create</code> écrit le grade <strong>avant</strong> d'appliquer l'appartenance. L'ordre n'est pas cosmétique : c'est lui qui fait tenir les deux règles ensemble.</p>
+          </div>
+          <div>
             <h4>Inscrire un moniteur comme élève tient en un geste</h4>
             <p>Un moniteur qui tient le dimanche et vient apprendre le mardi n'a rien d'exotique dans un club où l'on enseigne ce qu'on continue d'apprendre. La manœuvre existait déjà — créer une fiche élève, la retrouver, déclarer « c'est la même personne » — mais en trois écrans, dont un où l'on retape un nom déjà connu. Un nom retapé est un doublon en puissance, et le doublon casse justement ce que le rattachement sert à garantir : un seul grade, un seul historique.</p>
             <p>Le raccourci vit sur la fiche du groupe, sous les élèves. Il n'invente aucune règle : il construit un <code>StudentForm</code> à partir du compte, appelle <code>create</code> — donc la vérification des jours du club — puis <code>PersonService.lier</code>, le tout dans une seule transaction. Une fiche créée mais non rattachée serait exactement le doublon qu'on cherche à éviter. Les jours ne sont pas redemandés : ceux du groupe s'appliquent, comme pour toute inscription qui n'en précise pas.</p>

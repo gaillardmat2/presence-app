@@ -67,6 +67,46 @@
                         <input type="tel" id="phone" th:field="*{phone}">
                     </div>
                 </div>
+
+                <!--
+                  Le grade, à la création seulement — plus bas, la carte
+                  « Grade » prend le relais, avec l'historique des passages.
+
+                  Il est ici parce qu'il commande autre chose : dans un club qui
+                  réserve un jour aux ceintures noires, cocher ce jour est refusé
+                  tant que le grade est inconnu. Sans ce bloc, il fallait créer
+                  le compte sans le jour, poser la ceinture, puis rouvrir la
+                  fiche pour cocher le jour.
+                -->
+                <div class="form-grid" th:if="${monitor == null}">
+                    <div class="field">
+                        <label for="beltCategory">Cursus</label>
+                        <select id="beltCategory" th:field="*{beltCategory}" data-grade="categorie">
+                            <option value="">Non renseigné</option>
+                            <option th:each="c : ${beltCategories}" th:value="${c.name()}"
+                                    th:text="${c.label}">Cursus</option>
+                        </select>
+                        <span class="hint">
+                            Laissé sur « non renseigné », les deux listes sont proposées :
+                            le cursus se déduit de la ceinture choisie.
+                        </span>
+                    </div>
+                    <div class="field">
+                        <label for="belt">Ceinture</label>
+                        <select id="belt" th:field="*{belt}" data-grade="ceinture">
+                            <option value="">Aucune</option>
+                            <optgroup label="Enfant" data-grade-groupe="ENFANT">
+                                <option th:each="b : ${beltsEnfant}" th:value="${b.name()}"
+                                        th:text="${b.label}">Ceinture</option>
+                            </optgroup>
+                            <optgroup label="Adulte" data-grade-groupe="ADULTE">
+                                <option th:each="b : ${beltsAdulte}" th:value="${b.name()}"
+                                        th:text="${b.label}">Ceinture</option>
+                            </optgroup>
+                        </select>
+                        <span class="hint" data-grade="rappel"></span>
+                    </div>
+                </div>
             </div>
         </div>
 
