@@ -187,8 +187,13 @@ public class CashDocumentService {
                     "Format non reconnu. Joignez un PDF, ou une photo au format JPEG ou PNG.");
         }
 
+        // Lus une fois : les pixels pour ImageIO, l'en-tete EXIF pour savoir
+        // dans quel sens l'appareil tenait. Une piece justificative photographiee
+        // en portrait arrivait couchee, et une facture couchee ne se lit pas.
+        byte[] octets = octets(file);
+
         BufferedImage source;
-        try (InputStream in = file.getInputStream()) {
+        try (InputStream in = new java.io.ByteArrayInputStream(octets)) {
             source = ImageIO.read(in);
         } catch (IOException ex) {
             throw new InvalidDocumentException("L'image n'a pas pu etre lue.");
@@ -202,7 +207,7 @@ public class CashDocumentService {
                     "Cette image n'a pas pu etre decodee. Sur iPhone, reglez l'appareil photo sur "
                             + "« Le plus compatible », ou envoyez la piece en PDF.");
         }
-        return new Contenu("image/jpeg", reduire(source));
+        return new Contenu("image/jpeg", reduire(OrientationExif.redresser(source, octets)));
     }
 
     private byte[] octets(MultipartFile file) {

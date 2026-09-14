@@ -159,8 +159,18 @@ public class ProfilePhotoService {
             throw new InvalidPhotoException("Format non reconnu. Utilisez une image JPEG ou PNG.");
         }
 
+        // Les octets sont lus une fois et gardes : ImageIO en a besoin pour les
+        // pixels, et l'etiquette d'orientation se lit dans l'en-tete EXIF, que
+        // ImageIO ne rend pas.
+        byte[] octets;
+        try {
+            octets = file.getBytes();
+        } catch (IOException ex) {
+            throw new InvalidPhotoException("L'image n'a pas pu etre lue.");
+        }
+
         BufferedImage source;
-        try (InputStream in = file.getInputStream()) {
+        try (InputStream in = new java.io.ByteArrayInputStream(octets)) {
             source = ImageIO.read(in);
         } catch (IOException ex) {
             throw new InvalidPhotoException("L'image n'a pas pu etre lue.");
@@ -170,7 +180,12 @@ public class ProfilePhotoService {
         if (source == null) {
             throw new InvalidPhotoException("Ce fichier n'est pas une image exploitable.");
         }
-        return toSquareJpeg(source);
+
+        // Redresser AVANT de recadrer, et pas seulement pour que la photo soit
+        // droite : le carre se decoupe au centre, et sur une image restee
+        // couchee il prenait une bande au milieu du corps au lieu du visage.
+        // Voir OrientationExif pour le pourquoi de tout ceci.
+        return toSquareJpeg(OrientationExif.redresser(source, octets));
     }
 
     /**
