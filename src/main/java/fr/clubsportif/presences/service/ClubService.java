@@ -211,8 +211,24 @@ public class ClubService {
 
         // Les jours du club, et sa repartition des eleves. Un club sans jour
         // n'aurait aucune seance possible : le dimanche reste le repli.
+        // Aucun jour coche : on REFUSE, au lieu d'inventer le dimanche.
+        //
+        // Le repli silencieux a coute une soiree. Un second club ne donnant
+        // cours que le jeudi a ete cree sans que la case soit cochee ; il est
+        // devenu un club du dimanche sans rien dire. Ensuite, la fiche d'un
+        // groupe ne proposait que le dimanche — les jours d'un groupe sont pris
+        // parmi ceux du club — et l'on cherchait pourquoi le jeudi
+        // n'apparaissait pas, a trois ecrans de la cause.
+        //
+        // Un club sans jour de cours n'existe pas : c'est une saisie a finir,
+        // et le dire coute une phrase.
         var jours = form.daysAsSet();
-        club.setDays(jours.isEmpty() ? java.util.Set.of(java.time.DayOfWeek.SUNDAY) : jours);
+        if (jours.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Cochez au moins un jour de cours : les groupes et les eleves de ce club "
+                            + "ne pourront choisir que parmi eux.");
+        }
+        club.setDays(jours);
 
         // Les groupes ne peuvent contenir que des jours ouverts par le club, et
         // ne peuvent pas se chevaucher : un jour dans les deux ne trancherait

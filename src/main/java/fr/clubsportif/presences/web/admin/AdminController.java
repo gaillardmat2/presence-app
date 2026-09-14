@@ -103,16 +103,27 @@ public class AdminController {
     @PostMapping("/clubs")
     public String saveClub(@Valid @ModelAttribute("clubForm") ClubForm form,
                            BindingResult binding,
+                           Model model,
                            RedirectAttributes redirect) {
         if (binding.hasErrors()) {
             return "admin/club-formulaire";
         }
-        if (form.getId() == null) {
-            clubService.createClub(form);
-            redirect.addFlashAttribute("info", "Club cree.");
-        } else {
-            clubService.updateClub(form.getId(), form);
-            redirect.addFlashAttribute("info", "Club mis a jour.");
+        // Un refus du metier revient EN ROUGE SUR LA FICHE, avec la saisie
+        // intacte. Sur la page d'erreur generale, le seul bouton ramene a
+        // l'accueil : on perdrait le nom, l'adresse, l'IBAN et les mutualites
+        // pour une case a cocher.
+        try {
+            if (form.getId() == null) {
+                clubService.createClub(form);
+                redirect.addFlashAttribute("info", "Club cree.");
+            } else {
+                clubService.updateClub(form.getId(), form);
+                redirect.addFlashAttribute("info", "Club mis a jour.");
+            }
+        } catch (org.springframework.web.server.ResponseStatusException e) {
+            model.addAttribute("error", e.getReason() == null
+                    ? "Le club n'a pas pu etre enregistre." : e.getReason());
+            return "admin/club-formulaire";
         }
         return "redirect:/admin/clubs";
     }

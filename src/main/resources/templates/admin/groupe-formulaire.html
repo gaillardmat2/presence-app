@@ -53,6 +53,18 @@
                         Les jours où ce groupe s'entraîne, pris parmi ceux du club.
                         La feuille d'appel n'existe que ces jours-là.
                     </span>
+                    <!--
+                      Le jour manquant se cherche ailleurs, et rien ne le disait.
+                      Un club du jeudi dont la fiche annonce dimanche ne propose
+                      ici que dimanche ; on cherchait la cause sur cet écran-ci,
+                      à trois clics de l'endroit où elle se corrige.
+                    -->
+                    <span class="hint">
+                        Un jour manque ? Il s'ajoute d'abord sur la
+                        <a th:href="@{/admin/clubs/{id}(id=${club.id})}">fiche du club</a> —
+                        ce club tient cours le
+                        <strong th:text="${club.daysLabel}">dimanche</strong>.
+                    </span>
                 </div>
 
                 <div class="checkbox">

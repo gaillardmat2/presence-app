@@ -36,11 +36,3 @@ jobs:
         run: |
           jar tf target/presences-*.jar | grep -q 'BOOT-INF/classes/static/docs/guide-moniteur.html'
           jar tf target/presences-*.jar | grep -q 'BOOT-INF/classes/static/docs/dossier-technique.html'
-
-      - name: Conservation du jar
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: presences-jar
-          path: target/presences-*.jar
-          retention-days: 7
