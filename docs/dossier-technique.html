@@ -506,6 +506,33 @@
           <span class="label">Deux points d'entrée à connaître</span>
           <p><code>SessionCalendar</code> est le <strong>seul endroit</strong> qui répond aux questions de date, et il les pose toujours à partir d'un groupe : le jour n'est plus une constante. <code>AccessGuard</code> est le seul endroit qui décide qui voit quoi. Toute évolution sur ces deux sujets passe par ces classes, pas par les contrôleurs.</p>
         </div>
+
+        <h3><code>static/js/app.js</code>, un seul fichier</h3>
+        <p>
+          Tout le comportement côté navigateur — aperçus, bascules, confirmations en page,
+          rechargements ciblés — vit dans un unique <code>app.js</code>, sans empaquetage ni
+          dépendance : chaque fonction <code>equiperXxx()</code> cherche ses éléments par attribut
+          <code>data-*</code> et ne fait rien si elle n'en trouve pas, de sorte qu'une page qui ne
+          porte pas le marqueur reste silencieusement inerte plutôt que de lever une erreur.
+        </p>
+        <div class="callout attention">
+          <span class="label">Un marqueur ne doit jamais aussi porter la valeur</span>
+          <p>Un attribut peut être un <strong>marqueur</strong> — statique, toujours présent, qui dit « active ceci » — ou porter une <strong>valeur</strong> posée par <code>th:attr</code>, donc potentiellement absente : Thymeleaf retire entièrement un attribut dont l'expression vaut <code>null</code>. Confondre les deux dans un seul attribut a fait disparaître, en silence, la mise à jour automatique de la rubrique depuis la ligne du plan comptable&nbsp;: <code>data-plan-ligne</code> servait de marqueur au script <em>et</em> recevait <code>*{planLine}</code>, null sur tout mouvement pas encore classé — c'est-à-dire précisément là où la fonction devait servir. Elle ne s'activait plus que sur les mouvements déjà classés, où elle n'avait plus rien à faire. Rien ne le signalait : pas d'erreur, pas de 500, un formulaire qui s'affichait normalement et ne réagissait plus. La règle, désormais : deux attributs séparés quand il faut les deux — <code>data-plan-ligne</code>, marqueur fixe, <code>data-plan-choisi</code>, valeur qui peut manquer — et <code>outils/verif-marqueurs.py</code> compare les sélecteurs d'attribut du JavaScript aux attributs posés par <code>th:attr</code> dans les gabarits pour empêcher la récidive.</p>
+        </div>
+        <p>
+          <strong>Le retour en arrière retrouve son point de départ.</strong> Cliquer un lien
+          mémorise, dans <code>sessionStorage</code>, la page quittée et la cible cliquée ; au retour
+          sur cette même page, le script retrouve ce lien, lui rend le focus et le fait défiler au
+          centre de l'écran, marqué un instant par un contour — la seule façon de signaler
+          visuellement un focus posé par script, qui n'a par défaut aucun rendu propre. La mémoire ne
+          sert qu'une fois. Certaines pages de comptabilité (<code>data-rafraichir-au-retour</code>)
+          forcent en plus un rechargement à la restauration depuis le cache arrière du navigateur
+          (<code>pageshow</code>, <code>event.persisted</code>) pour montrer une modification faite
+          entre-temps ailleurs dans l'exercice — sans quoi le navigateur restitue la page telle
+          quelle, changements compris qu'on croirait pourtant avoir vus. Ce rechargement forcé
+          défaisait la restauration native de la position de défilement du navigateur ; le script
+          sauvegarde donc cette position avant de recharger, et la restitue lui-même ensuite.
+        </p>
       </section>
 
       <section id="modele">
@@ -631,6 +658,21 @@
           JPEG, sinon les zones transparentes d'un PNG ressortiraient en noir.
         </p>
         <p>
+          <strong>L'orientation EXIF est corrigée avant tout traitement.</strong>
+          <code>ImageIO.read()</code> l'ignore purement et simplement : une photo prise en portrait
+          contient presque toujours des pixels enregistrés à l'horizontale, avec un drapeau
+          d'orientation qui dit de la faire pivoter à l'affichage — un drapeau que le recadrage au
+          carré, lui, ne consulte jamais. Le symptôme est un visage debout à l'écran du téléphone et
+          couché une fois enregistré, parfois recadré sur une oreille plutôt que sur le visage.
+          <code>OrientationExif</code> lit à la main le segment <code>APP1</code> du JPEG pour
+          extraire la balise d'orientation (huit valeurs possibles, quatre d'entre elles en miroir)
+          et applique la bonne transformation <strong>avant</strong> le recadrage, dans
+          <code>ProfilePhotoService</code> comme dans <code>CashDocumentService</code>. Sans
+          dépendance ajoutée — <code>java.awt.geom.AffineTransform</code> suffit — et sans elle, le
+          drapeau aurait de toute façon disparu au réenregistrement JPEG, rendant le problème
+          irréversible une fois la photo recadrée.
+        </p>
+        <p>
           Les <strong>élèves</strong> ont la même mécanique — table <code>student_photo</code>,
           <code>student.photo_updated_at</code>, même traitement d'image partagé. Une différence
           compte : la route <code>/eleves/{id}/photo</code> est gardée par
@@ -722,6 +764,20 @@
           changer à son comportement — tout est au dimanche jusqu'à ce qu'un administrateur en
           décide autrement.
         </p>
+
+        <div class="callout attention">
+          <span class="label">Corrigé : le tableau de bord affichait toujours dimanche</span>
+          <p><code>TrainingGroup.getScheduleLabel()</code> composait encore son libellé à la main —
+          « Dimanche » écrit en dur, et une plage horaire générique — pendant que
+          <code>Club.trainingDays</code> portait depuis longtemps la vraie règle. La migration avait
+          corrigé le <em>calcul</em> des séances ; elle n'avait pas touché ce libellé
+          d'<em>affichage</em>, resté à côté, sur le tableau de bord et la liste des groupes. La
+          méthode lit désormais <code>TrainingDays.label(getDays())</code>, et l'heure vient des deux
+          bornes réelles du groupe, formatées « 18h30 » ou « 10h » selon qu'il y a des minutes à
+          dire. La leçon rejoint celle du renommage <code>SundayCalendar</code> →
+          <code>SessionCalendar</code> : une règle changée en un point ne l'est pas partout où sa
+          <em>présentation</em> avait, elle aussi, pris le raccourci du dimanche.</p>
+        </div>
 
         <h3>La feuille part en un seul envoi</h3>
         <p>
@@ -1238,6 +1294,47 @@
           <p>Un extrait téléchargé en 2026 ne contenait que des mouvements de 2025. L'écran, ouvert par défaut sur l'année en cours, affichait « aucun mouvement » alors que 561 lignes dormaient un exercice plus tôt — une impasse silencieuse, et celle qui a été rencontrée. Quand aucune année n'est demandée et que l'exercice courant est vide, l'écran ouvre sur le dernier qui porte des lignes, et l'annonce&nbsp;; quand une année vide est demandée explicitement, il propose celle qui ne l'est pas. <code>derniereDate</code> est une simple agrégation, sans fonction d'extraction d'année : celles-ci se traduisent différemment selon la base, et la requête doit valoir sur H2 comme sur PostgreSQL.</p>
         </div>
 
+        <h3>Plusieurs banques, un réglage chacune</h3>
+        <p>
+          <code>Banque</code> énumère les banques belges courantes et porte, pour celles qui en ont
+          un, un <code>Profil</code> — la liste des noms de colonnes réels que <em>cette</em> banque
+          donne à ses exports. <code>ING</code> en a un, vérifié sur un export réel ; les autres
+          retombent sur la reconnaissance générique par synonymes. <code>BankCsvMapping</code> passe
+          d'un réglage <strong>par club</strong> à un réglage <strong>par (club, banque)</strong>
+          (<code>V31</code>) : un club dont la trésorière reçoit des extraits ING et dont le
+          président en dépose parfois de Belfius garde deux réglages distincts, au lieu que l'un
+          écrase l'autre à chaque import.
+        </p>
+        <p>
+          Le principe reste celui du réglage plutôt que du profil figé : choisir <code>ING</code> à
+          l'import propose un point de départ déjà juste, pas un mapping imposé — la colonne « Réglage
+          des colonnes » reste modifiable comme avant, banque par banque. La banque choisie n'est
+          donc pas une case de plus à cocher pour la forme&nbsp;: c'est la clé qui dit quel réglage
+          appliquer et lequel corriger si l'export change.
+        </p>
+
+        <h3>Nettoyer un exercice</h3>
+        <p>
+          Deux gestes, sous un même écran (<code>/compta/livre/doublons</code>), pour rattraper ce
+          qu'une reprise en cours d'année ou un import répété a pu accumuler. Les deux exigent de
+          <strong>retaper l'année</strong> en toutes lettres avant de s'activer — comme l'effacement
+          d'une période et la remise à zéro — parce que ce sont des suppressions définitives, portant
+          sur un exercice entier.
+        </p>
+        <ul class="plain">
+          <li><strong>Dédoublonner</strong> — <code>apercuDesDoublons()</code> groupe les mouvements bancaires par leur empreinte (date, montant, IBAN, communication) et montre, avant tout effacement, quelles lignes seraient gardées et lesquelles supprimées. <code>dedoublonner()</code> ne garde qu'un représentant par groupe, choisi par <code>celuiQuOnGarde()</code> — la ligne déjà classée l'emporte sur celle qui ne l'est pas, à ancienneté égale la plus ancienne l'emporte, pour perturber le moins possible ce qui a déjà été relu.</li>
+          <li><strong>Tout effacer</strong> — <code>viderToutLeLivre()</code> ne trie rien : toutes les lignes du livre pour cette année partent, doublons ou non. C'est le geste de reprise à froid, pour un exercice importé de travers dès le départ.</li>
+        </ul>
+        <p>
+          Les deux portent une case <strong>« Supprimer aussi les extraits »</strong>, cochée par
+          défaut sur le second. Sans elle, effacer les lignes du livre laisse les extraits
+          d'origine intacts&nbsp;: les rouvrir les recréerait telles quelles à l'import suivant, ce
+          qui viderait la remise à zéro de son sens le lendemain matin. <code>viderLExercice()</code>
+          fait ce même effacement en cascade — extraits et lignes — pour un exercice entier, sans
+          passer par l'écran de doublons&nbsp;: c'est le bouton de l'onglet Banque, pour qui veut
+          repartir d'une année sans y avoir jamais rien classé.
+        </p>
+
         <h3>L'import alimente le livre, en « à classer »</h3>
         <p>
           Position initiale : un extrait ne créait aucun mouvement, parce que le livre porte trois
@@ -1261,17 +1358,24 @@
         </div>
 
         <div class="callout attention">
+          <span class="label">Corrigé : cette même règle recréait des doublons à chaque réimport</span>
+          <p>La règle ci-dessus avait un revers, découvert dans 90&nbsp;% des imports d'un même club&nbsp;: un mouvement <strong>relu</strong> restait bien en base, mais <em>détaché</em> de sa ligne bancaire — c'était tout le sens du mot « détaché ». Réimporter le même fichier ne retrouvait donc, côté <code>bank_transaction</code>, aucune ligne déjà rapprochée à qui se comparer&nbsp;: l'empreinte de déduplication porte sur les mouvements bancaires, pas sur le livre. Le fichier semblait neuf, et chaque ligne déjà classée se recréait à côté de l'originale — deux fois la même dépense au livre, l'une classée, l'autre « à classer ».</p>
+          <p><code>supprimer()</code> efface désormais <strong>toutes</strong> les lignes du livre qu'un extrait a créées, classées ou non, sans exception&nbsp;: on ne peut plus effacer un extrait sans effacer avec lui ce qu'il avait produit. La correction franche est ailleurs&nbsp;: <code>dedoublonner()</code> et <code>viderToutLeLivre()</code> (voir plus bas) rattrapent les doublons déjà accumulés par des mois d'imports selon l'ancienne règle.</p>
+        </div>
+
+        <div class="callout attention">
           <span class="label">Corrigé : impossible d'enregistrer un responsable de groupe</span>
           <p>Encore la confusion entre le club <em>concerné</em> et le club <em>affiché</em>, restée dans <code>ClubService.applyGroup</code> après la correction du même défaut dans <code>AccessGuard</code>. La vérification « ce moniteur est-il rattaché à ce groupe ? » lisait <code>Monitor.getGroup()</code>, qui rend le groupe de l'appartenance <strong>active</strong> — le club que cette personne-là a sélectionné pour elle-même. Une monitrice qui encadre à Ciney et à Namur, Namur affiché, ne pouvait pas être désignée responsable de son groupe cinacien : on comparait son groupe namurois au groupe visé. La question se pose désormais dans <code>membershipIn(group.getClub())</code>, et <code>MultiClubAccessTest</code> verrouille la distinction entre les deux accesseurs.</p>
         </div>
 
         <h3>Le pont ligne par ligne</h3>
         <p>
-          C'est la question qui est revenue à l'usage, et la réponse est un choix, pas un oubli :
-          un extrait importé ne crée aucun mouvement de livre. La banque constate ; le livre est le
-          document dont le club répond, et il porte trois choses qu'aucun extrait ne contient — la
-          rubrique légale, le libellé, la pièce. Les recopier automatiquement reviendrait à déposer
-          au greffe un document que personne n'a relu.
+          Cette section décrit le mécanisme d'origine, <strong>antérieur à <code>V22</code></strong>
+          (voir plus bas « L'import alimente le livre ») : un extrait importé ne créait alors aucun
+          mouvement, et chaque ligne devait être poussée au livre à la main. Depuis <code>V22</code>,
+          l'import crée systématiquement un mouvement par ligne — ce pont manuel reste néanmoins en
+          place, pour une ligne bancaire isolée qu'aucun import automatique n'aurait reprise, ou
+          rapprochée après coup à un mouvement déjà saisi indépendamment.
         </p>
         <p>
           Le pont est <code>/compta/livre/nouveau?ligne={id}</code> : le formulaire arrive prérempli
@@ -1455,6 +1559,33 @@
           date des <em>écritures</em> (<code>CashBookService.dernierExercice</code>).
         </p>
 
+        <h3>Le plan comptable du club</h3>
+        <p>
+          Une rubrique légale (<code>CashCategory</code>) ne dit jamais grand-chose seule : « Autres
+          dépenses » regroupe FFFKAMA, un souper club et un stage AFAMA sans rien qui les distingue à
+          l'œil. <code>PlanComptable</code> range, sous chaque rubrique, les <strong>sous-catégories
+          du club</strong> — sa <em>ligne du plan comptable</em> — et <code>CashEntry.planLine</code>
+          (<code>V32</code>) la porte, distincte du libellé libre : « T-SHIRT » est une ligne du plan,
+          « Vente à Julie, taille M » peut rester le libellé.
+        </p>
+        <ul class="plain">
+          <li><strong>Le vocabulaire est celui du club, mot pour mot.</strong> Ces libellés viennent tels quels des comptes 2022 tenus à la main — T-SHIRT, FFFKAMA, Volontariat, Resto réunion. Une version antérieure les avait normalisés (« Achat de t-shirts », « Indemnité de volontariat ») pour plus de clarté ; le club a demandé l'inverse. Un état annuel se compare d'un coup d'œil à ceux d'avant seulement si le mot n'a pas changé entre-temps — la précision d'une reformulation coûtait cette comparaison-là.</li>
+          <li><strong>Conséquence assumée : un même mot des deux côtés.</strong> « T-SHIRT » figure en recette (vente) et en dépense (achat), comme dans la feuille d'origine — la rubrique dit déjà de quel côté on est, et lui faire porter aussi « achat »/« vente » n'ajouterait rien à la lecture. Le sens du mouvement doit donc se vérifier au moment de proposer la ligne : le sélecteur croise le <code>CashDirection</code> choisi et le sens attendu de chaque ligne, posé en <code>data-sens</code> sur chaque option.</li>
+          <li><strong>Choisir une ligne pose aussi la rubrique.</strong> Les lignes sont groupées par rubrique dans la liste déroulante ; en choisir une renseigne <code>planLine</code> <em>et</em> coche la rubrique correspondante, en cochant au passage le bon bouton radio de sens — sans quoi le serveur refuse silencieusement un couple rubrique/sens incohérent, l'erreur n'apparaissant que sous le champ Rubrique.</li>
+        </ul>
+        <div class="callout attention">
+          <span class="label">Le volontariat n'est pas une rémunération</span>
+          <p>Rangée un temps sous <code>REMUNERATIONS</code>, l'indemnité de volontariat n'y a pas sa place : l'avis de la Commission des normes comptables sur le sujet est explicite, ces indemnités « ne doivent donc pas être enregistrées dans le compte 62 Rémunérations, charges sociales et pensions, mais dans un sous-compte du compte 61 Services et biens divers ». Une indemnité de volontariat ne porte ni cotisation sociale ni précompte ; la ranger sous Rémunérations ferait apparaître au greffe une masse salariale que le club n'a pas. Sur les comptes 2022, la ligne pesait 5 064,32&nbsp;EUR — la rubrique <code>SERVICES_ET_BIENS_DIVERS</code> est la bonne, et c'est là qu'elle se trouve désormais. Le rangement de FFFKAMA et de Saint-Nicolas, en revanche, ne s'appuie sur aucun avis officiel : ce sont des jugements, discutables, et la rubrique reste modifiable mouvement par mouvement.</p>
+        </div>
+        <p>
+          <code>CashBookService.parRubriqueDetaillee()</code> construit, pour l'état annuel, la liste
+          <strong>complète</strong> des lignes du plan sous chaque rubrique — y compris celles à zéro
+          mouvement cette année-là, dans l'ordre où <code>PlanComptable</code> les déclare — puis
+          ajoute, à la suite, les mouvements dont le libellé ne correspond à aucune ligne connue,
+          marqués à part plutôt que noyés : les compter comme une ligne de plus fausserait le total
+          affiché de la rubrique face à la somme de ses lignes.
+        </p>
+
         <h3>Sortir l'exercice</h3>
         <p>
           <code>ExerciceExportService</code> produit un classeur à trois onglets — état annuel dans
@@ -1464,7 +1595,15 @@
           ne s'additionne pas, et le premier geste du destinataire est justement d'additionner.
           L'écran <code>/compta/exercice/imprimer</code> donne la même chose en HTML, avec une
           feuille de style d'impression qui retire la navigation, repasse en noir sur blanc et pose
-          un saut de page avant le livre.
+          un saut de page avant le livre. Cet écran affiche désormais chaque rubrique <strong>et</strong>
+          ses sous-catégories l'une sous l'autre, plan comptable en main : c'est le tableau que
+          <code>parRubriqueDetaillee()</code> construit.
+        </p>
+        <p>
+          <code>/compta/comptes</code> donne une seconde présentation, à côté de l'état légal&nbsp;:
+          deux colonnes, recettes à gauche et dépenses à droite, dans la forme des comptes papier que
+          le club tenait avant cette application — celle que ses membres reconnaissent. Les deux
+          écrans lisent la même donnée ; ils n'en montrent pas la même image.
         </p>
 
         <p>
@@ -1778,6 +1917,23 @@
         <div class="callout attention">
           <span class="label">Un seul passage</span>
           <p>Ce bloc ne s'exécute que si la table <code>monitor</code> est vide. Une fois un premier compte créé, changer <code>PRESENCES_BOOTSTRAP_*</code> n'a plus aucun effet : le mot de passe est figé en base sous forme de condensat. Pour le changer ensuite, passer par « mot de passe oublié ».</p>
+        </div>
+
+        <h3>Nommer un administrateur système</h3>
+        <p>
+          Le rôle <code>SYSADMIN</code> ne porte sur aucun club — <code>MonitorService.nommablesSysadmin()</code>
+          rend donc <strong>tout</strong> moniteur actif qui ne l'a pas déjà, de n'importe quel club,
+          et non plus seulement les gérants d'un club déjà existant. Nommer quelqu'un exigeait
+          auparavant de d'abord lui donner la gestion d'un club dont il n'avait rien à faire, pour
+          pouvoir ensuite lui accorder l'accès système — et il gardait au passage des droits de
+          gestion sur ce club, qui n'avaient plus de raison d'être. Les deux rôles sont indépendants
+          et se donnent désormais indépendamment. Le nombre de comptes sysadmin est plafonné à
+          <code>MonitorService.SYSADMIN_LIMIT</code> (6) : au-delà, une organisation confierait les
+          clés à trop de monde pour qu'un seul en réponde.
+        </p>
+        <div class="callout">
+          <span class="label">Pourquoi cette méthode exige le rôle, et le contrôleur le vérifie deux fois</span>
+          <p><code>nommablesSysadmin()</code> appelle <code>guard.requireSysadmin()</code> et lèverait un 403 pour un simple gérant de club. Mais l'écran <code>/admin/administrateurs</code> lui est accessible : la nomination système n'y est qu'un bloc parmi d'autres, invisible sans être un sysadmin. Le contrôleur teste donc <code>guard.isSysadmin()</code> — une variante non levante — avant d'appeler la méthode, pour ne construire cette liste que pour qui la verra. <code>AdminSettingsController</code> n'a pas de <code>CurrentUser</code> ; c'est le <code>guard</code> qui répond à cette question, pas un principal qu'il faudrait charger pour rien.</p>
         </div>
       </section>
 
@@ -2313,11 +2469,36 @@ mvn spring-boot:run
           <p>Le workflow GitHub Actions exécute <code>mvn -B clean verify</code> à chaque poussée et conserve le jar en artefact. C'est le filet de sécurité quand on ne peut pas compiler en local.</p>
         </div>
 
-        <h3>Quatre contrôles que le compilateur ne fait pas</h3>
+        <h3>Six contrôles que le compilateur ne fait pas</h3>
         <p>
-          Quatre familles de fautes ont atteint l'intégration continue — ou la production — sans
+          Six familles de fautes ont atteint l'intégration continue — ou la production — sans
           qu'aucun outil local ne les arrête. Elles ont chacune leur vérificateur, dans
           <code>outils/</code>, à passer avant de pousser.
+        </p>
+        <p>
+          <strong>Une erreur réelle noyée sous cinq mille erreurs de bruit.</strong> Sans Maven ni
+          Spring au classpath, <code>javac</code> seul rend des milliers de <code>cannot find
+          symbol</code> sur chaque import Spring, Lombok ou JPA — du bruit, mais aussi, dans le tas,
+          l'unique vraie erreur qui compte. Or <code>javac</code> plafonne son rapport à cent erreurs
+          par défaut&nbsp;: la faute réelle, apparue après les cinq mille premières lignes de bruit,
+          n'était tout simplement jamais affichée. C'est ainsi qu'une variable inexistante
+          (<code>currentUser</code>, absente d'<code>AdminSettingsController</code>) a atteint
+          GitHub Actions malgré une vérification locale menée juste avant, sans qu'aucun message ne
+          la montre. <code>outils/verif-compilation.py</code> relance <code>javac -proc:none</code>
+          avec <code>-Xmaxerrs 100000</code> — le vrai correctif tient dans ce seul chiffre — puis
+          trie&nbsp;: un <code>cannot find symbol: variable x</code> commençant par une minuscule est
+          réel (champ ou variable locale), une majuscule est du bruit (<code>javac</code> confond un
+          type non résolu avec une variable tant qu'il n'a pas pu lire la suite de l'expression).
+        </p>
+        <p>
+          <strong>Un marqueur JavaScript rendu muet par <code>th:attr</code>.</strong> Voir plus haut,
+          section « Structure du code » — <code>outils/verif-marqueurs.py</code> compare les
+          sélecteurs d'attribut (<code>document.querySelector('[data-x]')</code>) trouvés dans les
+          fichiers JavaScript aux attributs posés par <code>th:attr</code> dans les gabarits&nbsp;:
+          un même nom des deux côtés est un marqueur qui peut disparaître au pire moment. Chaque cas
+          déjà examiné et jugé légitime — une disparition <em>voulue</em>, comme <code>data-appel</code>
+          sur une feuille non modifiable — est consigné avec sa raison&nbsp;; ce qui n'y figure pas
+          encore est un cas que personne n'a encore regardé.
         </p>
         <p>
           <strong>Annotation posée deux fois.</strong> Insérer un commentaire entre une annotation et
@@ -2379,7 +2560,24 @@ mvn spring-boot:run
             <p><code>PlanComptable</code> propose donc les libellés que le club <strong>emploie déjà</strong> — tirés de ses comptes 2022 tenus à la main : ceinture, souper club, stage AFAMA, FFFKAMA, volontariat, frais de banque, Saint-Nicolas… Ce ne sont pas des catégories inventées pour l'occasion, et c'est ce qui fait qu'on les reprend au lieu d'en écrire une variante.</p>
             <p>Une première version les avait mises en <code>datalist</code> sur le champ Libellé. Techniquement correct, pratiquement invisible : un <code>datalist</code> ne s'ouvre qu'à la frappe, et seulement sur ce qui correspond au début du mot. Pour qui l'ignore, c'est exactement comme s'il n'y avait aucune proposition — et c'est ce qui a été rapporté. Les lignes vivent maintenant dans une <strong>liste déroulante placée au-dessus de la rubrique</strong>, groupée par rubrique légale, là où on les cherche : en choisissant une ligne, on positionne la rubrique <em>et</em> on remplit le libellé. Le <code>datalist</code> reste, pour compléter à la frappe.</p>
             <p>La leçon vaut au-delà de ce champ : une aide que l'utilisateur doit deviner pour la déclencher n'est pas une aide. Le premier essai plaçait aussi les propositions sous le champ Libellé, alors qu'on les cherche naturellement dans la section « Rubrique » — la bonne place d'un raccourci est celle où l'on pose la question, pas celle où l'on écrit la réponse.</p>
-            <p>Le rangement de quelques lignes est un jugement, pas une évidence — l'indemnité de volontariat sous <em>Rémunérations</em>, l'affiliation fédérale sous <em>Autres dépenses</em>. La liste propose ; le trésorier tranche, et changer de rubrique reste un clic.</p>
+            <p>Le rangement de quelques lignes est un jugement, pas une évidence — l'affiliation fédérale (FFFKAMA) sous <em>Autres dépenses</em>, Saint-Nicolas sous <em>Marchandises</em>. La liste propose ; le trésorier tranche, et changer de rubrique reste un clic. L'indemnité de volontariat, elle, a d'abord été rangée sous <em>Rémunérations</em> avant qu'un avis officiel ne la place ailleurs — voir plus bas « Le volontariat n'est pas une rémunération ».</p>
+          </div>
+          <div>
+            <h4>Les mots du club ne sont pas une imprécision à corriger</h4>
+            <p>Les libellés de <code>PlanComptable</code> avaient été « normalisés » à la relecture — « T-SHIRT » devenu « Achat de t-shirts », « Volontariat » devenu « Indemnité de volontariat », « FFFKAMA » devenu « Affiliation FFFKAMA ». Plus explicite pour qui découvre le fichier, et c'était l'erreur&nbsp;: le club a demandé de revenir aux mots exacts de ses comptes 2022, parce qu'un état annuel se compare d'un coup d'œil à ceux d'avant seulement si le vocabulaire n'a pas bougé entre-temps. Une reformulation plus claire, mais qui casse cette comparaison, est un manque de clarté déguisé en clarté.</p>
+            <p>Le retour au vocabulaire d'origine a fait ressurgir un cas que la normalisation avait discrètement effacé&nbsp;: « T-SHIRT » existe à la fois en recette (vente) et en dépense (achat). La rubrique légale porte déjà cette distinction ; il fallait en revanche vérifier, au moment de proposer une ligne, que son sens attendu correspond au sens du mouvement en cours — d'où <code>data-sens</code> sur chaque option de la liste.</p>
+          </div>
+          <div>
+            <h4>Un marqueur ne doit jamais porter aussi la valeur qu'il annonce</h4>
+            <p>En corrigeant la persistance de <code>planLine</code>, l'attribut qui servait de marqueur au script — <code>data-plan-ligne</code>, cherché par <code>querySelector</code> pour activer toute la mise à jour automatique de la rubrique — s'est retrouvé à porter aussi la valeur, via <code>th:attr="data-plan-ligne=*{planLine}"</code>. Thymeleaf retire un attribut dont l'expression vaut <code>null</code>&nbsp;; <code>planLine</code> est nulle sur tout mouvement pas encore classé, c'est-à-dire précisément là où la fonctionnalité devait servir. Elle ne s'activait plus que sur les mouvements déjà classés, où il n'y avait plus rien à mettre à jour. Rapporté avec précision par l'usage — « quand je choisis Volontariat, la rubrique doit devenir Rémunération, et ça ne le fait plus » — le défaut ne laissait aucune trace&nbsp;: pas d'erreur, pas de 500, un formulaire qui s'affichait normalement et ne réagissait tout simplement plus. La règle qui en reste&nbsp;: un marqueur reste seul et fixe ; une valeur qui peut manquer vit dans un second attribut. <code>outils/verif-marqueurs.py</code> vérifie désormais qu'aucun nom d'attribut servant de sélecteur JavaScript n'est aussi posé par <code>th:attr</code> ailleurs dans les gabarits.</p>
+          </div>
+          <div>
+            <h4>Le volontariat n'est pas une rémunération</h4>
+            <p>Interrogée sur la fiabilité du rangement des sous-catégories sous les rubriques légales, une vérification auprès des textes de la Commission des normes comptables a confirmé sept placements et corrigé le huitième&nbsp;: l'indemnité de volontariat, rangée sous <code>REMUNERATIONS</code>, doit en réalité aller sous <code>SERVICES_ET_BIENS_DIVERS</code> — l'avis CNC est explicite, ces indemnités ne portent ni cotisation sociale ni précompte et ne relèvent donc pas du compte 62. La ligne pesait 5&nbsp;064,32&nbsp;EUR sur les comptes 2022, de loin la plus grosse après FFFKAMA&nbsp;: le déplacer n'est pas un détail de présentation, c'est une masse salariale fictive qui disparaît de l'état annuel. Les rangements sans avis officiel derrière eux — FFFKAMA, Saint-Nicolas — sont explicitement signalés comme tels dans la javadoc de <code>PlanComptable</code>, pour qu'un futur trésorier sache lesquels rediscuter et lesquels ne pas remettre en cause à la légère.</p>
+          </div>
+          <div>
+            <h4>Supprimer un extrait doit défaire tout ce qu'il a créé, sans exception</h4>
+            <p>Garder au livre les mouvements déjà relus lors de la suppression d'un extrait semblait la règle la plus respectueuse du travail effectué — voir plus haut « Ce que ce choix a cassé, et qu'il fallait rattraper ». Elle avait un coût caché&nbsp;: un mouvement relu restait <em>détaché</em> de sa ligne bancaire, invisible à la détection de doublons qui compare des lignes bancaires entre elles. Réimporter le même fichier, un geste anodin après une correction de réglage CSV, recréait donc chaque ligne déjà classée à côté de l'originale&nbsp;: la moitié des imports d'un club en a souffert avant que le rapprochement ne soit fait. La règle est devenue radicale plutôt que prudente&nbsp;: supprimer un extrait supprime tout ce qu'il a produit, classé ou non. Un outil de rattrapage (<code>dedoublonner()</code>, <code>viderToutLeLivre()</code>) répare ce que l'ancienne règle a laissé derrière elle ; il ne se substitue pas à la nouvelle.</p>
           </div>
           <div>
             <h4>Une table de liaison ne se voit pas manquer</h4>

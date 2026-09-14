@@ -1029,6 +1029,12 @@
           photo prise au téléphone convient parfaitement, inutile de la retoucher avant.
         </p>
         <p>
+          Un <strong>aperçu s'affiche aussitôt le fichier choisi</strong>, avant même
+          d'enregistrer&nbsp;: vous voyez tout de suite ce que donnera le recadrage au carré, plutôt
+          que de le découvrir après coup. Une photo prise en portrait s'oriente désormais
+          correctement, quel que soit le téléphone qui l'a prise.
+        </p>
+        <p>
           Votre photo remplace ensuite vos initiales dans la pastille en haut de l'écran. Le bouton
           <strong>Retirer ma photo</strong> revient aux initiales à tout moment.
         </p>
@@ -1346,7 +1352,7 @@
           </div>
           <div>
             <code>Administrateurs</code>
-            <p>Accorder l'accès à l'administration, via une liste des moniteurs qui ne l'ont pas encore, ou le retirer.</p>
+            <p>Accorder l'accès à l'administration, via une liste des moniteurs qui ne l'ont pas encore, ou le retirer. Un administrateur système y nomme aussi d'autres administrateurs système — <strong>n'importe quel moniteur, de n'importe quel club</strong>, jusqu'à six à la fois — sans devoir d'abord lui donner la gestion d'un club auquel il n'a rien à faire.</p>
           </div>
           <div>
             <code>Système</code>
@@ -1558,9 +1564,13 @@
         <ol class="steps">
           <li><p>Bouton <strong>Recette</strong> ou <strong>D&eacute;pense</strong>, en haut du livre. Le montant reste toujours positif&nbsp;: c'est le sens qui porte le signe. Un nombre n&eacute;gatif dans un livre est une faute de saisie qui ne se voit qu'&agrave; la totalisation.</p></li>
           <li><p>Date, <strong>libell&eacute;</strong> — ce que la ligne dira &agrave; qui la relira dans un an, sans le reste du dossier — et montant. La virgule et le point passent tous les deux.</p></li>
-          <li><p><strong>Rubrique</strong>&nbsp;: cotisations, dons et legs, subsides, autres recettes&nbsp;; marchandises, r&eacute;mun&eacute;rations, services et biens divers, autres d&eacute;penses.</p></li>
+          <li><p><strong>Rubrique</strong>&nbsp;: cotisations, dons et legs, subsides, autres recettes&nbsp;; marchandises, r&eacute;mun&eacute;rations, services et biens divers, autres d&eacute;penses. Au-dessus de ce champ, une liste d&eacute;roulante propose les <strong>lignes du plan comptable du club</strong> — T-SHIRT, FFFKAMA, Volontariat, Souper club… ses propres mots, group&eacute;s par rubrique. En choisir une remplit le libell&eacute; <em>et</em> coche la bonne rubrique du m&ecirc;me coup&nbsp;: plus besoin de deviner sous quelle rubrique range une d&eacute;pense famili&egrave;re.</p></li>
           <li><p><strong>Banque</strong> ou <strong>caisse</strong>, et la r&eacute;f&eacute;rence de la pi&egrave;ce justificative — facultative, mais c'est elle qu'on cherche un an plus tard.</p></li>
         </ol>
+        <div class="callout">
+          <span class="label">Une liste de vos propres cat&eacute;gories, pas une nomenclature impos&eacute;e</span>
+          <p>Ces lignes reprennent le vocabulaire <strong>tel quel</strong> des comptes du club&nbsp;: si un mot vous para&icirc;t inhabituel, c'est qu'il vient directement d'un ancien classeur, pas d'une norme comptable. Elles ne bloquent rien&nbsp;: le libell&eacute; reste un champ libre, et « Cotisation trimestre 1 — famille Dupont » restera un texte libre qui ne figure dans aucune liste. Une ligne inscrite ici retrouve ensuite sa propre place, sous sa rubrique, dans l'&eacute;tat annuel de l'onglet Exercice.</p>
+        </div>
 
         <h3>Joindre la pi&egrave;ce justificative</h3>
         <p>
@@ -1624,7 +1634,7 @@
           </div>
           <div>
             <code>Banque</code>
-            <p>Les extraits import&eacute;s et leurs lignes, le r&eacute;glage des colonnes CSV, et la rel&egrave;ve par bo&icirc;te mail.</p>
+            <p>Les extraits import&eacute;s et leurs lignes, le choix de la banque et le r&eacute;glage des colonnes CSV, et la rel&egrave;ve par bo&icirc;te mail.</p>
           </div>
           <div>
             <code>Cotisations</code>
@@ -1632,13 +1642,18 @@
           </div>
           <div>
             <code>Exercice</code>
-            <p>L'&eacute;tat annuel dans la forme du mod&egrave;le l&eacute;gal, &agrave; imprimer ou &agrave; exporter en classeur.</p>
+            <p>L'&eacute;tat annuel dans la forme du mod&egrave;le l&eacute;gal — rubrique par rubrique, sous-cat&eacute;gorie par sous-cat&eacute;gorie — &agrave; imprimer ou &agrave; exporter en classeur.</p>
+          </div>
+          <div>
+            <code>Comptes</code>
+            <p>La m&ecirc;me ann&eacute;e, pr&eacute;sent&eacute;e en deux colonnes recettes/d&eacute;penses, dans la forme des comptes papier que le club tenait avant cette application.</p>
           </div>
         </div>
 
         <div class="callout">
           <span class="label">Corriger plut&ocirc;t que supprimer</span>
           <p>Un mouvement se modifie&nbsp;: date, montant, rubrique, tout se reprend. La suppression existe pour la ligne <strong>saisie deux fois</strong> — la refuser aurait fait na&icirc;tre l'usage de la « ligne d'annulation &agrave; z&eacute;ro », plus difficile &agrave; relire qu'une correction franche. Elle est d&eacute;finitive et demande une confirmation.</p>
+          <p>Apr&egrave;s avoir enregistr&eacute; une modification, un retour en arri&egrave;re vous ram&egrave;ne exactement &agrave; la ligne que vous veniez de toucher, bri&egrave;vement encadr&eacute;e&nbsp;: plus besoin de la retrouver dans un livre qui peut compter des centaines de lignes. Ce comportement vaut dans toute l'application, partout o&ugrave; un clic vous a men&eacute; sur une fiche.</p>
         </div>
 
         <h3>La banque</h3>
@@ -1690,6 +1705,14 @@
           <span class="label">Pourquoi pas une liste de banques toute faite</span>
           <p>Un profil « Belfius », un profil « ING » &eacute;crits dans le code auraient l'air plus simples — jusqu'au premier changement d'export&nbsp;: personne, c&ocirc;t&eacute; club, ne pourrait le corriger, et il faudrait une mise en ligne pour un nom de colonne. Ici, c'est vous qui r&eacute;glez, depuis le fichier r&eacute;el, en deux minutes, et vous le refaites le jour o&ugrave; votre banque bouge.</p>
         </div>
+        <p>
+          &Agrave; l'import, un menu vous demande <strong>de quelle banque</strong> vient le fichier.
+          Ce n'est pas une case pour la forme&nbsp;: chaque banque garde son propre r&eacute;glage de
+          colonnes, ce qui compte si votre club re&ccedil;oit des extraits de plusieurs banques &agrave; la
+          fois — le r&eacute;glage de l'une ne vient plus &eacute;craser celui de l'autre. Choisir <strong>ING</strong>
+          propose d'embl&eacute;e un r&eacute;glage d&eacute;j&agrave; correct, v&eacute;rifi&eacute; sur un export r&eacute;el&nbsp;; les autres
+          banques partent du r&eacute;glage g&eacute;n&eacute;rique, &agrave; ajuster comme avant si n&eacute;cessaire.
+        </p>
 
         <h3>Recevoir les extraits sans rien faire</h3>
         <p>
@@ -1749,24 +1772,60 @@
           ligne isol&eacute;e reste l&agrave; pour ce qui n'aurait pas &eacute;t&eacute; repris.
         </p>
         <p class="hint">
-          Supprimer un extrait emporte les mouvements qu'il avait cr&eacute;&eacute;s <strong>et que personne
-          n'a relus</strong>. Ceux que vous avez class&eacute;s restent&nbsp;: ils sont devenus votre
-          comptabilit&eacute;, et un fichier supprim&eacute; n'a pas &agrave; effacer votre travail.
-        </p>
-        <p class="hint">
           Un extrait appara&icirc;t dans l'exercice de ses <strong>mouvements</strong>, jamais dans celui
           de son import — on t&eacute;l&eacute;charge en janvier l'extrait de d&eacute;cembre. Un extrait &agrave; cheval sur
           deux ann&eacute;es figure dans les deux&nbsp;: il porte des lignes des deux.
         </p>
 
+        <h3>Supprimer un extrait, et nettoyer un exercice</h3>
+        <p>
+          Chaque extrait porte d&eacute;sormais un bouton <strong>Supprimer</strong>, sur l'&eacute;cran
+          Banque. Il emporte <strong>toutes</strong> les lignes du livre que cet extrait avait
+          cr&eacute;&eacute;es, class&eacute;es ou non&nbsp;: supprimer un fichier d&eacute;pos&eacute; par erreur, sur le mauvais
+          club ou en double, efface d'un geste tout ce qu'il avait produit.
+        </p>
+        <div class="callout attention">
+          <span class="label">Pourquoi ce n'&eacute;tait pas le cas avant</span>
+          <p>La r&egrave;gle pr&eacute;c&eacute;dente gardait au livre les lignes d&eacute;j&agrave; class&eacute;es, par respect pour le travail d&eacute;j&agrave; fait. Elle avait un d&eacute;faut cach&eacute;&nbsp;: r&eacute;importer le m&ecirc;me fichier — apr&egrave;s une correction de r&eacute;glage, par exemple — ne reconnaissait plus ces lignes comme d&eacute;j&agrave; pr&eacute;sentes, et les recr&eacute;ait &agrave; c&ocirc;t&eacute; des originales. C'est la cause des <strong>d&eacute;penses et recettes en double</strong> que plusieurs imports ont produites. La nouvelle r&egrave;gle est plus stricte, mais elle n'a plus ce d&eacute;faut.</p>
+        </div>
+        <p>
+          Pour rattraper ce que l'ancienne r&egrave;gle a pu accumuler, l'&eacute;cran
+          <strong>Nettoyer l'exercice</strong> (lien depuis Banque ou depuis le Livre) propose deux
+          gestes, chacun demandant de <strong>retaper l'ann&eacute;e</strong> avant de s'activer&nbsp;:
+        </p>
+        <ul class="plain">
+          <li><strong>D&eacute;doublonner</strong> — un aper&ccedil;u montre d'abord les groupes de lignes identiques (m&ecirc;me date, m&ecirc;me montant, m&ecirc;me contrepartie) et lesquelles seraient supprim&eacute;es, avant toute suppression.</li>
+          <li><strong>Tout effacer</strong> — vide compl&egrave;tement le livre de cette ann&eacute;e, doublons ou non&nbsp;: le geste de reprise &agrave; froid pour un exercice import&eacute; de travers d&egrave;s le d&eacute;part.</li>
+        </ul>
+        <p>
+          Une case &agrave; cocher, pr&eacute;sente sur les deux&nbsp;: <strong>supprimer aussi les extraits</strong>
+          correspondants. Sans elle, les fichiers d'origine restent, et les rouvrir les
+          recr&eacute;erait &agrave; l'identique au prochain import&nbsp;: pour repartir vraiment de z&eacute;ro sur une
+          ann&eacute;e, cochez-la.
+        </p>
+
         <h3>Sortir l'exercice</h3>
         <p>
           L'onglet <strong>Exercice</strong> pr&eacute;sente l'&eacute;tat des recettes et d&eacute;penses dans la forme du
-          mod&egrave;le l&eacute;gal, suivi du livre complet. Deux boutons&nbsp;: <strong>Imprimer</strong>, qui sort une
+          mod&egrave;le l&eacute;gal, suivi du livre complet. Chaque rubrique s'y d&eacute;taille d&eacute;sormais
+          <strong>sous-cat&eacute;gorie par sous-cat&eacute;gorie</strong> — les m&ecirc;mes lignes que celles propos&eacute;es
+          &agrave; la saisie, dans le m&ecirc;me ordre, y compris celles qui n'ont rien mouvement&eacute; cette
+          ann&eacute;e-l&agrave;&nbsp;: une ligne &agrave; z&eacute;ro montre qu'elle a &eacute;t&eacute; pens&eacute;e, pas oubli&eacute;e. Un mouvement
+          dont le libell&eacute; ne correspond &agrave; aucune ligne appara&icirc;t quand m&ecirc;me, signal&eacute; &agrave; part.
+        </p>
+        <p>
+          Deux boutons&nbsp;: <strong>Imprimer</strong>, qui sort une
           feuille propre — sans barre de navigation ni fond sombre, et le livre sur une nouvelle
           page — et <strong>Exporter (.xlsx)</strong>, qui donne un classeur &agrave; trois onglets&nbsp;: &eacute;tat
           annuel, livre, banque. Les montants y sont des <em>nombres</em>, pas du texte&nbsp;: le premier
           geste de celui qui re&ccedil;oit le fichier est d'additionner.
+        </p>
+        <p>
+          L'onglet <strong>Comptes</strong>, &agrave; c&ocirc;t&eacute;, pr&eacute;sente la m&ecirc;me ann&eacute;e autrement&nbsp;: deux
+          colonnes, recettes et d&eacute;penses c&ocirc;te &agrave; c&ocirc;te, dans la forme des comptes papier que le club
+          tenait &agrave; la main avant cette application. C'est la m&ecirc;me donn&eacute;e que l'&eacute;tat l&eacute;gal, lue
+          autrement&nbsp;: utile pour la comparer &agrave; un ancien classeur, ou simplement parce que c'est la
+          pr&eacute;sentation &agrave; laquelle le club est habitu&eacute;.
         </p>
 
         <div class="callout">
@@ -1988,7 +2047,7 @@
           <li>Les notifications sont <strong>dans l'application et par e-mail</strong>. Pas de notification poussée sur le téléphone.</li>
           <li>La saisie hors ligne n'est pas enregistrée : il faut du réseau pour valider un appel.</li>
           <li>Le serveur gratuit s'endort après une période d'inactivité : premier accès lent.</li>
-          <li>La comptabilité est un <strong>livre des recettes et dépenses</strong>, pas de la partie double. L'état du patrimoine et l'export de l'état annuel restent à écrire.</li>
+          <li>La comptabilité est un <strong>livre des recettes et dépenses</strong>, pas de la partie double. L'état annuel s'imprime et s'exporte déjà ; l'état du patrimoine — créances, dettes, immeubles, matériel — reste à écrire.</li>
           <li>L'exercice comptable est l'<strong>année civile</strong>. Un exercice décalé n'est pas géré.</li>
           <li>Les sauvegardes vivent <strong>dans la même base</strong> que les données. Elles protègent d'un effacement accidentel — le cas visé — mais pas d'une perte de la base elle-même. La copie par e-mail, qui sortira de ce panier unique, reste à faire.</li>
         </ul>
