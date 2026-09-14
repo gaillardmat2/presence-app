@@ -40,14 +40,25 @@ public class BankCsvParser {
         }
     }
 
-    // Synonymes, en minuscules et sans accents. Francais, neerlandais, anglais :
-    // un club belge recevra l'un des trois selon la langue de son contrat.
+    // Synonymes, en minuscules et sans accents, ET SANS APOSTROPHE : les
+    // en-tetes sont normalises avant d'etre compares (voir normaliser), et une
+    // apostrophe y devient une espace. Un synonyme qui en garde une ne peut
+    // donc jamais correspondre — « date d'execution » et « montant de
+    // l'operation » ne servaient a rien tant qu'ils s'ecrivaient ainsi.
+    //
+    // L'ORDRE COMPTE : le premier synonyme trouve gagne. La date comptable
+    // vient en tete parce que c'est elle que le livre demande — c'est la date
+    // a laquelle l'operation est entree dans les comptes, et donc celle qui
+    // decide de l'exercice. La date valeur, elle, sert aux interets de la
+    // banque et peut tomber dans l'annee suivante.
     private static final List<String> DATES = List.of(
-            "date valeur", "valutadatum", "value date", "date d'execution", "uitvoeringsdatum",
-            "date", "datum", "boekingsdatum", "date comptable", "execution date");
+            "date comptable", "boekingsdatum", "booking date",
+            "date de comptabilisation", "date d execution", "uitvoeringsdatum", "execution date",
+            "date valeur", "valutadatum", "value date",
+            "date", "datum");
 
     private static final List<String> MONTANTS = List.of(
-            "montant", "bedrag", "amount", "montant de l'operation", "transactiebedrag",
+            "montant", "bedrag", "amount", "montant de l operation", "transactiebedrag",
             "montant eur", "bedrag eur");
 
     private static final List<String> DEBITS = List.of(
@@ -64,13 +75,31 @@ public class BankCsvParser {
             "compte contrepartie", "iban contrepartie", "rekening tegenpartij", "tegenrekening",
             "counterparty account", "iban", "compte");
 
+    // Le libelle du livre. « Libelles » d'abord : c'est la colonne que la
+    // banque du club remplit, et c'est elle qu'on veut lire dans la colonne
+    // Libelle du livre. La communication libre ne vient qu'ensuite — elle est
+    // souvent vide, et une colonne vide qui gagne laisse tout le livre sans
+    // libelle.
     private static final List<String> COMMUNICATIONS = List.of(
-            "communication", "communications", "mededeling", "vrije mededeling",
             "libelles", "libelle", "libelle des operations", "omschrijving",
+            "communication", "communications", "mededeling", "vrije mededeling",
             "details du mouvement", "details", "description");
 
     private static final List<String> STRUCTUREES = List.of(
             "communication structuree", "gestructureerde mededeling", "structured communication");
+
+    /**
+     * La colonne qui alimente « Piece » dans le livre.
+     *
+     * <p>La banque n'a pas de notion de piece justificative : ce que le club y
+     * met, c'est la reference qui permettra de retrouver le document. Le
+     * reglage des colonnes decide, et cette liste n'est que le defaut quand
+     * personne n'a regle — la devise en tete, parce que c'est la colonne
+     * demandee sur l'export de ce club.</p>
+     */
+    private static final List<String> PIECES = List.of(
+            "devise", "munt", "currency", "valuta",
+            "piece", "numero de piece", "reference", "referentie", "reference du mouvement");
 
     private static final List<DateTimeFormatter> FORMATS_DATE = List.of(
             DateTimeFormatter.ofPattern("dd/MM/yyyy"),
@@ -121,7 +150,8 @@ public class BankCsvParser {
                     contrepartie != null ? contrepartie : nomDansLeTexte(communication),
                     iban(cellule(cellules, colonnes.iban())),
                     borne(communication, 300),
-                    structuree(cellule(cellules, colonnes.structuree()), communication)));
+                    structuree(cellule(cellules, colonnes.structuree()), communication),
+                    borne(cellule(cellules, colonnes.piece()), 80)));
         }
 
         if (mouvements.isEmpty()) {
@@ -167,7 +197,8 @@ public class BankCsvParser {
 
     /** Les index de colonne retenus, quelle qu'en soit l'origine. */
     private record Colonnes(int date, int montant, int debit, int credit,
-                            int contrepartie, int iban, int communication, int structuree) {
+                            int contrepartie, int iban, int communication, int structuree,
+                            int piece) {
     }
 
     private record Fichier(List<String> entetes, List<List<String>> lignes, char separateur) {
@@ -221,7 +252,8 @@ public class BankCsvParser {
 
     private Colonnes imposees(BankCsvMapping r) {
         return new Colonnes(r.getColDate(), r.getColAmount(), r.getColDebit(), r.getColCredit(),
-                r.getColCounterparty(), r.getColIban(), r.getColCommunication(), r.getColStructured());
+                r.getColCounterparty(), r.getColIban(), r.getColCommunication(), r.getColStructured(),
+                r.getColDocument());
     }
 
     private Colonnes reconnues(List<String> entetes) {
@@ -254,9 +286,11 @@ public class BankCsvParser {
         int iCommunication = trouver(colonnes, COMMUNICATIONS, prises);
         prises.add(iCommunication);
         int iContrepartie = trouver(colonnes, CONTREPARTIES, prises);
+        prises.add(iContrepartie);
+        int iPiece = trouver(colonnes, PIECES, prises);
 
         return new Colonnes(iDate, iMontant, iDebit, iCredit,
-                iContrepartie, iIban, iCommunication, iStructuree);
+                iContrepartie, iIban, iCommunication, iStructuree, iPiece);
     }
 
     /**

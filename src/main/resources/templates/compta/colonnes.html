@@ -160,7 +160,32 @@
                             communication libre.
                         </span>
                     </div>
+
+                    <div class="field">
+                        <label for="colDocument">Pièce</label>
+                        <select id="colDocument" th:field="*{colDocument}">
+                            <option value="-1">— non utilisée —</option>
+                            <option th:each="e, i : ${apercu.entetes}" th:value="${i.index}"
+                                    th:text="${i.index} + ' · ' + ${e}">8 · Devise</option>
+                        </select>
+                        <span class="hint">
+                            La colonne « Pièce » du livre. Votre banque n'a pas de pièce
+                            justificative : désignez ici la colonne qui en tient lieu — sur cet
+                            export, c'est <strong>Devise</strong>.
+                        </span>
+                    </div>
                 </div>
+
+                <!-- Le reste du livre ne se règle pas, et c'est voulu :
+                     la Rubrique se choisit à la main quand on relit le mouvement
+                     (la banque ignore le plan comptable), et le Moyen est
+                     toujours « Banque » — une ligne d'extrait a forcément été
+                     payée par la banque. -->
+                <p class="hint" style="margin: 0">
+                    <strong>Rubrique</strong> et <strong>Moyen</strong> ne se règlent pas ici :
+                    chaque mouvement arrive en « Banque », à classer, et vous lui donnez sa
+                    rubrique du plan comptable en appuyant sur Modifier.
+                </p>
 
                 <div class="form-actions">
                     <button class="btn btn-accent" type="submit">Enregistrer le réglage</button>

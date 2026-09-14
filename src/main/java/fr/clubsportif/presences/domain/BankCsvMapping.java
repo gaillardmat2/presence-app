@@ -74,6 +74,18 @@ public class BankCsvMapping {
     @Column(name = "col_structured", nullable = false)
     private int colStructured = AUCUNE;
 
+    /**
+     * La colonne qui alimente « Piece » dans le livre.
+     *
+     * <p>Le livre attend une reference de justificatif ; la banque n'en a pas.
+     * C'est donc au club de designer la colonne qui en tient lieu dans SON
+     * export — devise, reference interne, numero d'operation. Laissee vide, la
+     * colonne Piece du livre reste a remplir a la main, ce qui est la
+     * situation normale d'un mouvement pas encore relu.</p>
+     */
+    @Column(name = "col_document", nullable = false)
+    private int colDocument = AUCUNE;
+
     @Column(name = "date_format", length = 20)
     private String dateFormat;
 

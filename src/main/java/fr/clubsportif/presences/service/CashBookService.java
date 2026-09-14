@@ -112,6 +112,51 @@ public class CashBookService {
         return lignes;
     }
 
+    /**
+     * Le total par <strong>libelle</strong>, dans l'ordre alphabetique.
+     *
+     * <h2>Pourquoi une seconde facon de totaliser</h2>
+     * {@link #parRubrique} rend l'etat legal : huit rubriques imposees, celles
+     * que le greffe attend. C'est necessaire et ce n'est pas lisible — « Autres
+     * recettes : 12 480,00 » ne dit a personne d'ou vient l'argent.
+     *
+     * <p>Le club, lui, tient ses comptes par libelle depuis toujours :
+     * Ceinture, Coaching handball, Souper club, T-SHIRT, FFFKAMA, Volontariat.
+     * C'est cette feuille-la qu'on presente a l'assemblee, et c'est elle que
+     * les membres relisent. Les deux vues lisent le meme livre et tombent sur
+     * le meme total : ce n'est pas une seconde comptabilite, c'est le meme
+     * argent regroupe autrement.</p>
+     *
+     * <p>Le regroupement ignore la casse et les espaces de bord — « T-shirt »
+     * et « T-SHIRT » sont la meme ligne. L'orthographe retenue est celle vue
+     * en premier : corriger d'autorite la casse de quelqu'un serait une
+     * surprise pour rien.</p>
+     */
+    public List<Ligne> parLibelle(List<CashEntry> entries, CashDirection sens) {
+        Map<String, Long> totaux = new LinkedHashMap<>();
+        Map<String, String> orthographe = new LinkedHashMap<>();
+
+        for (CashEntry entry : entries) {
+            if (entry.getDirection() != sens) {
+                continue;
+            }
+            String libelle = entry.getLabel() == null ? "" : entry.getLabel().trim();
+            if (libelle.isEmpty()) {
+                libelle = "Sans libellé";
+            }
+            String cle = libelle.toLowerCase(java.util.Locale.ROOT);
+            orthographe.putIfAbsent(cle, libelle);
+            totaux.merge(cle, entry.getAmountCents(), Long::sum);
+        }
+
+        List<Ligne> lignes = new ArrayList<>();
+        for (Map.Entry<String, Long> ligne : totaux.entrySet()) {
+            lignes.add(new Ligne(orthographe.get(ligne.getKey()), ligne.getValue()));
+        }
+        lignes.sort(java.util.Comparator.comparing(Ligne::libelle, String.CASE_INSENSITIVE_ORDER));
+        return lignes;
+    }
+
     /** Les totaux d'un exercice : ce qui est entre, ce qui est sorti, ce qui reste. */
     public Totaux totaux(List<CashEntry> entries) {
         long recettes = 0;
@@ -217,6 +262,10 @@ public class CashBookService {
         entry.setAmountCents(Math.abs(ligne.getAmountCents()));
         entry.setPaymentMethod(PaymentMethod.BANQUE);
         entry.setLabel(libelleDe(ligne));
+        // La piece, quand le fichier en portait une. Le moyen reste BANQUE
+        // au-dessus : une ligne venue d'un extrait a ete payee par la banque,
+        // il n'y a rien a deduire.
+        entry.setDocumentRef(ligne.getDocumentRef());
         entry.setCounterpartyName(ligne.getCounterpartyName());
         entry.setCounterpartyIban(ligne.getCounterpartyIban());
         entry.setStructuredReference(ligne.getStructuredReference());

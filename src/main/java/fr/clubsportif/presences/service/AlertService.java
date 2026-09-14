@@ -327,7 +327,12 @@ public class AlertService {
         if (group.getResponsibleMonitor() != null) {
             return group.getResponsibleMonitor();
         }
-        List<Monitor> groupMonitors = monitorRepository.findByGroupOrderByLastNameAscFirstNameAsc(group);
+        // Tous ceux qui encadrent le groupe, rattachement OU groupe
+        // supplementaire. La requete restreinte au rattachement ne voyait pas
+        // le moniteur du dimanche qui encadre aussi le mardi : une alerte du
+        // mardi partait alors a un administrateur du club, comme si le groupe
+        // n'avait personne.
+        List<Monitor> groupMonitors = monitorRepository.findEncadrantsDuGroupe(group);
         if (!groupMonitors.isEmpty()) {
             return groupMonitors.get(0);
         }

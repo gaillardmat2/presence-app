@@ -210,18 +210,29 @@ public class MonitorService {
         }
 
         membership.getExtraGroups().removeIf(g -> groupId.equals(g.getId()));
+
+        String message = "Vous n'encadrez plus le groupe " + group.getName() + ".";
         if (membership.getGroup() != null && groupId.equals(membership.getGroup().getId())) {
-            java.util.Iterator<TrainingGroup> reste = membership.getExtraGroups().iterator();
-            if (reste.hasNext()) {
-                TrainingGroup promu = reste.next();
-                reste.remove();
+            // Le rattachement disparait : un des groupes encadres en plus prend
+            // sa place. Lequel ne peut pas se decider au hasard.
+            //
+            // Les extras vivent dans un Set Hibernate et TrainingGroup ne
+            // definit pas equals : l'ordre d'iteration change d'une requete a
+            // l'autre. Prendre « le premier » revenait donc a promouvoir un
+            // groupe different a chaque fois, et le rattachement est ce qui
+            // s'ouvre a la connexion — la personne trouvait un autre groupe
+            // devant elle sans avoir rien fait. On trie, et on le dit.
+            TrainingGroup promu = premierParNom(membership.getExtraGroups());
+            if (promu != null) {
+                membership.getExtraGroups().remove(promu);
                 membership.setGroup(promu);
+                message += " Votre groupe d'accueil est maintenant " + promu.getName() + ".";
             } else {
                 membership.setGroup(null);
             }
         }
         monitorRepository.save(monitor);
-        journal.recordAdmin(monitor, "Vous n'encadrez plus le groupe " + group.getName() + ".");
+        journal.recordAdmin(monitor, message);
     }
 
     /**
@@ -679,10 +690,46 @@ public class MonitorService {
     }
 
     /** « Ados et Mardi soir », pour un message qui nomme ce dont il parle. */
+    /**
+     * Le groupe qui vient en premier par ordre alphabetique, ou null si la
+     * collection est vide. Sert a promouvoir sans tirer au sort.
+     */
+    private TrainingGroup premierParNom(java.util.Collection<TrainingGroup> groupes) {
+        TrainingGroup premier = null;
+        for (TrainingGroup groupe : groupes) {
+            if (premier == null) {
+                premier = groupe;
+                continue;
+            }
+            String a = groupe.getName() == null ? "" : groupe.getName();
+            String b = premier.getName() == null ? "" : premier.getName();
+            int ordre = a.compareToIgnoreCase(b);
+            if (ordre < 0 || (ordre == 0 && idAvant(groupe, premier))) {
+                premier = groupe;
+            }
+        }
+        return premier;
+    }
+
+    /** Depart en cas de noms identiques : le plus ancien identifiant l'emporte. */
+    private boolean idAvant(TrainingGroup candidat, TrainingGroup tenant) {
+        if (candidat.getId() == null) {
+            return false;
+        }
+        return tenant.getId() == null || candidat.getId() < tenant.getId();
+    }
+
     private String nomsDesGroupes(java.util.Collection<TrainingGroup> groupes) {
         List<String> noms = new ArrayList<>();
         for (TrainingGroup groupe : groupes) {
             noms.add(groupe.getName());
+        }
+        // Meme raison que la promotion : un Set Hibernate n'a pas d'ordre, et
+        // un message d'erreur qui enumere les groupes dans un ordre different a
+        // chaque essai donne l'impression que quelque chose a bouge.
+        noms.sort(java.util.Comparator.nullsLast(String::compareToIgnoreCase));
+        if (noms.isEmpty()) {
+            return "";
         }
         if (noms.size() == 1) {
             return noms.get(0);

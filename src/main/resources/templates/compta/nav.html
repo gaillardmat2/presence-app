@@ -22,6 +22,14 @@
     -->
     <a th:href="@{/compta/cotisations(club=${club.id})}"
        th:classappend="${active == 'cotisations'} ? 'active' : ''">Cotisations</a>
+    <!--
+      Deux feuilles, et elles ne servent pas au meme lecteur : « Comptes » est
+      la presentation du club, par libelle, celle qu'on lit a l'assemblee ;
+      « Exercice » est l'etat legal, par rubrique du modele belge, celui qu'on
+      depose. Les deux totalisent le meme livre.
+    -->
+    <a th:href="@{/compta/comptes(club=${club.id}, annee=${annee})}"
+       th:classappend="${active == 'comptes'} ? 'active' : ''">Comptes</a>
     <a th:href="@{/compta/exercice/imprimer(club=${club.id}, annee=${annee})}"
        th:classappend="${active == 'exercice'} ? 'active' : ''">Exercice</a>
 </nav>

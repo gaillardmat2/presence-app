@@ -268,9 +268,17 @@ public class AccessGuard {
             // Responsable d'un groupe : il peut transferer vers un autre groupe
             // du meme club — celui du groupe d'accueil, et non celui qui se
             // trouve affiche a l'ecran.
+            //
+            // Responsable de n'importe lequel de ses groupes dans ce club, et
+            // pas seulement de son rattachement. La nuance n'etait pas
+            // theorique : depuis qu'on peut repondre d'un groupe encadre « en
+            // plus », l'ecran montrait le bouton « Modifier la fiche » —
+            // canEditStudentRecord lit bien tous les groupes — et
+            // l'enregistrement repondait 403. Un droit reconnu d'un cote et
+            // refuse de l'autre est pire qu'un droit refuse des le depart.
             Long clubId = clubIdOf(targetGroupId);
             MonitorPrincipal.ClubAccess acces = principal.accessIn(clubId);
-            if (acces != null && acces.groupResponsible()) {
+            if (acces != null && !acces.responsibleGroupIds().isEmpty()) {
                 return;
             }
         }

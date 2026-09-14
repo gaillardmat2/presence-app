@@ -130,6 +130,15 @@ public class MonitorPrincipal implements UserDetails {
                         responsable.add(groupe.getId());
                     }
                 }
+                // Trie avant de figer. Les groupes viennent d'un Set Hibernate,
+                // dont l'ordre d'iteration n'est pas garanti d'une requete a
+                // l'autre ; AccountChangeFilter compare ces listes membre a
+                // membre pour decider si la session est perimee. Non triees,
+                // elles differaient d'elles-memes et le principal etait reecrit
+                // en session a chaque requete — le meme contenu, sans cesse
+                // declare change.
+                groupes.sort(Comparator.naturalOrder());
+                responsable.sort(Comparator.naturalOrder());
                 acces.add(new ClubAccess(
                         membership.getClub().getId(),
                         membership.getClub().getName(),

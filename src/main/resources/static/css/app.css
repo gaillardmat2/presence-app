@@ -1061,10 +1061,63 @@ td.actions { text-align: right; white-space: nowrap; }
     margin: 26px 0 10px;
 }
 
+/* ------------------------------------- les comptes de l'annee, en deux colonnes
+
+   La feuille que le club presente a son assemblee : recettes a gauche,
+   depenses a droite, un filet entre les deux. Les colonnes se replient l'une
+   sous l'autre sous 700 px — deux colonnes de montants ne tiennent pas sur un
+   telephone, et les serrer rendrait les chiffres illisibles. */
+
+.comptes-duo {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 0 34px;
+    align-items: start;
+}
+.comptes-colonne + .comptes-colonne {
+    border-left: 1px solid var(--line); padding-left: 34px;
+}
+
+.comptes-titre {
+    font-family: var(--cond); font-size: 18px; letter-spacing: 0.02em;
+    margin: 0 0 10px; text-decoration: underline; text-underline-offset: 4px;
+}
+
+.comptes-table { width: 100%; border-collapse: collapse; background: none; }
+.comptes-table td { padding: 3px 0; border: 0; font-size: 14px; vertical-align: baseline; }
+.comptes-table td.num {
+    text-align: right; white-space: nowrap; width: 120px;
+    font-variant-numeric: tabular-nums; font-weight: 500; font-size: 15px;
+}
+.comptes-vide { color: var(--faint); font-style: italic; }
+
+.comptes-table tfoot td { padding-top: 6px; }
+.comptes-table tfoot .comptes-total td {
+    font-style: italic; padding-top: 20px;
+    border-top: 1px solid var(--line);
+}
+.comptes-table tfoot .comptes-general td { font-weight: 700; padding-top: 14px; }
+
+.comptes-pied { margin-top: 24px; }
+
+/* L'avertissement « il reste des lignes a classer ». Il informe et ne bloque
+   rien : la feuille reste consultable, elle porte seulement des libelles bruts. */
+.comptes-avis {
+    margin: 0 0 18px; padding: 12px 14px; border-radius: 10px;
+    border: 1px solid var(--line); border-left: 3px solid var(--warn, var(--accent));
+    background: var(--surface-input); font-size: 14px; line-height: 1.6;
+}
+
+@media (max-width: 700px) {
+    .comptes-duo { grid-template-columns: 1fr; gap: 26px; }
+    .comptes-colonne + .comptes-colonne { border-left: 0; padding-left: 0; }
+}
+
 /* L'impression : on ne garde que la feuille. La barre du haut, les onglets et
    les boutons ne racontent rien sur du papier, et le fond sombre viderait une
    cartouche pour rien. */
 @media print {
+    .comptes-table td { color: #000 !important; border: 0 !important; }
+    .comptes-colonne + .comptes-colonne { border-left: 1px solid #000 !important; }
+    .comptes-table tfoot .comptes-total td { border-top: 1px solid #000 !important; }
     body { background: #fff !important; color: #000 !important; }
     .topbar, .context-bar, .admin-nav, .bottomnav, .flash-zone,
     .no-print, .account-notice, .modal-backdrop { display: none !important; }

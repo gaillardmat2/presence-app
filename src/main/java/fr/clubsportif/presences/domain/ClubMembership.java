@@ -160,13 +160,27 @@ public class ClubMembership {
     }
 
 
-    /** Responsable du groupe encadre dans ce club. */
+    /**
+     * Responsable de l'un des groupes encadres dans ce club.
+     *
+     * <p>De <em>l'un</em>, et pas seulement du rattachement. La nuance s'est
+     * vue le jour ou quelqu'un a repondu d'un groupe encadre « en plus » : le
+     * badge « responsable » n'apparaissait pas sur son profil, et le journal du
+     * compte n'annoncait jamais la nomination. La designation avait bien eu
+     * lieu, mais rien ne le disait — ce qui est la pire forme d'un droit.</p>
+     */
     public boolean isGroupResponsible() {
-        return group != null
-                && group.getResponsibleMonitor() != null
-                && group.getResponsibleMonitor().getId() != null
-                && monitor != null
-                && group.getResponsibleMonitor().getId().equals(monitor.getId());
+        if (monitor == null || monitor.getId() == null) {
+            return false;
+        }
+        for (TrainingGroup encadre : getGroupesEncadres()) {
+            if (encadre.getResponsibleMonitor() != null
+                    && encadre.getResponsibleMonitor().getId() != null
+                    && encadre.getResponsibleMonitor().getId().equals(monitor.getId())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public Long getClubId() {

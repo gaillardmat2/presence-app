@@ -54,6 +54,17 @@ public class BankTransaction {
     @Column(name = "structured_reference", length = 30)
     private String structuredReference;
 
+    /**
+     * La reference de piece lue dans le fichier, quand une colonne la porte.
+     *
+     * <p>Retenue ici, et pas seulement recopiee dans le livre, pour que le
+     * rattrapage « inscrire au livre » d'un extrait deja importe la retrouve.
+     * Sinon elle n'existerait que le temps de l'import, et les extraits
+     * anterieurs repartiraient sans piece.</p>
+     */
+    @Column(name = "document_ref", length = 80)
+    private String documentRef;
+
     /** Empreinte de la ligne : c'est elle qui empeche un double import. */
     @Column(name = "external_ref", nullable = false, length = 120)
     private String externalRef;

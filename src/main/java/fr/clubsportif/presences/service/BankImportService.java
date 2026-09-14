@@ -284,6 +284,7 @@ public class BankImportService {
             ligne.setCounterpartyIban(mouvement.iban());
             ligne.setCommunication(mouvement.communication());
             ligne.setStructuredReference(mouvement.structuree());
+            ligne.setDocumentRef(mouvement.piece());
             ligne.setExternalRef(empreinte);
             transactions.save(ligne);
 

@@ -242,6 +242,7 @@ public class ComptaBankController {
         reglage.setColIban(saisi.getColIban());
         reglage.setColCommunication(saisi.getColCommunication());
         reglage.setColStructured(saisi.getColStructured());
+        reglage.setColDocument(saisi.getColDocument());
         reglage.setDateFormat(saisi.getDateFormat() == null || saisi.getDateFormat().isBlank()
                 ? null : saisi.getDateFormat().trim());
         reglage.setUpdatedAt(java.time.Instant.now());
@@ -414,6 +415,59 @@ public class ComptaBankController {
         model.addAttribute("editeLe", LocalDate.now());
         model.addAttribute("soldes", ouvertures.soldes(club.getId(), exercice));
         return "compta/exercice";
+    }
+
+    /**
+     * Les comptes de l'annee, dans la presentation du club.
+     *
+     * <h2>Deux feuilles, un seul livre</h2>
+     * « Exercice » rend l'etat legal : les huit rubriques du modele belge, dans
+     * l'ordre impose, pour le greffe. Cette feuille-ci rend les comptes tels
+     * que l'ASBL les presente a son assemblee depuis des annees : recettes a
+     * gauche, depenses a droite, une ligne par libelle, et les deux colonnes
+     * qui tombent sur le meme total general.
+     *
+     * <p>Les deux additionnent le meme livre et ne peuvent pas diverger : la
+     * seule difference est le regroupement. Ce qui rend cette feuille utile,
+     * c'est justement qu'elle ne demande aucun travail supplementaire — il
+     * suffit que chaque mouvement porte son libelle et sa rubrique.</p>
+     */
+    @GetMapping("/comptes")
+    public String comptes(@RequestParam(value = "club", required = false) Long clubId,
+                          @RequestParam(value = "annee", required = false) Integer annee,
+                          Model model) {
+
+        List<Club> clubs = clubsVisibles();
+        if (clubs.isEmpty()) {
+            return "compta/sans-club";
+        }
+        Club club = clubChoisi(clubs, clubId);
+        int exercice = exercice(annee);
+
+        var mouvements = comptabilite.livre(club.getId(), exercice);
+
+        contexte(model, club, clubs, exercice);
+        model.addAttribute("recettes", comptabilite.parLibelle(mouvements,
+                fr.clubsportif.presences.domain.CashDirection.RECETTE));
+        model.addAttribute("depenses", comptabilite.parLibelle(mouvements,
+                fr.clubsportif.presences.domain.CashDirection.DEPENSE));
+        model.addAttribute("totaux", comptabilite.totaux(mouvements));
+        model.addAttribute("soldes", ouvertures.soldes(club.getId(), exercice));
+        model.addAttribute("aClasser", comptabilite.aClasser(club.getId(), exercice));
+        model.addAttribute("editeLe", LocalDate.now());
+
+        // Le total general, identique des deux cotes — et ce n'est pas une
+        // coincidence heureuse : a gauche recettes + disponible au 1er janvier,
+        // a droite depenses + disponible au 31 decembre, et la cloture vaut
+        // l'ouverture augmentee des mouvements. Les deux colonnes tombent donc
+        // sur le meme nombre par construction. Une seule valeur est calculee :
+        // en calculer deux inviterait a se demander pourquoi elles different le
+        // jour ou un arrondi s'y glisserait.
+        var soldes = ouvertures.soldes(club.getId(), exercice);
+        long totalGeneral = comptabilite.totaux(mouvements).recettes() + soldes.ouvertureTotal();
+        model.addAttribute("totalGeneral",
+                fr.clubsportif.presences.domain.CashEntry.format(totalGeneral));
+        return "compta/comptes";
     }
 
     // -------------------------------------------------------------- outils

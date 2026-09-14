@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Comptes de l’année')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{compta/nav :: nav('comptes')}"></nav>
+
+    <div class="page-head no-print">
+        <div>
+            <div class="overline" th:text="${club.displayName}">Club</div>
+            <h1>Comptes <span th:text="${annee}">2025</span></h1>
+            <div class="subtitle">
+                Les recettes et les dépenses ligne par ligne, dans la présentation du club.
+            </div>
+        </div>
+        <div class="page-actions">
+            <button class="btn btn-accent" type="button" onclick="window.print()">Imprimer</button>
+            <a class="btn btn-outline"
+               th:href="@{/compta/exercice/imprimer(club=${club.id}, annee=${annee})}">État légal</a>
+        </div>
+    </div>
+
+    <form th:replace="~{compta/nav :: filtres('/compta/comptes')}"></form>
+
+    <!-- Un avertissement, pas un blocage : la feuille reste consultable, mais
+         une ligne encore à classer porte le libellé brut de la banque et
+         apparaîtra telle quelle dans la colonne. Mieux vaut le dire avant que
+         quelqu'un ne l'imprime. -->
+    <div class="comptes-avis no-print" th:if="${aClasser > 0}">
+        <strong th:text="${aClasser} + (${aClasser} > 1 ? ' mouvements' : ' mouvement') + ' encore à classer.'">
+            0 mouvement encore à classer.</strong>
+        Leur libellé est celui de l'extrait bancaire : ouvrez le livre et donnez-leur
+        leur rubrique et leur libellé avant d'éditer cette feuille.
+    </div>
+
+    <div class="feuille">
+
+        <header class="feuille-tete">
+            <h2 th:text="${club.displayName}">Club</h2>
+            <p>Comptes Année <strong th:text="${annee}">2025</strong></p>
+            <p class="feuille-note">
+                Édité le <span th:text="${#temporals.format(editeLe, 'dd/MM/yyyy')}">date</span>.
+            </p>
+        </header>
+
+        <!-- Les deux colonnes du cahier : recettes à gauche, dépenses à droite,
+             séparées par un filet. En dessous de 700 px elles se replient l'une
+             sous l'autre — un téléphone n'a pas la largeur de deux colonnes de
+             montants. -->
+        <div class="comptes-duo">
+
+            <section class="comptes-colonne">
+                <h3 class="comptes-titre">Recettes</h3>
+                <table class="comptes-table">
+                    <tbody>
+                    <tr th:each="l : ${recettes}">
+                        <td th:text="${l.libelle}">Libellé</td>
+                        <td class="num" th:text="${l.montant}">0,00</td>
+                    </tr>
+                    <tr th:if="${recettes.isEmpty()}">
+                        <td colspan="2" class="comptes-vide">Aucune recette sur cet exercice.</td>
+                    </tr>
+                    </tbody>
+                    <tfoot>
+                    <tr class="comptes-total">
+                        <td>Total recettes</td>
+                        <td class="num" th:text="${totaux.recettes}">0,00</td>
+                    </tr>
+                    <tr>
+                        <td>Disponible au 01/01/<span th:text="${annee}">2025</span></td>
+                        <td class="num" th:text="${soldes.ouvertureTotal}">0,00</td>
+                    </tr>
+                    <tr class="comptes-general">
+                        <td>Total général</td>
+                        <td class="num" th:text="${totalGeneral}">0,00</td>
+                    </tr>
+                    </tfoot>
+                </table>
+            </section>
+
+            <section class="comptes-colonne">
+                <h3 class="comptes-titre">Dépenses</h3>
+                <table class="comptes-table">
+                    <tbody>
+                    <tr th:each="l : ${depenses}">
+                        <td th:text="${l.libelle}">Libellé</td>
+                        <td class="num montant-depense" th:text="'-' + ${l.montant}">-0,00</td>
+                    </tr>
+                    <tr th:if="${depenses.isEmpty()}">
+                        <td colspan="2" class="comptes-vide">Aucune dépense sur cet exercice.</td>
+                    </tr>
+                    </tbody>
+                    <tfoot>
+                    <tr class="comptes-total">
+                        <td>Total dépenses</td>
+                        <td class="num" th:text="${totaux.depenses}">0,00</td>
+                    </tr>
+                    <tr>
+                        <td>Disponible au 31/12/<span th:text="${annee}">2025</span></td>
+                        <td class="num" th:text="${soldes.clotureTotal}">0,00</td>
+                    </tr>
+                    <tr class="comptes-general">
+                        <td>Total général</td>
+                        <td class="num" th:text="${totalGeneral}">0,00</td>
+                    </tr>
+                    </tfoot>
+                </table>
+            </section>
+        </div>
+
+        <p class="feuille-note comptes-pied">
+            Résultat de l'exercice :
+            <strong th:classappend="${totaux.deficit} ? 'montant-depense' : 'montant-recette'"
+                    th:text="${totaux.solde}">0,00</strong>
+            — les deux colonnes tombent sur le même total général : à gauche ce qui est entré
+            et ce qu'il y avait, à droite ce qui est sorti et ce qu'il reste.
+        </p>
+    </div>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

@@ -15,13 +15,25 @@ import java.time.LocalDate;
  * @param iban           l'IBAN d'en face, quand la banque le donne
  * @param communication  la communication libre
  * @param structuree     la communication structuree, chiffres seuls
+ * @param piece          la reference de piece portee par le fichier, quand il y
+ *                       en a une : c'est la colonne « Pièce » du livre
  */
 public record MouvementBancaire(LocalDate valeur,
                                 long centimesSignes,
                                 String contrepartie,
                                 String iban,
                                 String communication,
-                                String structuree) {
+                                String structuree,
+                                String piece) {
+
+    /**
+     * Sans piece. Le CODA n'en donne pas : sa reference de mouvement est
+     * interne a la banque et ne figure sur aucun justificatif du club.
+     */
+    public MouvementBancaire(LocalDate valeur, long centimesSignes, String contrepartie,
+                             String iban, String communication, String structuree) {
+        this(valeur, centimesSignes, contrepartie, iban, communication, structuree, null);
+    }
 
     /**
      * L'empreinte qui identifie la ligne, pour qu'un extrait importe deux fois
