@@ -209,11 +209,17 @@ public class PrestationService {
             }
         }
 
-        // Rien de visible ne veut pas dire « moniteur inconnu » : cela veut dire
-        // que cette personne-la n'encadre rien que vous puissiez corriger.
-        if (jours.isEmpty() && !peutQuelqueChose()) {
+        // Rien de visible : on refuse, sans distinguer.
+        //
+        // La condition portait un « et » de trop — « et si en plus vous
+        // n'encadrez rien du tout ». Elle interrogeait donc le LECTEUR, pas la
+        // personne demandee : tout administrateur, tout responsable de groupe,
+        // passait le test et obtenait une fiche vide portant en en-tete le nom
+        // d'un moniteur dont il ne repond d'aucune seance. Il suffisait de faire
+        // defiler les identifiants pour lire l'annuaire de l'organisation.
+        if (jours.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Vous n'encadrez aucun groupe dont les prestations vous reviennent");
+                    "Vous ne repondez d'aucune seance de ce moniteur sur cette periode");
         }
 
         // Les jours dans l'ordre du calendrier : c'est une feuille de temps

@@ -18,6 +18,8 @@ import fr.clubsportif.presences.repository.SurveyRepository;
 import fr.clubsportif.presences.repository.SurveyResponseRepository;
 import fr.clubsportif.presences.security.CurrentUser;
 import fr.clubsportif.presences.security.MonitorPrincipal;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -57,6 +59,8 @@ public class SurveyService {
 
     private static final SecureRandom ALEA = new SecureRandom();
 
+    private static final Logger log = LoggerFactory.getLogger(SurveyService.class);
+
     private final SurveyRepository surveys;
     private final SurveyQuestionRepository questions;
     private final SurveyResponseRepository responses;
@@ -64,6 +68,8 @@ public class SurveyService {
     private final SurveyParticipationRepository participations;
     private final MonitorRepository monitors;
     private final CurrentUser currentUser;
+    private final MailService mailService;
+    private final fr.clubsportif.presences.config.AppProperties properties;
 
     public SurveyService(SurveyRepository surveys,
                          SurveyQuestionRepository questions,
@@ -71,7 +77,9 @@ public class SurveyService {
                          SurveyAnswerRepository answers,
                          SurveyParticipationRepository participations,
                          MonitorRepository monitors,
-                         CurrentUser currentUser) {
+                         CurrentUser currentUser,
+                         MailService mailService,
+                         fr.clubsportif.presences.config.AppProperties properties) {
         this.surveys = surveys;
         this.questions = questions;
         this.responses = responses;
@@ -79,6 +87,8 @@ public class SurveyService {
         this.participations = participations;
         this.monitors = monitors;
         this.currentUser = currentUser;
+        this.mailService = mailService;
+        this.properties = properties;
     }
 
     // ---------------------------------------------------------------- lecture
@@ -535,7 +545,45 @@ public class SurveyService {
         if (sondage.getAudience() == SurveyAudience.CONNECTES && auteur != null) {
             participations.save(new SurveyParticipation(sondage.getId(), auteur.getId()));
         }
+
+        prevenirLAuteur(sondage, auteur);
         return reponse;
+    }
+
+    /**
+     * Previent celui qui a ecrit le sondage qu'une reponse vient d'arriver.
+     *
+     * <h2>Le nom ne part que si le sondage est nominatif</h2>
+     * L'anonymat se joue au stockage : un sondage anonyme n'ecrit aucun auteur.
+     * Une notification bavarde le deferait par la porte de derriere — « Untel
+     * vient de repondre » a 20h03, une seule reponse de plus dans les
+     * resultats, et le rapprochement est fait. Le nom n'est donc transmis que
+     * lorsque le sondage n'est pas anonyme et que la personne etait connectee.
+     *
+     * <h2>Un envoi rate n'annule pas la reponse</h2>
+     * {@code MailService} avale ses propres echecs, et l'appel est entoure par
+     * precaution : la reponse d'un parent ne doit pas se perdre parce que le
+     * service d'envoi a hoquete. C'est la meme regle que partout ailleurs —
+     * l'e-mail accompagne l'action, il ne la conditionne pas.
+     */
+    private void prevenirLAuteur(Survey sondage, Monitor auteur) {
+        Monitor destinataire = sondage.getCreatedBy();
+        if (destinataire == null || destinataire.getEmail() == null) {
+            return;
+        }
+        String nom = sondage.isReellementAnonyme() || auteur == null
+                ? null : auteur.getFullName();
+        try {
+            mailService.sendSurveyAnswer(
+                    destinataire.getEmail(),
+                    sondage.getTitle(),
+                    nom,
+                    responses.countBySurveyId(sondage.getId()),
+                    properties.getBaseUrl() + "/sondages/" + sondage.getId() + "/resultats");
+        } catch (RuntimeException e) {
+            log.warn("Notification de reponse au sondage {} non envoyee : {}",
+                    sondage.getId(), e.getMessage());
+        }
     }
 
     /**

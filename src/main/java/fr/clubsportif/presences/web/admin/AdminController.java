@@ -148,6 +148,21 @@ public class AdminController {
         TrainingGroup group = clubService.requireGroup(id);
         support.prepare(model, group.getClub().getId());
         model.addAttribute("groupForm", GroupForm.of(group));
+        carteDuGroupe(model, group);
+        return "admin/groupe-formulaire";
+    }
+
+    /**
+     * Tout ce que la fiche d'un groupe affiche autour du formulaire.
+     *
+     * <p>Ecrit une fois, appele par l'ouverture de la fiche <em>et</em> par le
+     * retour d'une saisie refusee. Les deux chemins recopiaient la meme liste a
+     * la main, et le second en avait oublie trois : apres un refus, la carte des
+     * eleves, le bouton « M'ajouter » et l'inscription d'un moniteur
+     * disparaissaient de l'ecran sans explication. Un ecran ne depend pas de la
+     * porte par laquelle on y arrive.</p>
+     */
+    private void carteDuGroupe(Model model, TrainingGroup group) {
         model.addAttribute("group", group);
         // Le responsable se choisit parmi les moniteurs deja rattaches au groupe.
         model.addAttribute("candidates", monitorService.ofGroup(group));
@@ -169,7 +184,6 @@ public class AdminController {
         model.addAttribute("peutSAjouter",
                 guard.canAccessClub(group.getClub().getId())
                         && (membership == null || !membership.encadre(group.getId())));
-        return "admin/groupe-formulaire";
     }
 
     @PostMapping("/groupes")
@@ -186,10 +200,12 @@ public class AdminController {
                 model.addAttribute("candidates", java.util.List.of());
             } else {
                 TrainingGroup group = clubService.requireGroup(form.getId());
-                model.addAttribute("candidates", monitorService.ofGroup(group));
-                model.addAttribute("attachables", monitorService.attachablesTo(group));
-                model.addAttribute("fromOtherClubs", monitorService.outsideOf(group.getClub()));
-                model.addAttribute("group", group);
+                // Le club du GROUPE CHARGE, et non celui du formulaire : sans
+                // cette garde, poster l'identifiant d'un groupe d'un autre club
+                // avec un nom vide renvoyait la page en 200 avec son equipe
+                // d'encadrement au complet.
+                guard.requireClubAccess(group.getClub().getId());
+                carteDuGroupe(model, group);
             }
             return "admin/groupe-formulaire";
         }

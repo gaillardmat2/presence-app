@@ -8,6 +8,8 @@
 
 <main class="container">
 
+    <div th:replace="~{fragments/groupes :: selecteur}"></div>
+
     <div class="page-head">
         <div>
             <div class="overline" th:text="${group.club.name}">Club</div>
@@ -17,7 +19,13 @@
                 <span th:text="| · ${group.scheduleLabel}|"></span>
             </div>
         </div>
-        <a class="btn btn-accent" href="/eleves/nouveau">Ajouter un élève</a>
+        <!--
+          Le groupe part avec le lien : sans lui, « Ajouter un élève » depuis la
+          liste du mardi inscrivait l'enfant dans le groupe du dimanche, sans
+          rien dire.
+        -->
+        <a class="btn btn-accent"
+           th:href="@{/eleves/nouveau(groupe=${group.id})}">Ajouter un élève</a>
     </div>
 
     <div class="roster">

@@ -277,10 +277,49 @@ public class Monitor {
         return membership == null ? null : membership.getClub();
     }
 
-    /** Groupe encadre dans le club en cours. */
+    /**
+     * Groupe de <strong>rattachement</strong> dans le club en cours.
+     *
+     * <p>Ce n'est plus le seul groupe encadre : voir {@link #getMesGroupes()}.
+     * Il reste la valeur par defaut des ecrans qui doivent en ouvrir un sans
+     * qu'on le leur demande.</p>
+     */
     public TrainingGroup getGroup() {
         ClubMembership membership = activeMembership();
         return membership == null ? null : membership.getGroup();
+    }
+
+    /**
+     * Tous les groupes encadres dans le club en cours, rattachement d'abord.
+     *
+     * <h2>Pourquoi les ecrans en ont besoin</h2>
+     * Un moniteur peut encadrer le dimanche et le mardi. Les droits le savent
+     * depuis {@code MonitorPrincipal}, mais aucun ecran ne le proposait : la
+     * feuille d'appel, « Mes eleves », « Ma presence » et les statistiques
+     * ouvraient tous le rattachement, sans porte vers l'autre. Le droit
+     * existait, le chemin manquait — ce qui revient au meme pour celui qui
+     * cherche ses eleves du mardi.
+     *
+     * <p>L'ordre n'est pas indifferent : le rattachement en tete, puis les
+     * autres par nom. Sans tri, l'ensemble d'Hibernate rendrait un ordre
+     * different a chaque requete, et le selecteur changerait de disposition
+     * sous les doigts.</p>
+     */
+    public java.util.List<TrainingGroup> getMesGroupes() {
+        ClubMembership membership = activeMembership();
+        if (membership == null) {
+            return java.util.List.of();
+        }
+        java.util.List<TrainingGroup> autres = new java.util.ArrayList<>(membership.getExtraGroups());
+        autres.sort(java.util.Comparator.comparing(TrainingGroup::getName,
+                java.util.Comparator.nullsLast(String::compareToIgnoreCase)));
+
+        java.util.List<TrainingGroup> tous = new java.util.ArrayList<>();
+        if (membership.getGroup() != null) {
+            tous.add(membership.getGroup());
+        }
+        tous.addAll(autres);
+        return tous;
     }
 
     /**

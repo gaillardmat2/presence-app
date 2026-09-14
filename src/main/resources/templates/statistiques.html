@@ -21,7 +21,14 @@
 
     <!-- Sélecteurs : période pour tous, groupe pour qui a l'accès élargi. -->
     <form method="get" action="/statistiques" class="stats-filters">
-        <div class="field" th:if="${canSeeAll and !selectableGroups.isEmpty()}">
+        <!--
+          Le sélecteur ne dépendait plus de la présence de choix, mais du DROIT
+          d'en avoir : « canSeeAll and non vide ». Un moniteur qui encadre deux
+          groupes en avait donc la liste dans le modèle, et pas la liste à
+          l'écran. La condition ne demande plus que ce qui compte — y a-t-il
+          plus d'un groupe à proposer.
+        -->
+        <div class="field" th:if="${selectableGroups.size() > 1}">
             <label for="groupe">Groupe</label>
             <select id="groupe" name="groupe" onchange="this.form.submit()">
                 <option th:each="g : ${selectableGroups}"

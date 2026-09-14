@@ -60,22 +60,45 @@ public class StudentController {
     }
 
     @GetMapping
-    public String list(Model model) {
+    public String list(@RequestParam(value = "groupe", required = false) Long groupId, Model model) {
         Monitor monitor = requireGroupMonitor();
-        model.addAttribute("group", monitor.getGroup());
-        model.addAttribute("students", studentService.ofGroup(monitor.getGroup()));
-        model.addAttribute("peutModifier", monitor.getGroup() != null
-                && guard.canEditStudentRecord(monitor.getGroup().getId()));
+        TrainingGroup group = groupeChoisi(monitor, groupId);
+        model.addAttribute("group", group);
+        model.addAttribute("students", studentService.ofGroup(group));
+        model.addAttribute("peutModifier", guard.canEditStudentRecord(group.getId()));
+        model.addAttribute("mesGroupes", monitor.getMesGroupes());
+        model.addAttribute("groupeCourant", group.getId());
+        model.addAttribute("selecteurAction", "/eleves");
         return "eleves/liste";
     }
 
+    /**
+     * Le groupe demande, ou le rattachement a defaut.
+     *
+     * <p>La garde est {@code requireOwnGroup} et non {@code requireGroupAccess} :
+     * hors de l'administration, on n'agit que sur les groupes qu'on encadre
+     * soi-meme, meme quand on est administrateur du club. C'est la regle qui
+     * vaut deja pour le retrait d'un eleve, et elle connait desormais les
+     * groupes encadres en plus.</p>
+     */
+    private TrainingGroup groupeChoisi(Monitor monitor, Long groupId) {
+        if (groupId == null || groupId.equals(monitor.getGroup().getId())) {
+            return monitor.getGroup();
+        }
+        guard.requireOwnGroup(groupId);
+        return groupRepository.findById(groupId)
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND, "Groupe introuvable"));
+    }
+
     @GetMapping("/nouveau")
-    public String createForm(Model model) {
+    public String createForm(@RequestParam(value = "groupe", required = false) Long groupId, Model model) {
         Monitor monitor = requireGroupMonitor();
+        TrainingGroup group = groupeChoisi(monitor, groupId);
         StudentForm form = new StudentForm();
-        form.setGroupId(monitor.getGroup().getId());
+        form.setGroupId(group.getId());
         model.addAttribute("studentForm", form);
-        model.addAttribute("group", monitor.getGroup());
+        model.addAttribute("group", group);
         return "eleves/formulaire";
     }
 
@@ -86,20 +109,25 @@ public class StudentController {
                          Model model,
                          RedirectAttributes redirect) {
         Monitor monitor = requireGroupMonitor();
-        // Un moniteur ne peut creer un eleve que dans son propre groupe.
-        form.setGroupId(monitor.getGroup().getId());
+        // Un moniteur inscrit dans l'un des groupes QU'IL ENCADRE. Le groupe
+        // etait force au rattachement : depuis le sondage du mardi, « Ajouter un
+        // eleve » aurait inscrit l'enfant dans le groupe du dimanche, sans le
+        // dire. groupeChoisi refuse tout groupe qui n'est pas le sien.
+        TrainingGroup group = groupeChoisi(monitor, form.getGroupId());
+        form.setGroupId(group.getId());
         if (binding.hasErrors()) {
-            model.addAttribute("group", monitor.getGroup());
+            model.addAttribute("group", group);
             return "eleves/formulaire";
         }
         Student student = studentService.create(form, monitor);
         String souci = enregistrerPhoto(student, photo);
-        journal.recordOwn(monitor, "Vous avez inscrit " + student.getFullName() + " dans le groupe.");
+        journal.recordOwn(monitor, "Vous avez inscrit " + student.getFullName()
+                + " dans le groupe " + group.getName() + ".");
         if (souci != null) {
             redirect.addFlashAttribute("error", souci);
         }
         redirect.addFlashAttribute("info", student.getFullName() + " a ete ajoute au groupe.");
-        return "redirect:/eleves";
+        return "redirect:/eleves?groupe=" + group.getId();
     }
 
     @GetMapping("/{id}")
@@ -276,7 +304,7 @@ public class StudentController {
 
     /** N'accepte qu'une redirection interne : le parametre vient de la page. */
     private String interne(String retour, String defaut) {
-        return retour != null && retour.startsWith("/") && !retour.startsWith("//") ? retour : defaut;
+        return Redirections.interneOu(retour, defaut);
     }
 
     private String enregistrerPhoto(Student student, MultipartFile photo) {

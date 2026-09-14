@@ -68,15 +68,24 @@ public class StatisticsController {
     /** Vue comparative, reservee a qui dispose de l'acces a tous les groupes. */
     @GetMapping("/tous")
     public String allGroups(@RequestParam(value = "semaines", defaultValue = "12") int weeks, Model model) {
-        if (!guard.canSeeAllStatistics()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Les statistiques de tous les groupes ne vous sont pas accessibles");
-        }
         Monitor monitor = currentUser.requireMonitor();
         Club club = monitor.getClub();
         if (club == null) {
             throw new NoGroupAssignedException(
                     "Aucun club n'est rattache a votre compte : les statistiques ne sont pas disponibles.");
+        }
+        // Le droit se verifie SUR LE CLUB AFFICHE, pas « quelque part ».
+        //
+        // canSeeAllStatistics() repond « oui » des que la personne a ce droit
+        // dans l'un de ses clubs — c'est fait pour proposer l'ecran, et le
+        // principal le dit. Les donnees, elles, sont celles du club en cours :
+        // un administrateur d'un club, simple moniteur d'un second, n'avait qu'a
+        // basculer sur le second pour lire le tableau comparatif de tous ses
+        // groupes. La question posee doit etre celle a laquelle la reponse
+        // s'applique.
+        if (!currentUser.requirePrincipal().canSeeAllStatisticsIn(club.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Les statistiques de tous les groupes ne vous sont pas accessibles dans ce club");
         }
 
         model.addAttribute("stats", statistics.forClub(club, weeks));
@@ -95,11 +104,24 @@ public class StatisticsController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Groupe introuvable"));
     }
 
-    /** Groupes proposes dans le selecteur : vide pour un moniteur ordinaire. */
+    /**
+     * Groupes proposes dans le selecteur.
+     *
+     * <p>Tous ceux du club pour qui a la vue d'ensemble ; sinon <strong>ceux
+     * que la personne encadre</strong>. Cette seconde branche manquait : la
+     * liste etait vide pour un moniteur ordinaire, et l'ecran ouvrait donc
+     * toujours son rattachement. Celui qui encadre le dimanche et le mardi
+     * n'avait aucun moyen de voir les chiffres du mardi — alors que
+     * {@code requireStatisticsAccess} les lui accordait. Le droit existait, le
+     * chemin manquait, ce qui revient au meme pour qui cherche.</p>
+     */
     private List<TrainingGroup> selectableGroups(Monitor monitor) {
-        if (!guard.canSeeAllStatistics() || monitor.getClub() == null) {
+        if (monitor.getClub() == null) {
             return List.of();
         }
-        return groupRepository.findByClubAndActiveTrueOrderByNameAsc(monitor.getClub());
+        if (guard.canSeeAllStatistics()) {
+            return groupRepository.findByClubAndActiveTrueOrderByNameAsc(monitor.getClub());
+        }
+        return monitor.getMesGroupes();
     }
 }

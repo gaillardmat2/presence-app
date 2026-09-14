@@ -8,6 +8,8 @@
 
 <main class="container">
 
+    <div th:replace="~{fragments/groupes :: selecteur}"></div>
+
     <div class="page-head">
         <div>
             <div class="overline" th:text="${sheet.group.club.name}">Club</div>

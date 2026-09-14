@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+  Le sélecteur des groupes encadrés.
+
+  Sans argument : il lit le modèle, et le modèle seul. C'est la leçon payée par
+  le fragment des jours — les arguments d'un appel de fragment sont analysés
+  dans un contexte restreint, où une virgule coupe l'expression et où les
+  classes statiques sont interdites. Trois erreurs 500 en production ont suffi.
+
+  Le contrôleur pose donc « mesGroupes », « groupeCourant » et
+  « selecteurAction », et la barre s'en sert.
+
+  Des liens plutôt qu'une liste déroulante : un clic, pas deux, et rien à
+  soumettre. La page fonctionne sans script, ce qui compte dans une salle où le
+  réseau tient à un fil.
+
+  Il ne s'affiche qu'à partir de DEUX groupes : à un seul, il n'y a pas de
+  choix à faire, et une barre qui ne mène nulle part est du bruit.
+
+  Usage : <div th:replace="~{fragments/groupes :: selecteur}"></div>
+-->
+<div th:fragment="selecteur" class="groupes-choix"
+     th:if="${mesGroupes != null and mesGroupes.size() > 1}">
+    <span class="overline">Vos groupes</span>
+    <a th:each="g : ${mesGroupes}"
+       class="pill"
+       th:classappend="${groupeCourant != null and groupeCourant == g.id} ? 'pill-accent' : 'pill-muted'"
+       th:href="@{${selecteurAction}(groupe=${g.id})}"
+       th:text="${g.name}">Groupe</a>
+</div>
+
+</body>
+</html>

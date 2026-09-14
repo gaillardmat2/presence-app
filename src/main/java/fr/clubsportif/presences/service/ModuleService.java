@@ -80,6 +80,6 @@ public class ModuleService {
 
     /** N'accepte qu'une redirection interne. */
     private boolean interne(String retour) {
-        return retour != null && retour.startsWith("/") && !retour.startsWith("//");
+        return fr.clubsportif.presences.web.Redirections.interne(retour);
     }
 }

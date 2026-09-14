@@ -55,6 +55,6 @@ public class ClubSwitchController {
 
     /** N'accepte qu'une redirection interne. */
     private String safe(String back) {
-        return back != null && back.startsWith("/") && !back.startsWith("//") ? back : "/";
+        return Redirections.interneOu(back, "/");
     }
 }

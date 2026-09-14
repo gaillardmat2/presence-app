@@ -218,15 +218,47 @@ public class AttendanceService {
         studentAttendanceRepository.save(record);
     }
 
+    /**
+     * Ce moniteur encadre-t-il ce groupe ? Sinon, on refuse d'ecrire sur sa ligne.
+     *
+     * <h2>Deux fautes reparees d'un coup</h2>
+     * Le test s'ecrivait {@code monitor.getGroup().getId().equals(...)}, et il
+     * se trompait deux fois.
+     *
+     * <p>D'abord, {@code Monitor.getGroup()} rend le groupe de l'appartenance
+     * <strong>active</strong> — celle du club que cette personne-la a
+     * selectionne <em>pour elle-meme</em>. Une monitrice qui encadre a Ciney et
+     * a Namur, et qui avait Namur affiche, ne pouvait pas etre pointee sur la
+     * feuille de Ciney : le club choisi par un tiers decidait de ce qu'un autre
+     * avait le droit d'ecrire. C'est la meme confusion que celle corrigee dans
+     * {@code AccessGuard}, restee ici.</p>
+     *
+     * <p>Ensuite, depuis qu'un moniteur peut encadrer plusieurs groupes, le
+     * rattachement ne repond plus a la question. La feuille est composee par
+     * {@code findEncadrantsDuGroupe} : elle listait donc des gens dont elle
+     * refusait ensuite la saisie.</p>
+     *
+     * <p>Le prix etait lourd : {@code applyBatch} est transactionnel, et un
+     * seul refus annulait <strong>toute la feuille</strong>, presences des
+     * eleves comprises. Valider l'appel d'un groupe dont on n'est pas le
+     * moniteur habituel echouait, et la saisie etait perdue.</p>
+     */
+    private void exigeQuIlEncadre(Monitor monitor, TrainingGroup group) {
+        ClubMembership appartenance = group.getClub() == null
+                ? null : monitor.membershipIn(group.getClub());
+        if (appartenance == null || !appartenance.encadre(group.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    monitor.getFullName() + " n'encadre pas ce groupe");
+        }
+    }
+
     @Transactional
     public void setMonitorStatus(TrainingSession session, Long monitorId, MonitorPresence status,
                                  String reason, Monitor author, boolean inAdvance) {
         requireEditable(session);
         Monitor monitor = monitorRepository.findById(monitorId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Moniteur introuvable"));
-        if (monitor.getGroup() == null || !monitor.getGroup().getId().equals(session.getGroup().getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Ce moniteur n'appartient pas au groupe");
-        }
+        exigeQuIlEncadre(monitor, session.getGroup());
 
         MonitorAttendance record = monitorAttendanceRepository.findBySessionAndMonitor(session, monitor)
                 .orElseGet(() -> {
@@ -255,12 +287,13 @@ public class AttendanceService {
      * C'est le point 1 du cahier des charges cote moniteur.
      */
     @Transactional
-    public void declareOwnPresence(Monitor monitor, LocalDate date, MonitorPresence status, String reason) {
-        if (monitor.getGroup() == null) {
+    public void declareOwnPresence(Monitor monitor, TrainingGroup groupe, LocalDate date,
+                                   MonitorPresence status, String reason) {
+        if (groupe == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Vous n'etes rattache a aucun groupe : contactez un administrateur");
         }
-        TrainingSession session = getOrCreateSession(monitor.getGroup(), date);
+        TrainingSession session = getOrCreateSession(groupe, date);
         boolean inAdvance = date.isAfter(LocalDate.now());
         setMonitorStatus(session, monitor.getId(), status, reason, monitor, inAdvance);
     }
@@ -284,9 +317,7 @@ public class AttendanceService {
 
         Monitor monitor = monitorRepository.findById(monitorId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Moniteur introuvable"));
-        if (monitor.getGroup() == null || !monitor.getGroup().getId().equals(session.getGroup().getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Ce moniteur n'appartient pas au groupe");
-        }
+        exigeQuIlEncadre(monitor, session.getGroup());
         if (minutes != null && minutes > MINUTES_MAX) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Un temps de " + minutes + " minutes n'est pas plausible pour une seance");

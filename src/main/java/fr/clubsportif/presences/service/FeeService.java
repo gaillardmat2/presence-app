@@ -60,6 +60,7 @@ public class FeeService {
     private final StudentRepository students;
     private final PersonRepository persons;
     private final ClubRepository clubs;
+    private final fr.clubsportif.presences.repository.MonitorRepository monitors;
     private final AccessGuard guard;
 
     public FeeService(FeeRateRepository rates,
@@ -67,12 +68,14 @@ public class FeeService {
                       StudentRepository students,
                       PersonRepository persons,
                       ClubRepository clubs,
+                      fr.clubsportif.presences.repository.MonitorRepository monitors,
                       AccessGuard guard) {
         this.rates = rates;
         this.entries = entries;
         this.students = students;
         this.persons = persons;
         this.clubs = clubs;
+        this.monitors = monitors;
         this.guard = guard;
     }
 
@@ -556,6 +559,7 @@ public class FeeService {
         }
         Person personne = persons.findById(personId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Personne introuvable"));
+        exigePersonneDuClub(personne, mouvement.getClub().getId());
 
         mouvement.setCategory(CashCategory.COTISATIONS);
         mouvement.setPerson(personne);
@@ -567,6 +571,45 @@ public class FeeService {
             mouvement.setCreatedBy(auteur);
         }
         return entries.save(mouvement);
+    }
+
+    /**
+     * Cette personne releve-t-elle bien de ce club ?
+     *
+     * <h2>Pourquoi cette verification manquait, et ce qu'elle laissait passer</h2>
+     * Le controle portait sur le <strong>mouvement</strong> — celui-la est bien
+     * dans mon club — et l'action portait sur la <strong>personne</strong>, dont
+     * l'identifiant arrivait du formulaire sans etre verifie. Or une
+     * {@code Person} existe pour chaque eleve de l'organisation : l'espace des
+     * identifiants, c'est l'annuaire complet des mineurs, tous clubs confondus.
+     *
+     * <p>Un gerant pouvait donc poster {@code personne=1}, {@code 2}, {@code 3}
+     * et lire en retour, dans le message de confirmation, le prenom et le nom de
+     * chaque eleve des autres clubs. Pire pour l'inscription manuelle : le nom
+     * partait s'ecrire dans le libelle du livre de son propre club, ou il
+     * restait lisible et exportable.</p>
+     *
+     * <p>La regle est celle que {@code PersonService.exigeUnClubCommun} applique
+     * deja au rattachement d'identite : on ne nomme que les gens de chez soi.</p>
+     */
+    private void exigePersonneDuClub(Person personne, Long clubId) {
+        for (Student fiche : students.findByPerson_Id(personne.getId())) {
+            if (fiche.getGroup() != null && fiche.getGroup().getClub() != null
+                    && clubId.equals(fiche.getGroup().getClub().getId())) {
+                return;
+            }
+        }
+        // Un moniteur du club peut aussi payer une cotisation : il suit les
+        // cours qu'il encadre.
+        for (fr.clubsportif.presences.domain.Monitor compte : monitors.findByPerson_Id(personne.getId())) {
+            if (compte.belongsTo(clubId)) {
+                return;
+            }
+        }
+        // Le message ne nomme personne : refuser en citant le nom rendrait le
+        // refus aussi bavard que l'acces qu'il interdit.
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "Cette personne ne releve pas de ce club");
     }
 
     /** Detache une ligne : elle redevient une recette a classer. */
@@ -594,6 +637,7 @@ public class FeeService {
         }
         Person personne = persons.findById(personId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Personne introuvable"));
+        exigePersonneDuClub(personne, club.getId());
 
         CashEntry mouvement = new CashEntry();
         mouvement.setClub(club);

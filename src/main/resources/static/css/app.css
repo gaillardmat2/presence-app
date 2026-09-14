@@ -41,6 +41,23 @@
 
 * { box-sizing: border-box; }
 
+/*
+  L'attribut « hidden » doit gagner, toujours.
+
+  Le navigateur le rend par une regle d'agent utilisateur — display: none — de
+  specificite nulle. La moindre classe qui pose un display la bat. C'est ce qui
+  se passait sur les propositions d'une question de sondage : le script posait
+  bien « hidden » en choisissant Nombre ou Date, mais « .field { display: flex }
+  » l'emportait et l'encadre restait a l'ecran. On croyait le script cassé ;
+  c'etait la feuille de style qui repondait par-dessus.
+
+  La regle vaut pour tout le projet : partout ou du JavaScript masque un
+  element en posant « hidden » — le bandeau de saisie en attente sur la feuille
+  d'appel, les cursus de ceinture, le bouton « Retirer » du dernier bloc — elle
+  garantit que l'intention est respectee.
+*/
+[hidden] { display: none !important; }
+
 html, body {
     margin: 0;
     padding: 0;
@@ -396,6 +413,22 @@ a.bar-name:hover { color: var(--accent); }
 .pill-warn { background: var(--warn-bg); color: var(--warn-soft); }
 .pill-danger { background: var(--danger-bg); color: var(--danger-soft); }
 .pill-muted { background: var(--surface-input); color: var(--faint); }
+
+/*
+  Sélecteur des groupes encadrés. Une barre de pastilles cliquables, posée en
+  tête des écrans qui n'ouvrent qu'un groupe à la fois. Elle ne paraît qu'à
+  partir de deux groupes — le fragment s'en charge.
+
+  a.pill : les pastilles servent ailleurs d'étiquettes, pas de liens. On leur
+  rend ici l'aspect d'un bouton (curseur, survol) sans toucher aux autres.
+*/
+.groupes-choix {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+.groupes-choix a.pill { text-decoration: none; cursor: pointer; }
+.groupes-choix a.pill:hover { filter: brightness(1.25); }
+.groupes-choix a.pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
 
 /* ------------------------------------------------------------- indicateurs */
@@ -569,6 +602,60 @@ select {
 }
 
 .field-error { font-size: 12px; color: var(--danger-soft); }
+
+/* -------------------------------------------- repondre a un sondage
+
+   Les propositions d'une question etaient des cases nues, collees les unes aux
+   autres : sur un telephone, on vise une pastille de treize pixels au milieu
+   d'une ligne de texte. Chaque proposition devient donc une zone cliquable
+   entiere, haute de 48 pixels — la cible que le pouce atteint sans viser — et
+   la selection se voit d'un coup d'oeil, cadre et fond compris.
+
+   La couleur ne porte jamais l'information seule : la case reste cochee, et
+   c'est elle qui fait foi pour qui ne distingue pas les nuances. */
+
+.choix-liste { display: flex; flex-direction: column; gap: 8px; }
+
+/* Oui / Non, et les listes courtes : cote a cote tant que la place suffit. */
+.choix-liste-duo { flex-direction: row; flex-wrap: wrap; }
+.choix-liste-duo .choix { flex: 1 1 140px; }
+
+.choix {
+    display: flex; align-items: center; gap: 12px;
+    min-height: 48px; padding: 11px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface-input);
+    color: var(--text-soft);
+    font-size: 14px; line-height: 1.35;
+    cursor: pointer;
+    transition: border-color 0.12s ease, background 0.12s ease;
+}
+.choix:hover { border-color: var(--border-strong); background: var(--surface-high); }
+
+.choix input {
+    flex: none; width: 20px; height: 20px; min-height: 0;
+    margin: 0; padding: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+/* La proposition retenue se detache : bordure accentuee, fond sourd, texte
+   clair. « :has » n'existe pas partout ; le repli ci-dessous colore au moins
+   le libelle, ce qui suffit a se relire. */
+.choix:has(input:checked) {
+    border-color: var(--accent);
+    background: var(--accent-dark);
+    color: var(--text);
+}
+.choix input:checked + span { color: var(--accent); font-weight: 600; }
+
+.choix:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Le type de question, annonce discretement au-dessus du champ : « plusieurs
+   reponses possibles » evite le clic perdu sur une case a cocher prise pour un
+   bouton radio. */
+.question-aide { font-size: 12px; color: var(--faint); }
 .form-grid { display: grid; grid-template-columns: 1fr; gap: 0 14px; }
 .form-actions { display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
 

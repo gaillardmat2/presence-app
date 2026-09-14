@@ -82,20 +82,46 @@
                         <option th:each="c : ${q.choixListe}" th:value="${c}" th:text="${c}">Choix</option>
                     </select>
 
-                    <div th:if="${q.type.name() == 'OUI_NON'}">
-                        <label><input type="radio" th:name="${q.fieldName}" value="Oui"> Oui</label>
-                        <label><input type="radio" th:name="${q.fieldName}" value="Non"> Non</label>
+                    <!--
+                      Chaque proposition est une zone cliquable entière, et non
+                      une pastille de treize pixels au bout d'une ligne : sur un
+                      téléphone, on répond avec le pouce.
+                    -->
+                    <div class="choix-liste choix-liste-duo" th:if="${q.type.name() == 'OUI_NON'}">
+                        <label class="choix">
+                            <input type="radio" th:name="${q.fieldName}" value="Oui"
+                                   th:required="${q.required}">
+                            <span>Oui</span>
+                        </label>
+                        <label class="choix">
+                            <input type="radio" th:name="${q.fieldName}" value="Non"
+                                   th:required="${q.required}">
+                            <span>Non</span>
+                        </label>
                     </div>
 
-                    <div th:if="${q.type.name() == 'CHOIX_UNIQUE'}">
-                        <label th:each="c : ${q.choixListe}">
-                            <input type="radio" th:name="${q.fieldName}" th:value="${c}">
+                    <div class="choix-liste" th:if="${q.type.name() == 'CHOIX_UNIQUE'}">
+                        <span class="question-aide">Une seule réponse.</span>
+                        <label class="choix" th:each="c : ${q.choixListe}">
+                            <input type="radio" th:name="${q.fieldName}" th:value="${c}"
+                                   th:required="${q.required}">
                             <span th:text="${c}">Choix</span>
                         </label>
                     </div>
 
-                    <div th:if="${q.type.name() == 'CHOIX_MULTIPLE'}">
-                        <label th:each="c : ${q.choixListe}">
+                    <div class="choix-liste" th:if="${q.type.name() == 'CHOIX_MULTIPLE'}">
+                        <!--
+                          Le nombre de réponses possibles se dit AVANT la liste.
+                          Une case à cocher ressemble à un bouton radio quand on
+                          va vite, et l'on repart avec une seule réponse en
+                          croyant en avoir donné trois.
+
+                          Pas de « required » ici : le navigateur l'exigerait
+                          sur CHAQUE case, donc toutes cochées. Le serveur
+                          vérifie qu'au moins une l'est.
+                        -->
+                        <span class="question-aide">Plusieurs réponses possibles.</span>
+                        <label class="choix" th:each="c : ${q.choixListe}">
                             <input type="checkbox" th:name="${q.fieldName}" th:value="${c}">
                             <span th:text="${c}">Choix</span>
                         </label>

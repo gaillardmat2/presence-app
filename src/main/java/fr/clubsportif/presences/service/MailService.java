@@ -284,6 +284,41 @@ public class MailService {
         return Outcome.FAILED;
     }
 
+    /**
+     * Previent l'auteur d'un sondage qu'une reponse vient d'arriver.
+     *
+     * <h2>Ce que l'e-mail ne dit pas</h2>
+     * Jamais le contenu des reponses, et jamais le nom du repondant sur un
+     * sondage anonyme. L'anonymat se joue au stockage — aucun auteur n'y est
+     * ecrit — mais une notification bavarde le defairait par la porte de
+     * derriere : « Untel vient de repondre » a 20h03, suivi d'une seule reponse
+     * dans les resultats, et l'anonymat n'existe plus. L'appelant ne transmet
+     * donc un nom que lorsque le sondage est nominatif ; ici, on se contente de
+     * l'afficher s'il vient.
+     *
+     * <p>Le compte des reponses est joint : c'est ce qu'on veut savoir en
+     * ouvrant le message, et cela evite d'ouvrir l'application pour rien.</p>
+     */
+    public void sendSurveyAnswer(String recipient, String surveyTitle, String repondant,
+                                 long total, String lien) {
+        if (recipient == null || recipient.isBlank()) {
+            return;
+        }
+        String qui = repondant == null || repondant.isBlank()
+                ? "Une reponse vient d'arriver"
+                : repondant + " vient de repondre";
+        String body = """
+                %s a votre sondage « %s ».
+
+                Total des reponses a ce jour : %d.
+
+                Les resultats et leur synthese : %s
+
+                L'application Presences
+                """.formatted(qui, surveyTitle, total, lien);
+        send(recipient, "Nouvelle reponse : " + surveyTitle, body);
+    }
+
     private String clubName(Monitor monitor) {
         return monitor.getClub() == null ? "" : monitor.getClub().getName();
     }

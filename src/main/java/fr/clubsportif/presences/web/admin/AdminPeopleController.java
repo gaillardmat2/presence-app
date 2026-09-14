@@ -188,28 +188,70 @@ public class AdminPeopleController {
                               Model model,
                               RedirectAttributes redirect) {
         if (binding.hasErrors()) {
-            Club club = support.prepare(model, form.getClubId());
-            model.addAttribute("groups", clubService.groupsOf(club));
-            model.addAttribute("roles", availableRoles());
-            model.addAttribute("autresGroupes", java.util.List.of());
-            gradeDuMoniteur(model);
-            if (form.getId() != null) {
-                // La carte du grade s'affiche des que « monitor » est pose : il
-                // lui faut donc aussi ses listes. Sans elles, le retour d'une
-                // saisie fautive rendait deux listes deroulantes vides — la
-                // fiche paraissait cassee alors qu'elle signalait une erreur de
-                // formulaire. Un ecran ne doit pas dependre de la porte par
-                // laquelle on y arrive.
-                var existant = monitorService.requireManageable(form.getId());
-                model.addAttribute("monitor", existant);
-                model.addAttribute("autresGroupes", autresGroupes(existant, club));
-            }
-            return "admin/moniteur-formulaire";
+            return formulaireMoniteur(model, form);
         }
+        return enregistrerMoniteur(model, form, redirect);
+    }
+
+    /**
+     * Reaffiche la fiche moniteur avec tout ce qu'elle attend.
+     *
+     * <p>Les deux retours d'erreur passent par ici — la saisie refusee par la
+     * validation, et celle refusee par le metier. Ils recopiaient chacun leur
+     * liste a la main, et l'un d'eux en avait oublie trois : la carte « Ses
+     * clubs » s'ouvrait sans « memberships », et la page tombait en cours
+     * d'ecriture. Un ecran ne depend pas de la porte par laquelle on y
+     * arrive.</p>
+     */
+    private String formulaireMoniteur(Model model, MonitorForm form) {
+        Club club = support.prepare(model, form.getClubId());
+        model.addAttribute("groups", clubService.groupsOf(club));
+        model.addAttribute("roles", availableRoles());
+        model.addAttribute("autresGroupes", java.util.List.of());
+        gradeDuMoniteur(model);
+        if (form.getId() != null) {
+            // La carte du grade s'affiche des que « monitor » est pose : il lui
+            // faut donc aussi ses listes. Sans elles, le retour d'une saisie
+            // fautive rendait deux listes deroulantes vides — la fiche
+            // paraissait cassee alors qu'elle signalait une erreur de
+            // formulaire.
+            var existant = monitorService.requireManageable(form.getId());
+            model.addAttribute("monitor", existant);
+            model.addAttribute("autresGroupes", autresGroupes(existant, club));
+            // La carte « Ses clubs » s'ouvre des que « monitor » est pose, et
+            // lit « memberships » dans une operation : sans ces lignes, une
+            // adresse e-mail mal tapee faisait tomber la page en cours
+            // d'ecriture — le bloc d'erreur s'affichait a la place de la carte,
+            // avec le code 200 deja envoye.
+            model.addAttribute("memberships", existant.getMemberships());
+            model.addAttribute("joinableClubs", joinableClubs(existant));
+            model.addAttribute("elevesLies", personService.studentsOf(existant));
+        }
+        return "admin/moniteur-formulaire";
+    }
+
+    /**
+     * Enregistre, et rend la main a la fiche quand le metier refuse.
+     *
+     * <p>Deux refus ordinaires sortaient sur la page d'erreur generale, dont la
+     * seule issue est « retour a l'accueil » : l'adresse e-mail deja prise, et
+     * le jour reserve aux ceintures noires. Tout le formulaire etait perdu —
+     * identite, telephone, role, jours, ceinture — pour une regle que l'ecran
+     * savait pourtant enoncer. Le refus revient donc en rouge sur la fiche,
+     * comme celui du grade.</p>
+     */
+    private String enregistrerMoniteur(Model model, MonitorForm form, RedirectAttributes redirect) {
         Club club = clubService.requireClub(form.getClubId());
-        var monitor = form.getId() == null
-                ? monitorService.create(form, currentUser.requireMonitor())
-                : monitorService.update(form.getId(), form);
+        fr.clubsportif.presences.domain.Monitor monitor;
+        try {
+            monitor = form.getId() == null
+                    ? monitorService.create(form, currentUser.requireMonitor())
+                    : monitorService.update(form.getId(), form);
+        } catch (ResponseStatusException e) {
+            model.addAttribute("error", e.getReason() == null
+                    ? "Le moniteur n'a pas pu etre enregistre." : e.getReason());
+            return formulaireMoniteur(model, form);
+        }
 
         redirect.addFlashAttribute("info", form.getId() != null
                 ? "Moniteur mis a jour."
@@ -412,6 +454,14 @@ public class AdminPeopleController {
                 // il faut aussi ce dont elle vit. Absent, la carte ne s'affiche
                 // pas — ce qui est juste sur une creation.
                 Student existant = studentService.require(form.getId());
+                // La garde porte sur le club de L'ELEVE CHARGE, et non sur celui
+                // du formulaire. Sans elle, poster un identifiant d'eleve d'un
+                // autre club avec un prenom vide suffisait a faire echouer la
+                // validation, et la page revenait en 200 avec la fiche de cet
+                // enfant-la : nom, grade, et tout l'historique de ses passages.
+                // Une garde posee sur une valeur que l'attaquant fournit ne
+                // garde rien.
+                guard.requireClubAccess(existant.getGroup().getClub().getId());
                 model.addAttribute("student", existant);
                 identitePartagee(model, existant);
                 grade(model, existant);

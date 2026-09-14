@@ -110,6 +110,15 @@ public class AttendanceController {
         model.addAttribute("isToday", date.equals(aujourdhui));
         model.addAttribute("statuses", AttendanceStatus.values());
         model.addAttribute("empreinte", activityService.stamp(group.getId(), date));
+
+        // Le selecteur des groupes encadres. Il pointe vers /appel et non vers
+        // la date affichee : le mardi n'existe pas dans le calendrier du groupe
+        // du dimanche, et proposer un lien qui refuserait de s'ouvrir serait
+        // pire que pas de lien. /appel calcule la prochaine seance du groupe
+        // choisi, ce qui est justement ce qu'on cherche en changeant de groupe.
+        model.addAttribute("mesGroupes", currentUser.requireMonitor().getMesGroupes());
+        model.addAttribute("groupeCourant", group.getId());
+        model.addAttribute("selecteurAction", "/appel");
         return "appel";
     }
 
