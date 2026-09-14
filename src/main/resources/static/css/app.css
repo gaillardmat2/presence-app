@@ -1065,6 +1065,18 @@ td.actions { text-align: right; white-space: nowrap; }
     margin: 26px 0 10px;
 }
 
+/* L'etat annuel a deux niveaux : la rubrique legale, et son detail dessous.
+   Le detail est decale et plus discret — sans cela, les deux niveaux se lisent
+   comme une seule liste et les totaux paraissent comptes deux fois. */
+.etat-rubrique td { font-weight: 600; }
+.etat-detail td:first-child { padding-left: 30px; color: var(--text-second); font-size: 14px; }
+.etat-detail td { font-size: 14px; color: var(--text-second); }
+.etat-total td { font-weight: 700; }
+
+@media print {
+    .etat-detail td { color: #333 !important; }
+}
+
 /* ------------------------------------- les comptes de l'annee, en deux colonnes
 
    La feuille que le club presente a son assemblee : recettes a gauche,

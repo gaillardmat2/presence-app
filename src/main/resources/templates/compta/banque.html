@@ -125,15 +125,12 @@
 
             <!-- Réparation d'un dégât passé : les mouvements que l'ancienne
                  règle de suppression laissait derrière elle, et que le réimport
-                 recréait à côté. -->
-            <form method="post" th:action="@{/compta/banque/dedoublonner}" style="margin-top: 14px"
-                  data-confirmer="Effacer les mouvements en double de cet exercice ? Deux mouvements font doublon quand la date, le sens, le montant ET le libellé sont identiques. Les cotisations rattachées à un membre ne sont jamais touchées.">
-                <input type="hidden" name="club" th:value="${club.id}">
-                <input type="hidden" name="annee" th:value="${annee}">
-                <button class="btn btn-outline btn-sm" type="submit">
-                    Effacer les doublons de l'exercice <span th:text="${annee}">2025</span>
-                </button>
-            </form>
+                 recréait à côté. Le lien mène à un écran qui les montre avant
+                 d'effacer : on ne supprime pas de la comptabilité à l'aveugle. -->
+            <a class="btn btn-outline btn-sm" style="margin-top: 14px"
+               th:href="@{/compta/livre/doublons(club=${club.id}, annee=${annee})}">
+                Chercher les doublons de l'exercice <span th:text="${annee}">2025</span>
+            </a>
             <p class="hint" style="margin: 8px 0 0">
                 <strong>Régler les colonnes</strong> n'importe rien : il vous montre votre fichier
                 tel qu'il est lu et vous laisse désigner chaque colonne. Le réglage est ensuite
@@ -300,6 +297,50 @@
                     </tr>
                     </tbody>
                 </table>
+            </div>
+
+            <!--
+              Vider l'exercice d'un geste. Le mot à recopier est l'année
+              elle-même : on ne peut pas confirmer sans avoir lu laquelle on
+              efface, ce qu'un simple « êtes-vous sûr » ne garantit pas.
+            -->
+            <div class="card card-danger" th:unless="${extraits.isEmpty()}" style="margin-top: 18px">
+                <div class="card-head">Repartir de zéro sur cet exercice</div>
+                <div class="card-body">
+                    <p class="hint" style="margin: 0 0 12px">
+                        Supprime <strong>tous les extraits</strong> de
+                        <span th:text="${annee}">2025</span> et, avec eux, les mouvements qu'ils
+                        avaient inscrits au livre — y compris ceux que vous aviez déjà relus.
+                        Vos saisies faites à la main, vos cotisations et votre solde d'ouverture
+                        ne sont pas touchés : ils ne viennent d'aucun extrait.
+                    </p>
+                    <p class="hint" style="margin: 0 0 12px">
+                        Un extrait à cheval sur deux années emportera aussi ses lignes de l'autre
+                        année : on ne peut pas défaire la moitié d'un import. Le message vous dira
+                        combien étaient dans ce cas.
+                    </p>
+
+                    <form method="post" th:action="@{/compta/banque/vider}" class="form-grid"
+                          th:attr="data-mot=${annee}">
+                        <input type="hidden" name="club" th:value="${club.id}">
+                        <input type="hidden" name="annee" th:value="${annee}">
+                        <div class="field">
+                            <label for="confirmation">
+                                Recopiez <strong th:text="${annee}">2025</strong> pour confirmer
+                            </label>
+                            <input id="confirmation" type="text" name="confirmation"
+                                   autocomplete="off" th:placeholder="${annee}" required>
+                            <span class="hint" data-role="etat-confirmation">
+                                Cette saisie n'est pas une formalité : elle vous laisse le temps de
+                                relire l'année affichée au-dessus.
+                            </span>
+                        </div>
+                        <div class="form-actions">
+                            <button class="btn btn-danger" type="submit"
+                                    th:text="|VIDER L'EXERCICE ${annee}|">VIDER</button>
+                        </div>
+                    </form>
+                </div>
             </div>
         </div>
     </div>

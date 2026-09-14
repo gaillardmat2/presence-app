@@ -42,15 +42,27 @@
             </p>
         </header>
 
+        <!--
+          Deux niveaux dans le même tableau : la rubrique légale, celle que le
+          greffe attend, puis le détail qui dit de quoi elle est faite. La somme
+          des sous-lignes EST le total de la rubrique — rien n'est recalculé
+          autrement, elles viennent du même parcours du livre.
+        -->
         <h3>Recettes</h3>
         <div class="table-wrap">
             <table>
                 <tbody>
-                <tr th:each="l : ${recettes}">
-                    <td th:text="${l.libelle}">Rubrique</td>
-                    <td class="num" style="text-align: right; width: 140px" th:text="${l.montant}">0,00</td>
-                </tr>
-                <tr>
+                <th:block th:each="r : ${recettes}">
+                    <tr class="etat-rubrique">
+                        <td th:text="${r.libelle}">Rubrique</td>
+                        <td class="num" style="text-align: right; width: 140px" th:text="${r.montant}">0,00</td>
+                    </tr>
+                    <tr class="etat-detail" th:each="d : ${r.details}">
+                        <td th:text="${d.libelle}">Libellé</td>
+                        <td class="num" style="text-align: right" th:text="${d.montant}">0,00</td>
+                    </tr>
+                </th:block>
+                <tr class="etat-total">
                     <td><strong>Total des recettes</strong></td>
                     <td class="num montant-recette" style="text-align: right" th:text="${totaux.recettes}">0,00</td>
                 </tr>
@@ -62,11 +74,17 @@
         <div class="table-wrap">
             <table>
                 <tbody>
-                <tr th:each="l : ${depenses}">
-                    <td th:text="${l.libelle}">Rubrique</td>
-                    <td class="num" style="text-align: right; width: 140px" th:text="${l.montant}">0,00</td>
-                </tr>
-                <tr>
+                <th:block th:each="r : ${depenses}">
+                    <tr class="etat-rubrique">
+                        <td th:text="${r.libelle}">Rubrique</td>
+                        <td class="num" style="text-align: right; width: 140px" th:text="${r.montant}">0,00</td>
+                    </tr>
+                    <tr class="etat-detail" th:each="d : ${r.details}">
+                        <td th:text="${d.libelle}">Libellé</td>
+                        <td class="num" style="text-align: right" th:text="${d.montant}">0,00</td>
+                    </tr>
+                </th:block>
+                <tr class="etat-total">
                     <td><strong>Total des dépenses</strong></td>
                     <td class="num montant-depense" style="text-align: right" th:text="${totaux.depenses}">0,00</td>
                 </tr>

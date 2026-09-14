@@ -21,6 +21,10 @@
         <div class="page-actions">
             <a class="btn btn-accent" th:href="@{/compta/livre/nouveau(club=${club.id}, sens='RECETTE')}">Recette</a>
             <a class="btn btn-outline" th:href="@{/compta/livre/nouveau(club=${club.id}, sens='DEPENSE')}">Dépense</a>
+            <!-- Mène à un écran qui montre les doublons avant d'effacer : on ne
+                 supprime pas des lignes de comptabilité à l'aveugle. -->
+            <a class="btn btn-ghost"
+               th:href="@{/compta/livre/doublons(club=${club.id}, annee=${annee})}">Doublons…</a>
         </div>
     </div>
 

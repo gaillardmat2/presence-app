@@ -66,19 +66,30 @@ public class ExerciceExportService {
 
         CashBookService.Totaux totaux = livre.totaux(mouvements);
 
+        // Rubrique legale en gras, detail en dessous : le classeur doit dire la
+        // meme chose que la feuille a l'ecran, sinon les deux se contredisent
+        // devant l'assemblee.
         feuille.ligne(XlsxWriter.Cell.gras("RECETTES"), XlsxWriter.Cell.gras("EUR"));
-        for (CashBookService.Ligne ligne : livre.parRubrique(mouvements, CashDirection.RECETTE)) {
-            feuille.ligne(XlsxWriter.Cell.texte(ligne.libelle()),
-                    XlsxWriter.Cell.decimal(euros(ligne.cents())));
+        for (CashBookService.Rubrique rubrique : livre.parRubriqueDetaillee(mouvements, CashDirection.RECETTE)) {
+            feuille.ligne(XlsxWriter.Cell.gras(rubrique.libelle()),
+                    XlsxWriter.Cell.decimal(euros(rubrique.cents())));
+            for (CashBookService.Ligne detail : rubrique.details()) {
+                feuille.ligne(XlsxWriter.Cell.texte("    " + detail.libelle()),
+                        XlsxWriter.Cell.decimal(euros(detail.cents())));
+            }
         }
         feuille.ligne(XlsxWriter.Cell.gras("Total des recettes"),
                 XlsxWriter.Cell.decimal(euros(totaux.recettes())));
         feuille.ligneVide();
 
         feuille.ligne(XlsxWriter.Cell.gras("DEPENSES"), XlsxWriter.Cell.gras("EUR"));
-        for (CashBookService.Ligne ligne : livre.parRubrique(mouvements, CashDirection.DEPENSE)) {
-            feuille.ligne(XlsxWriter.Cell.texte(ligne.libelle()),
-                    XlsxWriter.Cell.decimal(euros(ligne.cents())));
+        for (CashBookService.Rubrique rubrique : livre.parRubriqueDetaillee(mouvements, CashDirection.DEPENSE)) {
+            feuille.ligne(XlsxWriter.Cell.gras(rubrique.libelle()),
+                    XlsxWriter.Cell.decimal(euros(rubrique.cents())));
+            for (CashBookService.Ligne detail : rubrique.details()) {
+                feuille.ligne(XlsxWriter.Cell.texte("    " + detail.libelle()),
+                        XlsxWriter.Cell.decimal(euros(detail.cents())));
+            }
         }
         feuille.ligne(XlsxWriter.Cell.gras("Total des depenses"),
                 XlsxWriter.Cell.decimal(euros(totaux.depenses())));

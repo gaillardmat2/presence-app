@@ -197,6 +197,96 @@ public class BankImportService {
     }
 
     /**
+     * Un groupe de mouvements identiques, tel qu'on le montre avant d'effacer.
+     */
+    public record LigneDouble(String date, String libelle, String montant, String sens, int copies) {
+
+        public String getDate() {
+            return date;
+        }
+
+        public String getLibelle() {
+            return libelle;
+        }
+
+        public String getMontant() {
+            return montant;
+        }
+
+        public String getSens() {
+            return sens;
+        }
+
+        public int getCopies() {
+            return copies;
+        }
+
+        /** Les copies en trop : une seule survit. */
+        public int getEnTrop() {
+            return copies - 1;
+        }
+    }
+
+    /** Ce qu'un nettoyage effacerait, montre avant de le faire. */
+    public record ApercuDoublons(List<LigneDouble> lignes, int aEffacer, List<BankStatement> extraits) {
+
+        public List<LigneDouble> getLignes() {
+            return lignes;
+        }
+
+        public int getAEffacer() {
+            return aEffacer;
+        }
+
+        public List<BankStatement> getExtraits() {
+            return extraits;
+        }
+
+        public boolean isVide() {
+            return lignes.isEmpty();
+        }
+    }
+
+    /**
+     * Ce qu'un nettoyage des doublons effacerait, sans rien effacer.
+     *
+     * <p>Un ecran de confirmation qui dit « des doublons vont etre supprimes »
+     * ne renseigne personne : le seul moment ou l'on peut juger, c'est en
+     * voyant les lignes. Cette methode existe pour cela, et pour nommer les
+     * extraits concernes — l'utilisateur decide alors s'il veut aussi les
+     * emporter.</p>
+     */
+    @Transactional(readOnly = true)
+    public ApercuDoublons apercuDesDoublons(Long clubId, int annee) {
+        guard.requireClubAccess(clubId);
+
+        List<LigneDouble> lignes = new ArrayList<>();
+        java.util.Map<Long, BankStatement> extraits = new java.util.LinkedHashMap<>();
+        int aEffacer = 0;
+
+        for (List<CashEntry> groupe : groupesEnDouble(clubId, annee)) {
+            CashEntry premier = groupe.get(0);
+            lignes.add(new LigneDouble(
+                    premier.getEntryDate() == null ? "—" : premier.getEntryDate().toString(),
+                    premier.getLabel(),
+                    premier.getAmountLabel(),
+                    premier.getDirection() == null ? "—" : premier.getDirection().getLabel(),
+                    groupe.size()));
+            aEffacer += groupe.size() - 1;
+
+            for (CashEntry entry : groupe) {
+                for (BankTransaction ligne : transactions.findByMatchedEntryId(entry.getId())) {
+                    BankStatement extrait = ligne.getStatement();
+                    if (extrait != null) {
+                        extraits.putIfAbsent(extrait.getId(), extrait);
+                    }
+                }
+            }
+        }
+        return new ApercuDoublons(lignes, aEffacer, new ArrayList<>(extraits.values()));
+    }
+
+    /**
      * Efface les doublons du livre sur un exercice.
      *
      * <h2>D'ou viennent ces doublons</h2>
@@ -223,13 +313,86 @@ public class BankImportService {
      * candidat. Il porte le paiement de quelqu'un, et une fiche de membre qui
      * perd un versement est un degat qu'on ne repere pas.</p>
      *
-     * @return le nombre de mouvements effaces
+     * @param avecLesExtraits emporte aussi les extraits d'ou venaient ces
+     *                        lignes, et donc les copies survivantes. Le
+     *                        nettoyage devient alors une remise a zero : plus
+     *                        rien de cet import dans le livre, le fichier peut
+     *                        etre redepose. Le dedoublonnage passe <em>avant</em>
+     *                        la suppression, pour que le compte annonce reste
+     *                        celui des doublons.
+     * @return ce qui a ete efface
      */
     @Transactional
-    public int dedoublonner(Long clubId, int annee) {
+    public Nettoyage dedoublonner(Long clubId, int annee, boolean avecLesExtraits) {
         guard.requireClubAccess(clubId);
 
-        java.util.Map<String, List<CashEntry>> groupes = new java.util.LinkedHashMap<>();
+        // Les extraits sont releves AVANT : une fois les doublons effaces,
+        // certains n'ont plus de ligne qui les designe.
+        List<Long> extraits = new ArrayList<>();
+        if (avecLesExtraits) {
+            for (BankStatement extrait : apercuDesDoublons(clubId, annee).extraits()) {
+                extraits.add(extrait.getId());
+            }
+        }
+
+        int effaces = 0;
+        for (List<CashEntry> groupe : groupesEnDouble(clubId, annee)) {
+            CashEntry garde = celuiQuOnGarde(groupe);
+            for (CashEntry entry : groupe) {
+                if (entry.getId().equals(garde.getId())) {
+                    continue;
+                }
+                detacher(entry);
+                livre.supprimer(entry.getId());
+                effaces++;
+            }
+        }
+
+        int extraitsEffaces = 0;
+        int mouvementsDesExtraits = 0;
+        for (Long id : extraits) {
+            if (statements.findById(id).isEmpty()) {
+                continue;
+            }
+            Suppression bilan = supprimer(id);
+            extraitsEffaces++;
+            mouvementsDesExtraits += bilan.mouvementsEffaces();
+        }
+
+        log.info("Dedoublonnage du club {} ({}) : {} doublon(s), {} extrait(s) et {} mouvement(s) avec eux",
+                clubId, annee, effaces, extraitsEffaces, mouvementsDesExtraits);
+        return new Nettoyage(effaces, extraitsEffaces, mouvementsDesExtraits);
+    }
+
+    /** Ce qu'un nettoyage a emporte. */
+    public record Nettoyage(int doublons, int extraits, int mouvementsDesExtraits) {
+
+        public int getDoublons() {
+            return doublons;
+        }
+
+        public int getExtraits() {
+            return extraits;
+        }
+
+        public int getMouvementsDesExtraits() {
+            return mouvementsDesExtraits;
+        }
+
+        public boolean isRienFait() {
+            return doublons == 0 && extraits == 0;
+        }
+    }
+
+    /**
+     * Les groupes de mouvements identiques d'un exercice, deux copies au moins.
+     *
+     * <p>La cle est volontairement stricte : date, sens, montant et libelle.
+     * Elle ignore la casse et les espaces de bord du libelle — « T-shirt » et
+     * « T-SHIRT  » sont la meme ligne — et rien de plus.</p>
+     */
+    private List<List<CashEntry>> groupesEnDouble(Long clubId, int annee) {
+        java.util.Map<String, List<CashEntry>> parCle = new java.util.LinkedHashMap<>();
         for (CashEntry entry : livre.livre(clubId, annee)) {
             if (entry.getPerson() != null) {
                 continue;
@@ -237,31 +400,25 @@ public class BankImportService {
             String cle = entry.getEntryDate() + "|" + entry.getDirection() + "|"
                     + entry.getAmountCents() + "|"
                     + (entry.getLabel() == null ? "" : entry.getLabel().trim().toLowerCase(Locale.ROOT));
-            groupes.computeIfAbsent(cle, k -> new ArrayList<>()).add(entry);
+            parCle.computeIfAbsent(cle, k -> new ArrayList<>()).add(entry);
         }
+        List<List<CashEntry>> doubles = new ArrayList<>();
+        for (List<CashEntry> groupe : parCle.values()) {
+            if (groupe.size() > 1) {
+                doubles.add(groupe);
+            }
+        }
+        return doubles;
+    }
 
-        int effaces = 0;
-        for (List<CashEntry> groupe : groupes.values()) {
-            if (groupe.size() < 2) {
-                continue;
-            }
-            CashEntry garde = celuiQuOnGarde(groupe);
-            for (CashEntry entry : groupe) {
-                if (entry.getId().equals(garde.getId())) {
-                    continue;
-                }
-                for (BankTransaction ligne : transactions.findByMatchedEntryId(entry.getId())) {
-                    ligne.setMatchedEntry(null);
-                    ligne.setMatchedAt(null);
-                    ligne.setMatchedBy(null);
-                    transactions.save(ligne);
-                }
-                livre.supprimer(entry.getId());
-                effaces++;
-            }
+    /** Defait le lien bancaire avant d'effacer un mouvement. */
+    private void detacher(CashEntry entry) {
+        for (BankTransaction ligne : transactions.findByMatchedEntryId(entry.getId())) {
+            ligne.setMatchedEntry(null);
+            ligne.setMatchedAt(null);
+            ligne.setMatchedBy(null);
+            transactions.save(ligne);
         }
-        log.info("Dedoublonnage du club {} ({}) : {} mouvement(s) effaces", clubId, annee, effaces);
-        return effaces;
     }
 
     /** Celui qui tient encore a une ligne bancaire ; a defaut, le plus ancien. */
@@ -471,6 +628,67 @@ public class BankImportService {
         ligne.setMatchedAt(null);
         ligne.setMatchedBy(null);
         transactions.save(ligne);
+    }
+
+    /** Ce qu'un vidage d'exercice a emporte. */
+    public record NettoyageExercice(int extraits, int lignes, int mouvements, int lignesHorsExercice) {
+
+        public boolean isVide() {
+            return extraits == 0;
+        }
+    }
+
+    /**
+     * Supprime tous les extraits qui portent des lignes sur un exercice, et
+     * avec eux ce qu'ils avaient inscrit au livre.
+     *
+     * <h2>Ce que « le livre correspondant » veut dire exactement</h2>
+     * Les mouvements <strong>nes de ces imports</strong>, et eux seuls. Une
+     * saisie faite a la main, une cotisation encaissee en especes, un solde
+     * d'ouverture : rien de tout cela ne vient d'un extrait et rien de tout
+     * cela ne part. Vider le livre entier serait plus simple a expliquer et
+     * detruirait du travail qu'aucun reimport ne rendrait.
+     *
+     * <h2>Le cas qui merite d'etre annonce</h2>
+     * Un extrait telecharge a cheval sur deux annees — decembre et janvier —
+     * porte des lignes des deux cotes. Le supprimer parce qu'il touche 2025
+     * emporte aussi ses lignes de 2024 : on ne peut pas retirer la moitie d'un
+     * import sans casser le lien qui permet de le defaire. Ces lignes sont
+     * comptees et le message le dit, plutot que de les faire disparaitre en
+     * silence.
+     *
+     * <p>Les extraits qui ne portent aucune ligne — tout etait deja present a
+     * l'import — n'appartiennent a aucun exercice et ne sont pas touches : ils
+     * figurent dans la liste de <em>toutes</em> les annees, et les emporter en
+     * vidant 2025 les retirerait aussi de 2024.</p>
+     */
+    @Transactional
+    public NettoyageExercice viderLExercice(Long clubId, int annee) {
+        guard.requireClubAccess(clubId);
+        LocalDate debut = LocalDate.of(annee, 1, 1);
+        LocalDate fin = LocalDate.of(annee, 12, 31);
+
+        int extraits = 0;
+        int lignes = 0;
+        int mouvements = 0;
+        int hors = 0;
+
+        for (BankStatement extrait : new ArrayList<>(statements.ofPeriod(clubId, debut, fin))) {
+            for (BankTransaction ligne : transactions.findByStatementIdOrderByValueDateAscIdAsc(extrait.getId())) {
+                LocalDate date = ligne.getValueDate();
+                if (date == null || date.isBefore(debut) || date.isAfter(fin)) {
+                    hors++;
+                }
+            }
+            Suppression bilan = supprimer(extrait.getId());
+            extraits++;
+            lignes += bilan.lignes();
+            mouvements += bilan.mouvementsEffaces();
+        }
+
+        log.info("Exercice {} vide pour le club {} : {} extrait(s), {} ligne(s), {} mouvement(s) du livre",
+                annee, clubId, extraits, lignes, mouvements);
+        return new NettoyageExercice(extraits, lignes, mouvements, hors);
     }
 
     /** Ce qu'une suppression d'extrait a emporte, et ce qu'elle a laisse. */

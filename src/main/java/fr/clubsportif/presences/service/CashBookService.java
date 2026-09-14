@@ -113,6 +113,76 @@ public class CashBookService {
     }
 
     /**
+     * L'etat legal, rubrique par rubrique, <strong>avec le detail dessous</strong>.
+     *
+     * <h2>Pourquoi les deux niveaux, et pas l'un ou l'autre</h2>
+     * Les huit rubriques du modele belge sont ce que le greffe attend, et elles
+     * sont trop larges pour renseigner qui que ce soit : « Autres depenses :
+     * 12 480,00 » est exact et ne dit rien. Le detail, lui, est lisible et ne
+     * suit aucun modele legal.
+     *
+     * <p>Les mettre l'un sous l'autre donne une feuille qui sert aux deux
+     * lectures : la rubrique porte le total qu'on depose, les sous-lignes disent
+     * de quoi il est fait. Aucun total n'est recalcule differemment — la somme
+     * des sous-lignes est le total de la rubrique, par construction.</p>
+     *
+     * <h2>Ce qui fait une sous-ligne</h2>
+     * La <em>ligne du plan comptable</em> quand le mouvement en porte une, et le
+     * libelle sinon. C'est ce qui permet a « FFFKAMA » de rester une seule ligne
+     * meme quand le libelle a ete precise au fil des versements — et c'est la
+     * raison pour laquelle cette ligne du plan est desormais enregistree.
+     */
+    public List<Rubrique> parRubriqueDetaillee(List<CashEntry> entries, CashDirection sens) {
+        Map<CashCategory, Long> totaux = new LinkedHashMap<>();
+        Map<CashCategory, Map<String, Long>> details = new LinkedHashMap<>();
+        Map<CashCategory, Map<String, String>> orthographe = new LinkedHashMap<>();
+
+        for (CashCategory rubrique : CashCategory.of(sens)) {
+            totaux.put(rubrique, 0L);
+            details.put(rubrique, new LinkedHashMap<>());
+            orthographe.put(rubrique, new LinkedHashMap<>());
+        }
+
+        for (CashEntry entry : entries) {
+            if (entry.getDirection() != sens || entry.getCategory() == null) {
+                continue;
+            }
+            CashCategory rubrique = entry.getCategory();
+            totaux.merge(rubrique, entry.getAmountCents(), Long::sum);
+
+            String nom = sousLigne(entry);
+            String cle = nom.toLowerCase(java.util.Locale.ROOT);
+            details.computeIfAbsent(rubrique, k -> new LinkedHashMap<>())
+                    .merge(cle, entry.getAmountCents(), Long::sum);
+            orthographe.computeIfAbsent(rubrique, k -> new LinkedHashMap<>())
+                    .putIfAbsent(cle, nom);
+        }
+
+        List<Rubrique> lignes = new ArrayList<>();
+        for (Map.Entry<CashCategory, Long> rubrique : totaux.entrySet()) {
+            List<Ligne> sous = new ArrayList<>();
+            Map<String, Long> parNom = details.getOrDefault(rubrique.getKey(), Map.of());
+            Map<String, String> noms = orthographe.getOrDefault(rubrique.getKey(), Map.of());
+            for (Map.Entry<String, Long> detail : parNom.entrySet()) {
+                sous.add(new Ligne(noms.get(detail.getKey()), detail.getValue()));
+            }
+            sous.sort(java.util.Comparator.comparing(Ligne::libelle, String.CASE_INSENSITIVE_ORDER));
+            lignes.add(new Rubrique(rubrique.getKey().getLabel(), rubrique.getValue(), sous));
+        }
+        return lignes;
+    }
+
+    /** La ligne du plan si elle est renseignee, le libelle sinon. */
+    private String sousLigne(CashEntry entry) {
+        String plan = entry.getPlanLine();
+        if (plan != null && !plan.isBlank()) {
+            return plan.trim();
+        }
+        String libelle = entry.getLabel();
+        return libelle == null || libelle.isBlank() ? "Sans libellé" : libelle.trim();
+    }
+
+    /**
      * Le total par <strong>libelle</strong>, dans l'ordre alphabetique.
      *
      * <h2>Pourquoi une seconde facon de totaliser</h2>
@@ -340,6 +410,31 @@ public class CashBookService {
     }
 
     // ---------------------------------------------------------------- vues
+
+    /** Une rubrique legale, son total, et ce qui la compose. */
+    public record Rubrique(String libelle, long cents, List<Ligne> details) {
+
+        public String getLibelle() {
+            return libelle;
+        }
+
+        public String getMontant() {
+            return CashEntry.format(cents);
+        }
+
+        public List<Ligne> getDetails() {
+            return details;
+        }
+
+        public boolean isVide() {
+            return cents == 0 && details.isEmpty();
+        }
+
+        /** Une rubrique a zero n'a rien a detailler, et le dire evite une ligne vide. */
+        public boolean isDetaillee() {
+            return !details.isEmpty();
+        }
+    }
 
     /** Une ligne de synthese : une rubrique, un total en centimes. */
     public record Ligne(String libelle, long cents) {

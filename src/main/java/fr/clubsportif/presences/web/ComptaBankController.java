@@ -374,16 +374,35 @@ public class ComptaBankController {
     }
 
     /**
-     * Efface les doublons du livre sur l'exercice affiche.
+     * Ce qu'un nettoyage des doublons effacerait — avant de l'effacer.
      *
-     * <p>Repare ce que l'ancienne regle de suppression a laisse derriere elle :
-     * des mouvements sans ligne bancaire, recrees a cote au reimport. Voir
-     * {@link BankImportService#dedoublonner}.</p>
+     * <p>Un ecran, et non un bouton qui agit tout de suite : effacer des lignes
+     * de comptabilite est irreversible, et la seule facon de juger est de voir
+     * lesquelles. L'ecran nomme aussi les extraits d'ou elles viennent, pour
+     * que la question « faut-il emporter le fichier avec » se pose la, avec les
+     * chiffres sous les yeux.</p>
      */
-    @PostMapping("/banque/dedoublonner")
-    public String dedoublonner(@RequestParam(value = "club", required = false) Long clubId,
-                               @RequestParam(value = "annee", required = false) Integer annee,
-                               RedirectAttributes redirect) {
+    @GetMapping("/livre/doublons")
+    public String doublons(@RequestParam(value = "club", required = false) Long clubId,
+                           @RequestParam(value = "annee", required = false) Integer annee,
+                           Model model) {
+        List<Club> clubs = clubsVisibles();
+        if (clubs.isEmpty()) {
+            return "compta/sans-club";
+        }
+        Club club = clubChoisi(clubs, clubId);
+        int exercice = exercice(annee);
+
+        contexte(model, club, clubs, exercice);
+        model.addAttribute("apercu", banque.apercuDesDoublons(club.getId(), exercice));
+        return "compta/doublons";
+    }
+
+    @PostMapping("/livre/doublons/effacer")
+    public String effacerLesDoublons(@RequestParam(value = "club", required = false) Long clubId,
+                                     @RequestParam(value = "annee", required = false) Integer annee,
+                                     @RequestParam(value = "extraits", defaultValue = "false") boolean extraits,
+                                     RedirectAttributes redirect) {
         List<Club> clubs = clubsVisibles();
         if (clubs.isEmpty()) {
             return "redirect:/compta";
@@ -391,11 +410,61 @@ public class ComptaBankController {
         Club club = clubChoisi(clubs, clubId);
         int exercice = exercice(annee);
 
-        int effaces = banque.dedoublonner(club.getId(), exercice);
-        redirect.addFlashAttribute("info", effaces == 0
-                ? "Aucun doublon trouvé sur l'exercice " + exercice + "."
-                : effaces + " mouvement(s) en double effacé(s) sur l'exercice " + exercice + ".");
-        return "redirect:/compta/banque?club=" + club.getId() + "&annee=" + exercice;
+        BankImportService.Nettoyage bilan = banque.dedoublonner(club.getId(), exercice, extraits);
+        if (bilan.isRienFait()) {
+            redirect.addFlashAttribute("info", "Aucun doublon trouvé sur l'exercice " + exercice + ".");
+        } else {
+            redirect.addFlashAttribute("info", bilan.doublons() + " doublon(s) effacé(s) sur l'exercice "
+                    + exercice + "."
+                    + (bilan.extraits() == 0
+                       ? ""
+                       : " " + bilan.extraits() + " extrait(s) supprimé(s) avec eux, emportant "
+                         + bilan.mouvementsDesExtraits() + " mouvement(s) de plus : le fichier peut "
+                         + "être réimporté."));
+        }
+        return "redirect:/compta/livre?club=" + club.getId() + "&annee=" + exercice;
+    }
+
+    /**
+     * Vide un exercice : tous ses extraits, et ce qu'ils avaient inscrit au
+     * livre. Protege par un mot a recopier — l'annee elle-meme, pour qu'on ne
+     * puisse pas confirmer sans avoir lu laquelle on efface.
+     */
+    @PostMapping("/banque/vider")
+    public String viderLExercice(@RequestParam(value = "club", required = false) Long clubId,
+                                 @RequestParam(value = "annee", required = false) Integer annee,
+                                 @RequestParam(value = "confirmation", required = false) String confirmation,
+                                 RedirectAttributes redirect) {
+        List<Club> clubs = clubsVisibles();
+        if (clubs.isEmpty()) {
+            return "redirect:/compta";
+        }
+        Club club = clubChoisi(clubs, clubId);
+        int exercice = exercice(annee);
+        String retour = "redirect:/compta/banque?club=" + club.getId() + "&annee=" + exercice;
+
+        // La garde vit aussi cote serveur : le script qui desactive le bouton
+        // rend le geste difficile, il ne le rend pas impossible.
+        if (confirmation == null || !confirmation.trim().equals(String.valueOf(exercice))) {
+            redirect.addFlashAttribute("error",
+                    "Rien n'a été effacé : recopiez " + exercice + " pour confirmer.");
+            return retour;
+        }
+
+        BankImportService.NettoyageExercice bilan = banque.viderLExercice(club.getId(), exercice);
+        if (bilan.isVide()) {
+            redirect.addFlashAttribute("info", "Aucun extrait à supprimer sur l'exercice " + exercice + ".");
+            return retour;
+        }
+        redirect.addFlashAttribute("info", "Exercice " + exercice + " vidé : "
+                + bilan.extraits() + " extrait(s), " + bilan.lignes() + " ligne(s) bancaire(s) et "
+                + bilan.mouvements() + " mouvement(s) du livre effacés."
+                + (bilan.lignesHorsExercice() == 0
+                   ? ""
+                   : " Attention : " + bilan.lignesHorsExercice() + " de ces lignes portaient une date "
+                     + "hors de " + exercice + " — elles appartenaient à un extrait à cheval sur deux années.")
+                + " Les saisies faites à la main n'ont pas été touchées.");
+        return retour;
     }
 
     @PostMapping("/banque/extrait/{id}/supprimer")
@@ -458,9 +527,11 @@ public class ComptaBankController {
         contexte(model, club, clubs, exercice);
         model.addAttribute("mouvements", mouvements);
         model.addAttribute("totaux", comptabilite.totaux(mouvements));
-        model.addAttribute("recettes", comptabilite.parRubrique(mouvements,
+        // Rubriques legales AVEC leur detail : la rubrique porte le total qu'on
+        // depose, les sous-lignes disent de quoi il est fait.
+        model.addAttribute("recettes", comptabilite.parRubriqueDetaillee(mouvements,
                 fr.clubsportif.presences.domain.CashDirection.RECETTE));
-        model.addAttribute("depenses", comptabilite.parRubrique(mouvements,
+        model.addAttribute("depenses", comptabilite.parRubriqueDetaillee(mouvements,
                 fr.clubsportif.presences.domain.CashDirection.DEPENSE));
         model.addAttribute("editeLe", LocalDate.now());
         model.addAttribute("soldes", ouvertures.soldes(club.getId(), exercice));
