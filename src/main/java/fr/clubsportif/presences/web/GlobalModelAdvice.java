@@ -75,6 +75,20 @@ public class GlobalModelAdvice {
      * d'evaluation, la table arrive par le modele : elle marche partout, et la
      * question ne se repose plus.</p>
      */
+    /**
+     * Les sept jours de la semaine, pour les cases d'un groupe.
+     *
+     * <p>Un groupe s'entraine n'importe quel jour ; la liste ne depend donc plus
+     * du club. Elle est posee ici, comme {@code libellesJours}, plutot que
+     * calculee dans chacun des trois chemins qui rendent la fiche d'un groupe —
+     * c'est exactement l'oubli qui vide un ecran au retour d'une saisie
+     * refusee.</p>
+     */
+    @ModelAttribute("tousLesJours")
+    public java.util.List<java.time.DayOfWeek> tousLesJours() {
+        return fr.clubsportif.presences.domain.TrainingDays.ALLOWED;
+    }
+
     @ModelAttribute("libellesJours")
     public java.util.Map<java.time.DayOfWeek, String> libellesJours() {
         java.util.Map<java.time.DayOfWeek, String> libelles = new java.util.LinkedHashMap<>();

@@ -307,6 +307,45 @@
 
     equiperGrade();
 
+    // ------------------------------------------- plafond de cases a cocher
+    //
+    // Un groupe s'entraine au plus deux jours. Le serveur le verifie et le dit,
+    // mais decouvrir la borne APRES avoir rempli la fiche et clique, c'est la
+    // decouvrir trop tard. Les cases restantes se desactivent donc des que le
+    // plafond est atteint, et une phrase apparait pour expliquer pourquoi elles
+    // ne repondent plus — une case grisee sans raison est pire qu'un refus.
+    //
+    // Rien n'est retire de l'envoi : desactiver une case NON COCHEE ne change
+    // pas ce qui part. Les cases cochees, elles, restent actives, sans quoi on
+    // ne pourrait plus revenir sur son choix.
+
+    function equiperPlafondJours() {
+        document.querySelectorAll('[data-max-jours]').forEach(function (bloc) {
+            var plafond = parseInt(bloc.getAttribute('data-max-jours'), 10);
+            if (!plafond || plafond < 1) {
+                return;
+            }
+            var cases = bloc.querySelectorAll('input[type=checkbox]');
+            if (!cases.length) {
+                return;
+            }
+            var message = bloc.querySelector('[data-max-jours-message]');
+
+            var ajuster = function () {
+                var coches = 0;
+                cases.forEach(function (c) { if (c.checked) { coches += 1; } });
+                var atteint = coches >= plafond;
+                cases.forEach(function (c) { c.disabled = atteint && !c.checked; });
+                if (message) { message.hidden = !atteint; }
+            };
+
+            cases.forEach(function (c) { c.addEventListener('change', ajuster); });
+            ajuster();
+        });
+    }
+
+    equiperPlafondJours();
+
     // ------------------------------------------- confirmations a recopier
     //
     // Les operations destructrices demandent de recopier un mot. Laissé au

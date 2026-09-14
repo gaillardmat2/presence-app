@@ -46,24 +46,27 @@
                     </div>
                 </div>
 
-                <div class="field">
+                <!--
+                  Les sept jours, et non plus ceux du club.
+
+                  La liste était bornée aux jours déclarés par le club : ouvrir
+                  un groupe du jeudi supposait d'aller d'abord cocher le jeudi
+                  deux écrans plus loin, sans que rien ne le dise. C'est le club
+                  qui adopte maintenant le jour choisi ici.
+
+                  data-max-jours borne la saisie à l'écran ; le serveur la borne
+                  aussi, et c'est lui qui fait foi.
+                -->
+                <div class="field" data-max-jours="2">
                     <label>Jours d'entraînement</label>
-                    <div th:replace="~{fragments/jours :: cases(*{days}, ${club.days}, 'days')}"></div>
+                    <div th:replace="~{fragments/jours :: cases(*{days}, ${tousLesJours}, 'days')}"></div>
                     <span class="hint">
-                        Les jours où ce groupe s'entraîne, pris parmi ceux du club.
-                        La feuille d'appel n'existe que ces jours-là.
+                        Deux jours au maximum. La feuille d'appel n'existe que ces jours-là,
+                        et le club adopte le jour choisi s'il ne le tenait pas encore.
                     </span>
-                    <!--
-                      Le jour manquant se cherche ailleurs, et rien ne le disait.
-                      Un club du jeudi dont la fiche annonce dimanche ne propose
-                      ici que dimanche ; on cherchait la cause sur cet écran-ci,
-                      à trois clics de l'endroit où elle se corrige.
-                    -->
-                    <span class="hint">
-                        Un jour manque ? Il s'ajoute d'abord sur la
-                        <a th:href="@{/admin/clubs/{id}(id=${club.id})}">fiche du club</a> —
-                        ce club tient cours le
-                        <strong th:text="${club.daysLabel}">dimanche</strong>.
+                    <span class="hint" data-max-jours-message hidden>
+                        Deux jours atteints. Décochez-en un pour en choisir un autre —
+                        au-delà, ce sont deux groupes.
                     </span>
                 </div>
 

@@ -220,10 +220,33 @@ public class AdminController {
             }
             return "admin/groupe-formulaire";
         }
-        TrainingGroup saved = form.getId() == null
-                ? clubService.createGroup(form)
-                : clubService.updateGroup(form.getId(), form);
+        // Un refus du metier — aucun jour, ou plus de deux — revient sur la
+        // fiche avec la saisie intacte, comme pour le club.
+        TrainingGroup saved;
+        try {
+            saved = form.getId() == null
+                    ? clubService.createGroup(form)
+                    : clubService.updateGroup(form.getId(), form);
+        } catch (org.springframework.web.server.ResponseStatusException e) {
+            support.prepare(model, form.getClubId());
+            model.addAttribute("error", e.getReason() == null
+                    ? "Le groupe n'a pas pu etre enregistre." : e.getReason());
+            if (form.getId() == null) {
+                model.addAttribute("candidates", java.util.List.of());
+            } else {
+                carteDuGroupe(model, clubService.requireGroup(form.getId()));
+            }
+            return "admin/groupe-formulaire";
+        }
         redirect.addFlashAttribute("info", "Groupe « " + saved.getName() + " » enregistre.");
+
+        // Le jour choisi peut sortir de la repartition des eleves du club. Le
+        // dire ici, plutot que de laisser echouer chaque inscription plus tard
+        // sur un message qui parle d'un ecran qu'on n'a pas ouvert.
+        String reserve = clubService.joursHorsRepartition(saved);
+        if (reserve != null) {
+            redirect.addFlashAttribute("error", reserve);
+        }
         return "redirect:/admin/groupes" + support.clubParam(saved.getClub());
     }
 

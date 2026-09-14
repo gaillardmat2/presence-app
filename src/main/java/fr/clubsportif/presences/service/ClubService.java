@@ -301,17 +301,87 @@ public class ClubService {
             group.setResponsibleMonitor(responsible);
         }
 
-        // Les jours du groupe, bornes a ceux du club : proposer un jeudi a un
-        // groupe dont le club ne tient pas cours le jeudi n'aurait aucun sens.
-        var ouverts = group.getClub() == null ? java.util.Set.<java.time.DayOfWeek>of()
-                : group.getClub().getDays();
-        var jours = intersection(form.daysAsSet(), ouverts);
+        appliquerLesJours(form, group);
+    }
+
+    /** Un groupe s'entraine au plus deux jours par semaine. */
+    public static final int JOURS_MAX_PAR_GROUPE = 2;
+
+    /**
+     * Les jours d'entrainement d'un groupe.
+     *
+     * <h2>N'importe quel jour, et le club suit</h2>
+     * Les jours etaient bornes a ceux du club : on ne pouvait pas ouvrir un
+     * groupe du jeudi tant que le jeudi n'etait pas declare sur la fiche du
+     * club, deux ecrans plus loin. La borne a saute — le formulaire propose les
+     * sept jours — et c'est desormais <strong>le club qui adopte</strong> le
+     * jour choisi par l'un de ses groupes.
+     *
+     * <p>Ce n'est pas une commodite : {@code Club.acceptsForStudent} exige que
+     * les jours d'un eleve figurent parmi ceux du club. Sans cette adoption, on
+     * pourrait creer le groupe du jeudi puis se voir refuser chacun de ses
+     * eleves, par une regle enoncee ailleurs. Le club reste la liste de
+     * reference ; il cesse seulement d'etre une porte fermee.</p>
+     *
+     * <h2>Deux jours au plus</h2>
+     * Un groupe est un creneau, pas un agenda. Au-dela de deux jours, ce sont
+     * deux groupes — et c'est ce que la feuille d'appel, les statistiques et la
+     * repartition des eleves supposent tous. La borne est verifiee ici, cote
+     * serveur : l'ecran la rappelle, il ne la garantit pas.
+     */
+    private void appliquerLesJours(GroupForm form, TrainingGroup group) {
+        var jours = form.daysAsSet();
         if (jours.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Choisissez au moins un jour d'entrainement parmi ceux du club ("
-                            + fr.clubsportif.presences.domain.TrainingDays.label(ouverts) + ").");
+                    "Choisissez au moins un jour d'entrainement pour ce groupe.");
+        }
+        if (jours.size() > JOURS_MAX_PAR_GROUPE) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Un groupe s'entraine au plus " + JOURS_MAX_PAR_GROUPE
+                            + " jours par semaine. Au-dela, ouvrez un second groupe : "
+                            + "c'est ce que supposent la feuille d'appel et la repartition des eleves.");
         }
         group.setDays(jours);
+
+        // Le club adopte les jours de ses groupes.
+        Club club = group.getClub();
+        if (club == null) {
+            return;
+        }
+        var duClub = new java.util.LinkedHashSet<>(club.getDays());
+        if (duClub.addAll(jours)) {
+            club.setDays(fr.clubsportif.presences.domain.TrainingDays.ordonner(duClub));
+            clubRepository.save(club);
+        }
+    }
+
+    /**
+     * Les jours d'un groupe que la repartition des eleves du club ne couvre pas.
+     *
+     * <p>Un club qui repartit ses eleves en deux groupes de jours refuse tout
+     * eleve dont les jours ne tiennent pas entierement dans l'un des deux. Le
+     * groupe peut donc exister, et ses inscriptions echouer une a une, sur un
+     * message qui parle d'un ecran qu'on n'a pas ouvert. Mieux vaut le dire au
+     * moment ou l'on cree le groupe.</p>
+     */
+    public String joursHorsRepartition(TrainingGroup group) {
+        Club club = group == null ? null : group.getClub();
+        if (club == null || !club.hasTracks()) {
+            return null;
+        }
+        var manquants = new java.util.LinkedHashSet<java.time.DayOfWeek>();
+        for (java.time.DayOfWeek jour : group.getDays()) {
+            if (!club.getTrackADaysSet().contains(jour) && !club.getTrackBDaysSet().contains(jour)) {
+                manquants.add(jour);
+            }
+        }
+        if (manquants.isEmpty()) {
+            return null;
+        }
+        return "Le " + fr.clubsportif.presences.domain.TrainingDays.label(manquants)
+                + " ne figure dans aucun groupe de jours du club (" + club.tracksLabel()
+                + "). Tant qu'il n'y sera pas, aucun eleve ne pourra etre inscrit ce jour-la : "
+                + "completez la repartition sur la fiche du club.";
     }
 
     private String blankToNull(String value) {
