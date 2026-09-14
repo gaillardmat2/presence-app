@@ -1065,6 +1065,21 @@ td.actions { text-align: right; white-space: nowrap; }
     margin: 26px 0 10px;
 }
 
+/* La ligne d'ou l'on etait parti, retrouvee au retour.
+   Le focus seul ne se voit pas quand il est pose par programme : le navigateur
+   reserve son cadre au clavier. Sans ce reperage, on revient au bon endroit
+   sans savoir qu'on y est revenu. Il s'efface tout seul au bout de deux
+   secondes — c'est un reperage, pas une selection. */
+.retour-cible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .retour-cible { transition: outline-color 240ms ease-out; }
+}
+
 /* L'etat annuel a deux niveaux : la rubrique legale, et son detail dessous.
    Le detail est decale et plus discret — sans cela, les deux niveaux se lisent
    comme une seule liste et les totaux paraissent comptes deux fois. */
