@@ -48,10 +48,31 @@ import java.util.Map;
  * mouvement.
  *
  * <p>Les <strong>rubriques que 2022 n'a jamais utilisees</strong> : « Dons et
- * legs » n'a aucune ligne dans la feuille d'origine. La laisser vide la rendrait
- * inutilisable — rien a choisir le jour ou un don arrive. Elle garde donc trois
+ * legs » et « Remunerations » n'ont aucune ligne dans la feuille d'origine. Les
+ * laisser vides les rendrait inutilisables — rien a choisir le jour ou un don
+ * arrive, ou ou le club engagerait quelqu'un. Elles gardent donc quelques
  * entrees generiques, les seules de ce fichier qui ne viennent pas des comptes
  * du club.</p>
+ *
+ * <h2>Le volontariat ne va PAS sous Remunerations</h2>
+ * Il y a ete range un temps, et c'etait faux. L'avis de la Commission des
+ * normes comptables sur les indemnites pour volontariat est explicite : ces
+ * indemnites <em>« ne doivent donc pas etre enregistrees dans le compte 62
+ * Remunerations, charges sociales et pensions, mais dans un sous-compte du
+ * compte 61 Services et biens divers »</em>. Ce n'est pas une subtilite de
+ * presentation : une indemnite de volontariat n'est pas un salaire, elle ne
+ * porte ni cotisation sociale ni precompte, et la ranger sous Remunerations
+ * ferait apparaitre au greffe une masse salariale que le club n'a pas.
+ *
+ * <p>Sur les comptes 2022 la ligne pesait 5 064,32 EUR — de loin la plus
+ * grosse apres FFFKAMA. La bonne rubrique est donc <em>Services et biens
+ * divers</em>, ou elle se trouve desormais.</p>
+ *
+ * <h2>Ce qui reste un jugement, faute de texte</h2>
+ * Le rangement de FFFKAMA et de la cotisation federale sous <em>Autres
+ * depenses</em>, et celui de Saint-Nicolas sous <em>Marchandises</em>, ne
+ * s'appuient sur aucun avis : ils se defendent et se discutent. La rubrique se
+ * change mouvement par mouvement, a cote du libelle.
  */
 public final class PlanComptable {
 
@@ -103,10 +124,18 @@ public final class PlanComptable {
                 "Petit matériel de sport",
                 "Saint-Nicolas"));
 
+        // Vide dans les comptes 2022, et ce n'est pas un oubli : le club ne paie
+        // personne. Deux entrees generiques pour que la rubrique reste
+        // utilisable le jour ou il engagerait quelqu'un.
+        //
+        // « Volontariat » vivait ici, et c'etait une erreur — voir la note sur
+        // les indemnites de volontariat en tete de classe.
         plan.put(CashCategory.REMUNERATIONS, List.of(
-                "Volontariat"));
+                "Salaire",
+                "Charges sociales"));
 
         plan.put(CashCategory.SERVICES_ET_BIENS_DIVERS, List.of(
+                "Volontariat",
                 "Location salle",
                 "Location salle souper",
                 "Réservation souper club",
