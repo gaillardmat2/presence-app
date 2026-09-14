@@ -396,6 +396,24 @@
             champ.dispatchEvent(new Event('input', { bubbles: true }));
         });
 
+        // Le meme libelle existe des deux cotes du plan : « T-SHIRT » est une
+        // recette (vente) et une depense (achat), « Souper club » aussi. Deux
+        // options portent donc la meme valeur, et le navigateur retient la
+        // derniere que Thymeleaf a marquee selectionnee — pas forcement celle
+        // de la rubrique du mouvement. On choisit ici sur le COUPLE
+        // (libelle, rubrique), qui lui est unique.
+        var voulu = plan.getAttribute('data-plan-ligne');
+        if (voulu) {
+            for (var i = 0; i < plan.options.length; i++) {
+                var option = plan.options[i];
+                if (option.value === voulu
+                        && option.getAttribute('data-categorie') === rubrique.value) {
+                    plan.selectedIndex = i;
+                    break;
+                }
+            }
+        }
+
         rubrique.addEventListener('change', suivreListe);
         suivreListe();
     }
