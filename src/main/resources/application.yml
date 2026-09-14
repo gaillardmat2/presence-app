@@ -42,6 +42,22 @@ server:
   error:
     whitelabel:
       enabled: false
+    # La page d'erreur nomme la cause.
+    #
+    # Par defaut Spring la tait : l'ecran affiche « 500 » et la phrase « Une
+    # erreur est survenue », ce qui ne laisse a personne de quoi rapporter le
+    # probleme. On se retrouve alors a deviner a partir d'un numero, et a
+    # demander a l'utilisateur d'aller lire des journaux de serveur.
+    #
+    # Ce que cela expose : le message de l'exception, et son type. Dans cette
+    # application ce sont, pour l'essentiel, des phrases metier ecrites en
+    # francais et deja destinees a etre lues — « Ce groupe ne vous est pas
+    # accessible ». Les ecrans ne sont atteignables que connecte. La trace
+    # d'appel, elle, reste cachee : elle ne dirait rien a personne ici et
+    # nommerait la structure interne.
+    include-message: always
+    include-exception: true
+    include-stacktrace: never
 
 app:
   base-url: http://localhost:8080
