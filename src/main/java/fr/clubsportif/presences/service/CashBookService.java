@@ -6,6 +6,7 @@ import fr.clubsportif.presences.domain.CashEntry;
 import fr.clubsportif.presences.domain.Club;
 import fr.clubsportif.presences.domain.Monitor;
 import fr.clubsportif.presences.domain.PaymentMethod;
+import fr.clubsportif.presences.domain.PlanComptable;
 import fr.clubsportif.presences.repository.CashEntryRepository;
 import fr.clubsportif.presences.security.AccessGuard;
 import fr.clubsportif.presences.web.form.CashEntryForm;
@@ -113,34 +114,63 @@ public class CashBookService {
     }
 
     /**
-     * L'etat legal, rubrique par rubrique, <strong>avec le detail dessous</strong>.
+     * L'etat legal, rubrique par rubrique, <strong>avec le plan comptable dessous</strong>.
      *
      * <h2>Pourquoi les deux niveaux, et pas l'un ou l'autre</h2>
      * Les huit rubriques du modele belge sont ce que le greffe attend, et elles
      * sont trop larges pour renseigner qui que ce soit : « Autres depenses :
-     * 12 480,00 » est exact et ne dit rien. Le detail, lui, est lisible et ne
-     * suit aucun modele legal.
+     * 12 480,00 » est exact et ne dit rien. Le plan comptable du club, lui, est
+     * lisible et ne suit aucun modele legal. Les mettre l'un sous l'autre donne
+     * une feuille qui sert aux deux lectures.
      *
-     * <p>Les mettre l'un sous l'autre donne une feuille qui sert aux deux
-     * lectures : la rubrique porte le total qu'on depose, les sous-lignes disent
-     * de quoi il est fait. Aucun total n'est recalcule differemment — la somme
-     * des sous-lignes est le total de la rubrique, par construction.</p>
+     * <h2>Le plan est le squelette, pas le resultat d'un comptage</h2>
+     * Toutes les lignes du plan de la rubrique sont ecrites, <strong>meme a
+     * zero</strong>, et dans l'ordre du plan. C'est la meme regle que pour les
+     * rubriques legales, et pour la meme raison : une ligne absente se lit
+     * comme un oubli, une ligne a zero se lit comme un zero. C'est aussi ce que
+     * faisait la feuille tenue a la main, ou « Cotisation 0,00 » et « Petit
+     * materiel de sport 0,00 » figuraient noir sur blanc.
+     *
+     * <p>Une premiere version ne listait que les libelles rencontres. Elle
+     * donnait une feuille differente d'une annee a l'autre selon ce qui s'etait
+     * passe, et surtout : elle ne montrait pas le plan, elle montrait son
+     * ombre.</p>
+     *
+     * <h2>Ce qui ne figure pas au plan figure quand meme</h2>
+     * Un mouvement dont le libelle n'est dans aucune ligne du plan est ajoute a
+     * la suite, apres les lignes du plan. Le faire disparaitre pour respecter
+     * une nomenclature ferait un total de rubrique que la somme de ses lignes
+     * ne retrouve pas — exactement le genre d'ecart qu'on ne s'explique plus
+     * six mois apres.
      *
      * <h2>Ce qui fait une sous-ligne</h2>
-     * La <em>ligne du plan comptable</em> quand le mouvement en porte une, et le
-     * libelle sinon. C'est ce qui permet a « FFFKAMA » de rester une seule ligne
-     * meme quand le libelle a ete precise au fil des versements — et c'est la
-     * raison pour laquelle cette ligne du plan est desormais enregistree.
+     * La <em>ligne du plan comptable</em> enregistree sur le mouvement quand il
+     * en porte une, le libelle sinon. C'est ce qui permet a « Affiliation
+     * FFFKAMA » de rester une seule ligne meme quand le libelle a ete precise
+     * au fil des versements.
      */
     public List<Rubrique> parRubriqueDetaillee(List<CashEntry> entries, CashDirection sens) {
         Map<CashCategory, Long> totaux = new LinkedHashMap<>();
-        Map<CashCategory, Map<String, Long>> details = new LinkedHashMap<>();
+        // Les lignes du plan, semees a zero et dans l'ordre du plan.
+        Map<CashCategory, Map<String, Long>> duPlan = new LinkedHashMap<>();
         Map<CashCategory, Map<String, String>> orthographe = new LinkedHashMap<>();
+        // Ce qui n'est dans aucune ligne du plan, ajoute a la suite.
+        Map<CashCategory, Map<String, Long>> horsPlan = new LinkedHashMap<>();
+        Map<CashCategory, Map<String, String>> orthographeHorsPlan = new LinkedHashMap<>();
 
         for (CashCategory rubrique : CashCategory.of(sens)) {
             totaux.put(rubrique, 0L);
-            details.put(rubrique, new LinkedHashMap<>());
-            orthographe.put(rubrique, new LinkedHashMap<>());
+            Map<String, Long> lignes = new LinkedHashMap<>();
+            Map<String, String> noms = new LinkedHashMap<>();
+            for (String ligne : PlanComptable.pour(rubrique)) {
+                String cle = ligne.toLowerCase(java.util.Locale.ROOT);
+                lignes.put(cle, 0L);
+                noms.put(cle, ligne);
+            }
+            duPlan.put(rubrique, lignes);
+            orthographe.put(rubrique, noms);
+            horsPlan.put(rubrique, new LinkedHashMap<>());
+            orthographeHorsPlan.put(rubrique, new LinkedHashMap<>());
         }
 
         for (CashEntry entry : entries) {
@@ -152,24 +182,43 @@ public class CashBookService {
 
             String nom = sousLigne(entry);
             String cle = nom.toLowerCase(java.util.Locale.ROOT);
-            details.computeIfAbsent(rubrique, k -> new LinkedHashMap<>())
-                    .merge(cle, entry.getAmountCents(), Long::sum);
-            orthographe.computeIfAbsent(rubrique, k -> new LinkedHashMap<>())
-                    .putIfAbsent(cle, nom);
+
+            Map<String, Long> lignes = duPlan.computeIfAbsent(rubrique, k -> new LinkedHashMap<>());
+            if (lignes.containsKey(cle)) {
+                lignes.merge(cle, entry.getAmountCents(), Long::sum);
+            } else {
+                horsPlan.computeIfAbsent(rubrique, k -> new LinkedHashMap<>())
+                        .merge(cle, entry.getAmountCents(), Long::sum);
+                orthographeHorsPlan.computeIfAbsent(rubrique, k -> new LinkedHashMap<>())
+                        .putIfAbsent(cle, nom);
+            }
         }
 
-        List<Rubrique> lignes = new ArrayList<>();
+        List<Rubrique> resultat = new ArrayList<>();
         for (Map.Entry<CashCategory, Long> rubrique : totaux.entrySet()) {
-            List<Ligne> sous = new ArrayList<>();
-            Map<String, Long> parNom = details.getOrDefault(rubrique.getKey(), Map.of());
-            Map<String, String> noms = orthographe.getOrDefault(rubrique.getKey(), Map.of());
-            for (Map.Entry<String, Long> detail : parNom.entrySet()) {
-                sous.add(new Ligne(noms.get(detail.getKey()), detail.getValue()));
+            CashCategory categorie = rubrique.getKey();
+            List<Ligne> details = new ArrayList<>();
+
+            // L'ordre du plan, tel qu'il est ecrit dans PlanComptable : c'est
+            // celui du dossier du club, et le trier alphabetiquement le
+            // rendrait etranger a ceux qui le lisent depuis des annees.
+            Map<String, String> noms = orthographe.getOrDefault(categorie, Map.of());
+            for (Map.Entry<String, Long> ligne : duPlan.getOrDefault(categorie, Map.of()).entrySet()) {
+                details.add(new Ligne(noms.get(ligne.getKey()), ligne.getValue()));
             }
-            sous.sort(java.util.Comparator.comparing(Ligne::libelle, String.CASE_INSENSITIVE_ORDER));
-            lignes.add(new Rubrique(rubrique.getKey().getLabel(), rubrique.getValue(), sous));
+
+            List<Ligne> autres = new ArrayList<>();
+            Map<String, String> nomsHors = orthographeHorsPlan.getOrDefault(categorie, Map.of());
+            for (Map.Entry<String, Long> ligne : horsPlan.getOrDefault(categorie, Map.of()).entrySet()) {
+                autres.add(new Ligne(nomsHors.get(ligne.getKey()), ligne.getValue()));
+            }
+            autres.sort(java.util.Comparator.comparing(Ligne::libelle, String.CASE_INSENSITIVE_ORDER));
+
+            int lignesDuPlan = details.size();
+            details.addAll(autres);
+            resultat.add(new Rubrique(categorie.getLabel(), rubrique.getValue(), details, lignesDuPlan));
         }
-        return lignes;
+        return resultat;
     }
 
     /** La ligne du plan si elle est renseignee, le libelle sinon. */
@@ -411,8 +460,16 @@ public class CashBookService {
 
     // ---------------------------------------------------------------- vues
 
-    /** Une rubrique legale, son total, et ce qui la compose. */
-    public record Rubrique(String libelle, long cents, List<Ligne> details) {
+    /**
+     * Une rubrique legale, son total, et ce qui la compose.
+     *
+     * @param lignesDuPlan combien des premieres sous-lignes viennent du plan
+     *                     comptable. Celles d'apres sont des libelles qui n'y
+     *                     figurent pas : l'ecran les distingue, parce qu'une
+     *                     ligne hors plan est le signe qu'il faut soit choisir
+     *                     une ligne existante, soit enrichir le plan.
+     */
+    public record Rubrique(String libelle, long cents, List<Ligne> details, int lignesDuPlan) {
 
         public String getLibelle() {
             return libelle;
@@ -433,6 +490,15 @@ public class CashBookService {
         /** Une rubrique a zero n'a rien a detailler, et le dire evite une ligne vide. */
         public boolean isDetaillee() {
             return !details.isEmpty();
+        }
+
+        public int getLignesDuPlan() {
+            return lignesDuPlan;
+        }
+
+        /** Des libelles qui ne figurent dans aucune ligne du plan. */
+        public boolean isAvecHorsPlan() {
+            return details.size() > lignesDuPlan;
         }
     }
 

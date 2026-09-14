@@ -1073,6 +1073,12 @@ td.actions { text-align: right; white-space: nowrap; }
 .etat-detail td { font-size: 14px; color: var(--text-second); }
 .etat-total td { font-weight: 700; }
 
+/* Un libelle qui n'est dans aucune ligne du plan. La puce ne condamne rien :
+   elle dit qu'il y a un choix a faire — reprendre une ligne existante, ou
+   ajouter celle-ci au plan. */
+.etat-marque { color: var(--warn); font-weight: 700; margin-left: 6px; }
+.etat-hors-plan td:first-child { color: var(--text-soft); }
+
 @media print {
     .etat-detail td { color: #333 !important; }
 }
