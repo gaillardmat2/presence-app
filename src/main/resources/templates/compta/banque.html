@@ -68,6 +68,23 @@
                             des lignes vides plutôt qu'une erreur.
                         </span>
                     </div>
+                    <!-- La banque est déclarée elle aussi, et pour la même raison
+                         que le format : un CSV ne porte aucune signature, rien
+                         dedans ne dit qui l'a produit. Celui qui télécharge le
+                         fichier, lui, le sait. -->
+                    <div class="field">
+                        <label for="banque">Banque d'origine</label>
+                        <select id="banque" name="banque">
+                            <option th:each="b : ${banques}" th:value="${b.name()}"
+                                    th:text="${b.label} + (${b.profilee} ? ' — colonnes connues' : '')"
+                                    th:selected="${b == banqueDefaut}">ING</option>
+                        </select>
+                        <span class="hint">
+                            Elle choisit les colonnes à essayer en premier, et le réglage à
+                            appliquer. Une banque dont les colonnes ne sont pas encore connues
+                            passe par la reconnaissance automatique.
+                        </span>
+                    </div>
                     <div class="field">
                         <label for="fichier">Fichier</label>
                         <input type="file" id="fichier" name="fichier" accept=".coda,.cod,.csv,.txt,text/csv">
@@ -108,27 +125,39 @@
             <p class="hint" style="margin: 8px 0 0">
                 <strong>Régler les colonnes</strong> n'importe rien : il vous montre votre fichier
                 tel qu'il est lu et vous laisse désigner chaque colonne. Le réglage est ensuite
-                retenu pour ce club — c'est ainsi que l'application s'adapte à votre banque, plutôt
-                qu'avec une liste de banques écrite d'avance que personne ne pourrait corriger.
+                retenu pour ce club <strong>et pour cette banque</strong> — c'est ainsi que
+                l'application s'adapte, plutôt qu'avec une liste de banques écrite d'avance que
+                personne ne pourrait corriger.
             </p>
 
-            <!-- Le réglage en vigueur, s'il y en a un. -->
-            <div class="contact-box" th:if="${reglage != null}" style="margin-top: 16px">
-                <div class="contact-row">
-                    <span class="contact-label">Réglage actif</span>
-                    <span th:text="${reglage.labelOuDefaut}">Belfius</span>
-                </div>
-                <div class="contact-row">
-                    <span class="contact-label">En-têtes ligne</span>
-                    <span th:text="${reglage.headerLine}">1</span>
+            <!-- Les réglages en vigueur, un par banque. Il y en avait un seul
+                 par club ; un club qui tient deux comptes en a deux, et le
+                 second ne doit pas écraser le premier. -->
+            <div th:unless="${reglages.isEmpty()}" style="margin-top: 16px">
+                <div th:each="r : ${reglages}" style="margin-bottom: 12px">
+                    <div class="contact-box">
+                        <div class="contact-row">
+                            <span class="contact-label">Réglage</span>
+                            <span th:text="${r.labelOuDefaut}">Belfius</span>
+                        </div>
+                        <div class="contact-row">
+                            <span class="contact-label">Banque</span>
+                            <span th:text="${r.bankLabel}">ING</span>
+                        </div>
+                        <div class="contact-row">
+                            <span class="contact-label">En-têtes ligne</span>
+                            <span th:text="${r.headerLine}">1</span>
+                        </div>
+                    </div>
+                    <form method="post" style="margin-top: 8px"
+                          th:action="@{/compta/banque/colonnes/oublier}"
+                          data-confirmer="Oublier ce réglage ? Les colonnes de cette banque seront de nouveau devinées.">
+                        <input type="hidden" name="club" th:value="${club.id}">
+                        <input type="hidden" name="banque" th:value="${r.bank?.name()}">
+                        <button class="btn btn-ghost btn-sm" type="submit">Oublier ce réglage</button>
+                    </form>
                 </div>
             </div>
-            <form method="post" th:if="${reglage != null}" style="margin-top: 12px"
-                  th:action="@{/compta/banque/colonnes/oublier}"
-                  data-confirmer="Oublier ce réglage ? Les colonnes seront de nouveau devinées.">
-                <input type="hidden" name="club" th:value="${club.id}">
-                <button class="btn btn-ghost btn-sm" type="submit">Oublier ce réglage</button>
-            </form>
         </div>
     </div>
 
@@ -240,6 +269,7 @@
                         <td><a th:href="@{'/compta/banque/extrait/' + ${e.id}}" th:text="${e.fileName}">extrait.coda</a></td>
                         <td>
                             <span th:text="${e.format.label}">CODA</span>
+                            <span th:if="${e.bank != null}" th:text="' · ' + ${e.bank.label}"> · ING</span>
                             <div class="hint" th:if="${e.sender != null}"
                                  th:text="'reçu de ' + ${e.sender}">expéditeur</div>
                         </td>

@@ -33,6 +33,18 @@ public class BankStatement {
     @Column(nullable = false, length = 10)
     private StatementFormat format;
 
+    /**
+     * La banque d'ou vient le fichier, telle qu'elle a ete declaree.
+     *
+     * <p>Retenue sur l'import et non deduite a la lecture : c'est ce qui
+     * permettra, le jour ou un profil de colonnes change, de savoir quels
+     * extraits ont ete lus avec l'ancien. Les extraits anterieurs a cette
+     * colonne ont ete marques ING — tous en venaient.</p>
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 30)
+    private Banque bank;
+
     @Column(name = "file_name", nullable = false, length = 200)
     private String fileName;
 

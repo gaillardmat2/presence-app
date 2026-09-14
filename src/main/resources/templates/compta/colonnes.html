@@ -15,7 +15,8 @@
             <h1>Régler les colonnes</h1>
             <div class="subtitle">
                 Voici votre fichier tel que l'application le découpe. Dites-lui ce que chaque
-                colonne contient : le réglage sera retenu pour ce club.
+                colonne contient : le réglage sera retenu pour ce club et pour
+                <strong th:text="${banqueChoisie.label}">ING</strong>.
             </div>
         </div>
     </div>
@@ -53,6 +54,10 @@
 
     <form method="post" th:action="@{/compta/banque/colonnes/enregistrer}" th:object="${reglage}">
         <input type="hidden" name="club" th:value="${club.id}">
+        <!-- La banque voyage avec le réglage : c'est elle qui décide lequel des
+             réglages du club sera écrasé à l'enregistrement. Sans ce champ, un
+             réglage Belfius viendrait remplacer celui d'ING. -->
+        <input type="hidden" th:field="*{bank}" th:value="${banqueChoisie.name()}">
         <input type="hidden" th:field="*{headerLine}" th:value="${ligneEntete}">
         <input type="hidden" th:field="*{separator}" th:value="${separateur}">
 

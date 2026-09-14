@@ -1,6 +1,7 @@
 package fr.clubsportif.presences.service;
 
 import fr.clubsportif.presences.domain.BankCsvMapping;
+import fr.clubsportif.presences.domain.Banque;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -111,22 +112,41 @@ public class BankCsvParser {
 
     /** Lecture par reconnaissance automatique des en-tetes. */
     public List<MouvementBancaire> lire(String contenu) {
-        return lire(contenu, null);
+        return lire(contenu, null, null);
+    }
+
+    public List<MouvementBancaire> lire(String contenu, BankCsvMapping reglage) {
+        return lire(contenu, reglage, null);
     }
 
     /**
      * Lecture d'un CSV bancaire.
      *
-     * @param reglage le reglage du club, ou null pour reconnaitre les colonnes
-     *                par leur nom. Un reglage l'emporte toujours : il a ete pose
-     *                par quelqu'un qui avait le fichier sous les yeux, et cette
-     *                connaissance-la vaut mieux qu'un dictionnaire de synonymes.
+     * <h2>Trois sources, dans cet ordre</h2>
+     * <ol>
+     *   <li>le <strong>reglage</strong> du club pour cette banque, s'il existe :
+     *       il a ete pose par quelqu'un qui avait le fichier sous les yeux, et
+     *       cette connaissance-la vaut mieux que n'importe quelle liste ;</li>
+     *   <li>le <strong>profil de la banque</strong> declaree, quand elle en a
+     *       un : les noms d'en-tete qu'elle emploie, essayes en premier ;</li>
+     *   <li>le <strong>dictionnaire general</strong>, en trois langues, pour
+     *       tout ce que les deux precedents n'ont pas nomme.</li>
+     * </ol>
+     *
+     * <p>Les trois se completent au lieu de s'exclure : un profil incomplet,
+     * ou devenu faux parce que la banque a change son export, laisse la
+     * reconnaissance faire le reste. Un import qui degrade vaut mieux qu'un
+     * import qui refuse.</p>
+     *
+     * @param reglage le reglage du club pour cette banque, ou null
+     * @param banque  la banque declaree a l'import, ou null si on ne la connait
+     *                pas — une releve automatique, par exemple
      */
-    public List<MouvementBancaire> lire(String contenu, BankCsvMapping reglage) {
+    public List<MouvementBancaire> lire(String contenu, BankCsvMapping reglage, Banque banque) {
         Fichier fichier = decouperFichier(contenu, reglage);
         Colonnes colonnes = reglage != null && reglage.isUtilisable()
                 ? imposees(reglage)
-                : reconnues(fichier.entetes());
+                : reconnues(fichier.entetes(), banque);
 
         List<MouvementBancaire> mouvements = new ArrayList<>();
         for (List<String> cellules : fichier.lignes()) {
@@ -256,16 +276,18 @@ public class BankCsvParser {
                 r.getColDocument());
     }
 
-    private Colonnes reconnues(List<String> entetes) {
+    private Colonnes reconnues(List<String> entetes, Banque banque) {
         Map<String, Integer> colonnes = new LinkedHashMap<>();
         for (int i = 0; i < entetes.size(); i++) {
             colonnes.put(normaliser(entetes.get(i)), i);
         }
 
-        int iDate = trouver(colonnes, DATES);
-        int iMontant = trouver(colonnes, MONTANTS);
-        int iDebit = trouver(colonnes, DEBITS);
-        int iCredit = trouver(colonnes, CREDITS);
+        Banque.Profil profil = banque == null ? null : banque.getProfil();
+
+        int iDate = trouver(colonnes, avec(profil == null ? null : profil.dates(), DATES));
+        int iMontant = trouver(colonnes, avec(profil == null ? null : profil.montants(), MONTANTS));
+        int iDebit = trouver(colonnes, avec(profil == null ? null : profil.debits(), DEBITS));
+        int iCredit = trouver(colonnes, avec(profil == null ? null : profil.credits(), CREDITS));
 
         if (iDate < 0 || (iMontant < 0 && iDebit < 0 && iCredit < 0)) {
             throw new CsvException("Colonnes non reconnues. En-tetes lus : "
@@ -279,18 +301,38 @@ public class BankCsvParser {
         // en sous-chaine — a celle d'un nom : le nom de la contrepartie devenait
         // alors un numero de compte, sur toutes les lignes, en silence.
         Set<Integer> prises = new HashSet<>(List.of(iDate, iMontant, iDebit, iCredit));
-        int iIban = trouver(colonnes, IBANS, prises);
+        int iIban = trouver(colonnes, avec(profil == null ? null : profil.ibans(), IBANS), prises);
         prises.add(iIban);
-        int iStructuree = trouver(colonnes, STRUCTUREES, prises);
+        int iStructuree = trouver(colonnes,
+                avec(profil == null ? null : profil.structurees(), STRUCTUREES), prises);
         prises.add(iStructuree);
-        int iCommunication = trouver(colonnes, COMMUNICATIONS, prises);
+        int iCommunication = trouver(colonnes,
+                avec(profil == null ? null : profil.libelles(), COMMUNICATIONS), prises);
         prises.add(iCommunication);
-        int iContrepartie = trouver(colonnes, CONTREPARTIES, prises);
+        int iContrepartie = trouver(colonnes,
+                avec(profil == null ? null : profil.contreparties(), CONTREPARTIES), prises);
         prises.add(iContrepartie);
-        int iPiece = trouver(colonnes, PIECES, prises);
+        int iPiece = trouver(colonnes, avec(profil == null ? null : profil.pieces(), PIECES), prises);
 
         return new Colonnes(iDate, iMontant, iDebit, iCredit,
                 iContrepartie, iIban, iCommunication, iStructuree, iPiece);
+    }
+
+    /**
+     * Les noms de la banque devant, le dictionnaire general derriere.
+     *
+     * <p>C'est toute la mecanique du profil : il ne remplace pas la
+     * reconnaissance, il passe devant elle. Une banque qui nomme sa colonne
+     * autrement qu'annonce est donc encore reconnue par le dictionnaire, au
+     * lieu de faire echouer l'import.</p>
+     */
+    private List<String> avec(List<String> duProfil, List<String> general) {
+        if (duProfil == null || duProfil.isEmpty()) {
+            return general;
+        }
+        List<String> tous = new ArrayList<>(duProfil);
+        tous.addAll(general);
+        return tous;
     }
 
     /**

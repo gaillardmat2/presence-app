@@ -139,10 +139,19 @@ public class BankImportService {
         return derniere == null ? 0 : derniere.getYear();
     }
 
-    /** Le reglage des colonnes CSV de ce club, ou null. */
+    /** Le reglage des colonnes CSV de ce club pour cette banque, ou null. */
     @Transactional(readOnly = true)
-    public BankCsvMapping reglage(Long clubId) {
-        return mappings.findByClubId(clubId).orElse(null);
+    public BankCsvMapping reglage(Long clubId, fr.clubsportif.presences.domain.Banque banque) {
+        if (banque == null) {
+            return null;
+        }
+        return mappings.findByClubIdAndBank(clubId, banque).orElse(null);
+    }
+
+    /** Tous les reglages du club, une banque par ligne. */
+    @Transactional(readOnly = true)
+    public List<BankCsvMapping> reglages(Long clubId) {
+        return mappings.findByClubIdOrderByBankAsc(clubId);
     }
 
     @Transactional(readOnly = true)
@@ -210,7 +219,8 @@ public class BankImportService {
      *               qu'une erreur, et personne ne saurait pourquoi.
      */
     @Transactional
-    public Resultat importer(Club club, MultipartFile fichier, StatementFormat format, Monitor auteur) {
+    public Resultat importer(Club club, MultipartFile fichier, StatementFormat format,
+                             fr.clubsportif.presences.domain.Banque origine, Monitor auteur) {
         if (fichier == null || fichier.isEmpty()) {
             throw new ImportException("Aucun fichier n'a ete recu.");
         }
@@ -220,7 +230,7 @@ public class BankImportService {
         guard.requireClubAccess(club.getId());
         return inscrire(club, texte(fichier), format,
                 nomPropre(fichier.getOriginalFilename(), format),
-                fr.clubsportif.presences.domain.StatementSource.MANUEL, null, auteur);
+                fr.clubsportif.presences.domain.StatementSource.MANUEL, null, origine, auteur);
     }
 
     /**
@@ -239,11 +249,36 @@ public class BankImportService {
                              fr.clubsportif.presences.domain.StatementSource source,
                              String expediteur,
                              Monitor auteur) {
+        return inscrire(club, contenu, format, nomFichier, source, expediteur, null, auteur);
+    }
+
+    /**
+     * @param origine la banque declaree, ou null quand personne ne l'a dite —
+     *                une releve automatique par boite mail, par exemple. Elle
+     *                choisit alors le reglage de colonnes a appliquer et le
+     *                profil d'en-tetes a essayer en premier.
+     */
+    @Transactional
+    public Resultat inscrire(Club club,
+                             String contenu,
+                             StatementFormat format,
+                             String nomFichier,
+                             fr.clubsportif.presences.domain.StatementSource source,
+                             String expediteur,
+                             fr.clubsportif.presences.domain.Banque origine,
+                             Monitor auteur) {
         List<MouvementBancaire> mouvements;
         try {
+            // Le reglage se cherche par club ET par banque. Sans la banque, on
+            // n'en applique aucun : appliquer « le » reglage du club reviendrait
+            // a lire un fichier Belfius avec les colonnes d'ING, ce qui ne rend
+            // pas une erreur mais des lignes fausses.
+            BankCsvMapping reglage = origine == null
+                    ? null
+                    : mappings.findByClubIdAndBank(club.getId(), origine).orElse(null);
             mouvements = format == StatementFormat.CODA
                     ? coda.lire(contenu)
-                    : csv.lire(contenu, mappings.findByClubId(club.getId()).orElse(null));
+                    : csv.lire(contenu, reglage, origine);
         } catch (CodaParser.CodaException | BankCsvParser.CsvException e) {
             throw new ImportException(e.getMessage());
         }
@@ -251,6 +286,7 @@ public class BankImportService {
         BankStatement extrait = new BankStatement();
         extrait.setClub(club);
         extrait.setFormat(format);
+        extrait.setBank(origine);
         extrait.setFileName(nomFichier);
         extrait.setSource(source);
         extrait.setSender(expediteur);

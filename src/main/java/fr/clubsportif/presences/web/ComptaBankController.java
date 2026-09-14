@@ -111,7 +111,9 @@ public class ComptaBankController {
         model.addAttribute("dernierExercice", dernier);
         model.addAttribute("nonInscrites", banque.nonRapprochees(club.getId()));
         model.addAttribute("extraits", banque.extraitsDeLExercice(club.getId(), exercice));
-        model.addAttribute("reglage", banque.reglage(club.getId()));
+        model.addAttribute("reglages", banque.reglages(club.getId()));
+        model.addAttribute("banques", fr.clubsportif.presences.domain.Banque.values());
+        model.addAttribute("banqueDefaut", fr.clubsportif.presences.domain.Banque.defaut());
         model.addAttribute("lignes", banque.lignes(club.getId(), exercice));
         model.addAttribute("formats", StatementFormat.values());
         model.addAttribute("boiteConfiguree", boite.isConfiguree());
@@ -123,6 +125,7 @@ public class ComptaBankController {
     @PostMapping("/banque/importer")
     public String importer(@RequestParam(value = "club", required = false) Long clubId,
                            @RequestParam("format") String format,
+                           @RequestParam(value = "banque", required = false) String origine,
                            @RequestParam("fichier") MultipartFile fichier,
                            RedirectAttributes redirect) {
 
@@ -134,7 +137,9 @@ public class ComptaBankController {
 
         try {
             BankImportService.Resultat resultat = banque.importer(
-                    club, fichier, StatementFormat.valueOf(format), currentUser.requireMonitor());
+                    club, fichier, StatementFormat.valueOf(format),
+                    fr.clubsportif.presences.domain.Banque.lire(origine),
+                    currentUser.requireMonitor());
 
             redirect.addFlashAttribute("info", resultat.inscrits() + " ligne(s) importee(s)"
                     + (resultat.doublons() == 0
@@ -170,6 +175,7 @@ public class ComptaBankController {
     @PostMapping("/banque/colonnes")
     public String colonnes(@RequestParam(value = "club", required = false) Long clubId,
                            @RequestParam("fichier") MultipartFile fichier,
+                           @RequestParam(value = "banque", required = false) String origine,
                            @RequestParam(value = "ligneEntete", defaultValue = "1") int ligneEntete,
                            @RequestParam(value = "separateur", required = false) String separateur,
                            Model model,
@@ -186,7 +192,9 @@ public class ComptaBankController {
             return "redirect:/compta/banque?club=" + club.getId();
         }
 
-        BankCsvMapping reglage = banque.reglage(club.getId());
+        fr.clubsportif.presences.domain.Banque declaree =
+                fr.clubsportif.presences.domain.Banque.lire(origine);
+        BankCsvMapping reglage = banque.reglage(club.getId(), declaree);
         BankCsvMapping provisoire = new BankCsvMapping();
         provisoire.setHeaderLine(Math.max(1, ligneEntete));
         provisoire.setSeparator(separateur == null || separateur.isBlank() ? null : separateur);
@@ -198,7 +206,16 @@ public class ComptaBankController {
             model.addAttribute("apercu", apercu);
             model.addAttribute("ligneEntete", provisoire.getHeaderLine());
             model.addAttribute("separateur", separateur);
-            model.addAttribute("reglage", reglage == null ? new BankCsvMapping() : reglage);
+            // Le reglage montre a l'ecran porte deja sa banque : le formulaire
+            // la renvoie en champ cache, et c'est elle qui decidera quel
+            // reglage est ecrase a l'enregistrement.
+            BankCsvMapping affiche = reglage;
+            if (affiche == null) {
+                affiche = new BankCsvMapping();
+                affiche.setBank(declaree);
+            }
+            model.addAttribute("reglage", affiche);
+            model.addAttribute("banqueChoisie", declaree);
             return "compta/colonnes";
 
         } catch (BankCsvParser.CsvException e) {
@@ -229,8 +246,12 @@ public class ComptaBankController {
             return "redirect:/compta/banque?club=" + club.getId();
         }
 
-        BankCsvMapping reglage = reglages.findByClubId(club.getId()).orElseGet(BankCsvMapping::new);
+        fr.clubsportif.presences.domain.Banque declaree =
+                saisi.getBank() == null ? fr.clubsportif.presences.domain.Banque.defaut() : saisi.getBank();
+        BankCsvMapping reglage = reglages.findByClubIdAndBank(club.getId(), declaree)
+                .orElseGet(BankCsvMapping::new);
         reglage.setClub(club);
+        reglage.setBank(declaree);
         reglage.setLabel(saisi.getLabel());
         reglage.setSeparator(saisi.getSeparator());
         reglage.setHeaderLine(Math.max(1, saisi.getHeaderLine()));
@@ -250,21 +271,26 @@ public class ComptaBankController {
         reglages.save(reglage);
 
         redirect.addFlashAttribute("info",
-                "Réglage enregistré. Il sera appliqué aux prochains imports CSV de ce club.");
+                "Réglage enregistré pour " + declaree.getLabel()
+                        + ". Il sera appliqué aux prochains imports CSV de cette banque.");
         return "redirect:/compta/banque?club=" + club.getId();
     }
 
     @PostMapping("/banque/colonnes/oublier")
     public String oublierColonnes(@RequestParam(value = "club", required = false) Long clubId,
+                                  @RequestParam(value = "banque", required = false) String origine,
                                   RedirectAttributes redirect) {
         List<Club> clubs = clubsVisibles();
         if (clubs.isEmpty()) {
             return "redirect:/compta";
         }
         Club club = clubChoisi(clubs, clubId);
-        reglages.findByClubId(club.getId()).ifPresent(reglages::delete);
+        fr.clubsportif.presences.domain.Banque declaree =
+                fr.clubsportif.presences.domain.Banque.lire(origine);
+        reglages.findByClubIdAndBank(club.getId(), declaree).ifPresent(reglages::delete);
         redirect.addFlashAttribute("info",
-                "Réglage oublié : les colonnes seront de nouveau reconnues automatiquement.");
+                "Réglage " + declaree.getLabel() + " oublié : les colonnes de cette banque "
+                        + "seront de nouveau reconnues automatiquement.");
         return "redirect:/compta/banque?club=" + club.getId();
     }
 

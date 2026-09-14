@@ -23,7 +23,9 @@ import java.time.Instant;
  * fichiers.
  */
 @Entity
-@Table(name = "bank_csv_mapping")
+@Table(name = "bank_csv_mapping",
+        uniqueConstraints = @UniqueConstraint(name = "uk_bank_csv_mapping_club_banque",
+                columnNames = {"club_id", "bank"}))
 @Getter
 @Setter
 public class BankCsvMapping {
@@ -35,9 +37,22 @@ public class BankCsvMapping {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @OneToOne(optional = false, fetch = FetchType.LAZY)
-    @JoinColumn(name = "club_id", nullable = false, unique = true)
+    /**
+     * Un reglage par club <strong>et par banque</strong>.
+     *
+     * <p>C'etait un reglage par club, et l'association n'en avait qu'une. Le
+     * jour ou un club tient deux comptes dans deux banques, ce reglage unique
+     * serait juste pour l'une et faux pour l'autre — sans rien pour le dire,
+     * puisqu'un CSV mal lu rend des lignes, pas une erreur.</p>
+     */
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    @JoinColumn(name = "club_id", nullable = false)
     private Club club;
+
+    /** La banque pour laquelle ce reglage a ete pose. */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30)
+    private Banque bank = Banque.defaut();
 
     @Column(length = 60)
     private String label;
@@ -102,6 +117,13 @@ public class BankCsvMapping {
     }
 
     public String getLabelOuDefaut() {
-        return label == null || label.isBlank() ? "Réglage enregistré" : label;
+        if (label != null && !label.isBlank()) {
+            return label;
+        }
+        return bank == null ? "Réglage enregistré" : "Réglage " + bank.getLabel();
+    }
+
+    public String getBankLabel() {
+        return bank == null ? "—" : bank.getLabel();
     }
 }
