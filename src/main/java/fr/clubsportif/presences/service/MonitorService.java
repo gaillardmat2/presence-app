@@ -14,8 +14,16 @@ import java.util.List;
 
 /**
  * Gestion des moniteurs depuis l'administration.
- * Regles : un moniteur appartient a un seul club et a au plus un groupe ;
- * les administrateurs sont choisis parmi les moniteurs existants.
+ *
+ * <p>Un moniteur appartient a un ou plusieurs clubs, avec un role propre a
+ * chacun, et y encadre <strong>autant de groupes qu'il le faut</strong> — un
+ * rattachement, celui qui s'ouvre a la connexion, et les autres en plus. Les
+ * administrateurs sont choisis parmi les moniteurs existants.</p>
+ *
+ * <p>Deux ecrans touchent aux groupes, et ils ne font pas la meme chose : la
+ * fiche du <em>groupe</em> ajoute et retire, la fiche du <em>moniteur</em>
+ * designe seulement lequel de ses groupes est le rattachement. Aucune des deux
+ * ne retire quelqu'un sans qu'on l'ait demande.</p>
  */
 @Service
 public class MonitorService {
@@ -618,22 +626,69 @@ public class MonitorService {
     }
 
     private void assignGroup(ClubMembership membership, Long groupId, Club club) {
-        TrainingGroup previous = membership.getGroup();
+        TrainingGroup ancien = membership.getGroup();
+
         if (groupId == null) {
+            // « Aucun groupe » alors qu'il en encadre d'autres : on refuse.
+            //
+            // Vider le rattachement en laissant les groupes supplementaires
+            // produit l'etat le plus incoherent du modele — la personne encadre
+            // le mardi, la feuille l'y attend, et l'application lui ouvre
+            // « Vous n'etes rattache a aucun groupe » a la connexion, avec le
+            // formulaire de demande de rattachement. removeFromGroup s'interdit
+            // deja d'y arriver ; cette porte-ci ne doit pas y mener non plus.
+            if (!membership.getExtraGroups().isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Ce moniteur encadre aussi " + nomsDesGroupes(membership.getExtraGroups())
+                                + ". Retirez-le de ces groupes depuis leur fiche avant de le "
+                                + "laisser sans groupe.");
+            }
             detachFromGroup(membership);
             membership.setGroup(null);
             return;
         }
+
         TrainingGroup group = groupRepository.findById(groupId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Groupe introuvable"));
         if (group.getClub() == null || !group.getClub().getId().equals(club.getId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Le groupe choisi n'appartient pas a ce club");
         }
-        if (previous != null && !previous.getId().equals(group.getId())) {
-            detachFromGroup(membership);
+        if (ancien != null && ancien.getId().equals(group.getId())) {
+            return;
+        }
+
+        // Ce champ DESIGNE le rattachement ; il ne retire personne.
+        //
+        // Il remplacait le groupe : corriger un numero de telephone en
+        // changeant « Groupe » au passage retirait la personne du dimanche,
+        // sans un mot — le comportement meme que la table des groupes
+        // supplementaires devait supprimer, encore vivant par cette porte. Et
+        // choisir un groupe qu'elle encadrait deja « en plus » le posait deux
+        // fois, une fois comme rattachement et une fois comme supplementaire.
+        //
+        // Desormais les deux se permutent : le nouveau quitte les groupes
+        // supplementaires pour devenir le rattachement, l'ancien y prend sa
+        // place. Rien ne se perd, rien ne se double. Retirer quelqu'un d'un
+        // groupe se fait la ou c'est ecrit sur le bouton — la fiche du groupe.
+        membership.getExtraGroups().removeIf(g -> groupId.equals(g.getId()));
+        if (ancien != null) {
+            membership.getExtraGroups().add(ancien);
         }
         membership.setGroup(group);
+    }
+
+    /** « Ados et Mardi soir », pour un message qui nomme ce dont il parle. */
+    private String nomsDesGroupes(java.util.Collection<TrainingGroup> groupes) {
+        List<String> noms = new ArrayList<>();
+        for (TrainingGroup groupe : groupes) {
+            noms.add(groupe.getName());
+        }
+        if (noms.size() == 1) {
+            return noms.get(0);
+        }
+        return String.join(", ", noms.subList(0, noms.size() - 1))
+                + " et " + noms.get(noms.size() - 1);
     }
 
     /** Un moniteur qui quitte un groupe ne peut pas en rester le responsable. */

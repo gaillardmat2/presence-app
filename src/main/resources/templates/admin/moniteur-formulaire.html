@@ -121,9 +121,10 @@
                             <option th:each="g : ${groups}" th:value="${g.id}" th:text="${g.name}">Groupe</option>
                         </select>
                         <span class="hint">
-                            Le groupe de rattachement : celui qui s'ouvre à la connexion.
-                            Un moniteur peut en encadrer d'autres — cela s'ajoute depuis la
-                            fiche du groupe concerné, et ne le retire pas d'ici.
+                            Lequel de ses groupes est le <strong>rattachement</strong> : celui qui
+                            s'ouvre à sa connexion. Changer ce choix ne le retire d'aucun groupe —
+                            l'ancien rattachement passe simplement parmi les autres.
+                            Ajouter ou retirer un groupe se fait sur la fiche du groupe.
                         </span>
                         <span class="hint" th:if="${!autresGroupes.isEmpty()}">
                             Encadre aussi :

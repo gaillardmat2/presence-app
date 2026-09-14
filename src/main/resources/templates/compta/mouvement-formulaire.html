@@ -122,16 +122,51 @@
                             les reprendre telles quelles fait que les lignes se regroupent.
                         </span>
                         <!--
-                          Une liste par rubrique. Elles ne s'affichent jamais :
-                          le navigateur ne montre que celle vers laquelle le
-                          champ pointe.
+                          Une liste par rubrique, pour l'autocomplétion à la
+                          frappe. Elle ne s'affiche jamais d'elle-même : un
+                          datalist reste invisible tant qu'on n'a pas tapé une
+                          lettre qui correspond — ce qui revient, pour qui ne le
+                          sait pas, à n'avoir aucune proposition du tout.
                         -->
                         <datalist th:each="entree : ${planComptable}"
                                   th:id="'libelles-' + ${entree.key.name()}">
                             <option th:each="l : ${entree.value}" th:value="${l}"></option>
                         </datalist>
+
                         <span class="field-error" th:if="${#fields.hasErrors('label')}"
                               th:errors="*{label}">Erreur</span>
+                    </div>
+
+                    <!--
+                      La ligne du plan comptable, au-dessus de la rubrique
+                      légale — c'est ici qu'on la cherche.
+
+                      Les huit rubriques du modèle belge sont trop larges pour
+                      décrire une dépense : « Services et biens divers » ne dit
+                      pas si c'est la salle, la banque ou le site internet. Les
+                      lignes ci-dessous sont celles que le club emploie déjà, et
+                      chacune sait sous quelle rubrique elle se range : la
+                      choisir positionne la rubrique ET remplit le libellé.
+
+                      Ce n'est qu'un raccourci. La rubrique reste modifiable en
+                      dessous, le libellé reste libre, et une ligne qui ne
+                      figure nulle part s'écrit à la main comme avant.
+                    -->
+                    <div class="field full">
+                        <label for="planLigne">Ligne du plan comptable</label>
+                        <select id="planLigne" data-plan-ligne>
+                            <option value="">— choisir une ligne, ou remplir à la main ci-dessous —</option>
+                            <optgroup th:each="entree : ${planComptable}"
+                                      th:label="${entree.key.direction.label} + ' — ' + ${entree.key.label}">
+                                <option th:each="l : ${entree.value}" th:value="${l}"
+                                        th:attr="data-categorie=${entree.key.name()}"
+                                        th:text="${l}">Ligne</option>
+                            </optgroup>
+                        </select>
+                        <span class="hint">
+                            Reprendre une ligne existante plutôt que d'en écrire une variante :
+                            c'est ce qui fait que les montants se regroupent d'une année à l'autre.
+                        </span>
                     </div>
 
                     <div class="field">

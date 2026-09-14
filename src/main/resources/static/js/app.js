@@ -346,26 +346,33 @@
 
     equiperPlafondJours();
 
-    // ------------------------------- libelles proposes par rubrique comptable
+    // ------------------------------- la ligne du plan comptable
     //
-    // Le champ « Libelle » d'un mouvement reste libre — on y ecrit ce qu'on
-    // veut. Mais devant un champ vide, on ecrit « t-shirts », puis « T-Shirt »,
-    // puis « tshirts club », et l'annee suivante trois lignes disent la meme
+    // Les huit rubriques du modele belge sont imposees, et trop larges pour
+    // decrire une depense : « Services et biens divers » ne dit pas si c'est la
+    // salle, la banque ou le site internet. Le detail vivait donc dans le
+    // libelle, un champ libre — ou l'on ecrit « t-shirts », puis « T-Shirt »,
+    // puis « tshirts club », et ou trois lignes finissent par dire la meme
     // chose sans se regrouper nulle part.
     //
-    // Le gabarit pose une liste de suggestions par rubrique ; ce bloc fait
-    // pointer le champ vers celle de la rubrique choisie. Sans script, le champ
-    // reste un champ texte ordinaire : on perd les propositions, jamais la
-    // saisie.
+    // La liste « Ligne du plan comptable » propose les lignes que le club
+    // emploie deja. Chacune sait sa rubrique : la choisir positionne la
+    // rubrique legale ET remplit le libelle. Ce n'est qu'un raccourci — les
+    // deux champs restent modifiables juste en dessous.
+    //
+    // Sans script, la liste ne fait rien et les deux champs se remplissent a la
+    // main, comme avant. Rien ne depend d'elle.
 
-    function equiperLibellesComptables() {
+    function equiperLigneDuPlan() {
+        var plan = document.querySelector('[data-plan-ligne]');
         var champ = document.querySelector('[data-libelles]');
         var rubrique = document.getElementById('category');
-        if (!champ || !rubrique) {
+        if (!plan || !champ || !rubrique) {
             return;
         }
 
-        var suivre = function () {
+        // L'autocompletion a la frappe, en plus : elle suit la rubrique.
+        var suivreListe = function () {
             var liste = document.getElementById('libelles-' + rubrique.value);
             if (liste) {
                 champ.setAttribute('list', liste.id);
@@ -374,11 +381,26 @@
             }
         };
 
-        rubrique.addEventListener('change', suivre);
-        suivre();
+        plan.addEventListener('change', function () {
+            var choisi = plan.options[plan.selectedIndex];
+            var categorie = choisi ? choisi.getAttribute('data-categorie') : null;
+            if (!categorie) {
+                return;
+            }
+            rubrique.value = categorie;
+            champ.value = plan.value;
+            // Les autres scripts et la validation du navigateur ecoutent
+            // « change » et « input » : une valeur posee par programme ne les
+            // emet pas d'elle-meme.
+            rubrique.dispatchEvent(new Event('change', { bubbles: true }));
+            champ.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+
+        rubrique.addEventListener('change', suivreListe);
+        suivreListe();
     }
 
-    equiperLibellesComptables();
+    equiperLigneDuPlan();
 
     // ------------------------------------------- confirmations a recopier
     //
