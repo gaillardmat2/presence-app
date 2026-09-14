@@ -36,8 +36,12 @@
             <tr th:each="ms : ${memberships}" th:with="m=${ms.monitor}">
                 <td>
                     <span class="row-inline">
-                        <span class="roster-avatar" style="width: 30px; height: 30px; font-size: 12px"
-                              th:text="${m.initials}">KB</span>
+                        <span class="roster-avatar" style="width: 30px; height: 30px; font-size: 12px">
+                            <img th:if="${m.hasPhoto()}"
+                                 th:src="@{/photos/moniteur/{id}(id=${m.id}, v=${m.photoVersion})}"
+                                 th:alt="${m.fullName}">
+                            <span th:unless="${m.hasPhoto()}" th:text="${m.initials}">KB</span>
+                        </span>
                         <span th:text="${m.fullName}">Nom</span>
                     </span>
                 </td>

@@ -101,6 +101,13 @@ public class BankCsvMapping {
     @Column(name = "col_document", nullable = false)
     private int colDocument = AUCUNE;
 
+    /**
+     * La seconde colonne de libelle, concatenee a la premiere pour former le
+     * libelle du livre. Chez ING : « Details du mouvement ».
+     */
+    @Column(name = "col_details", nullable = false)
+    private int colDetails = AUCUNE;
+
     @Column(name = "date_format", length = 20)
     private String dateFormat;
 

@@ -32,7 +32,12 @@
         <div class="roster-row" th:each="student : ${students}"
              th:classappend="${!student.contactComplete} ? 'is-flagged' : ''">
 
-            <a class="roster-avatar" th:href="@{'/eleves/' + ${student.id}}" th:text="${student.initials}">LB</a>
+            <a class="roster-avatar" th:href="@{'/eleves/' + ${student.id}}">
+                <img th:if="${student.hasPhoto()}"
+                     th:src="@{/eleves/{id}/photo(id=${student.id}, v=${student.photoVersion})}"
+                     th:alt="${student.fullName}">
+                <span th:unless="${student.hasPhoto()}" th:text="${student.initials}">LB</span>
+            </a>
 
             <div class="roster-main">
                 <a class="roster-name" th:href="@{'/eleves/' + ${student.id}}"

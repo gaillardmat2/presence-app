@@ -57,7 +57,8 @@ public enum Banque {
             List.of("compte contrepartie"),
             List.of("libelles"),
             List.of(),
-            List.of("devise"))),
+            List.of("devise"),
+            List.of("details du mouvement"))),
 
     BELFIUS("Belfius", null),
     KBC("KBC", null),
@@ -88,7 +89,8 @@ public enum Banque {
                          List<String> ibans,
                          List<String> libelles,
                          List<String> structurees,
-                         List<String> pieces) {
+                         List<String> pieces,
+                         List<String> details) {
     }
 
     private final String label;

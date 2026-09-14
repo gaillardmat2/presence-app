@@ -122,6 +122,18 @@
                 Une ligne déjà présente est ignorée : les extraits se chevauchent par nature, et
                 importer « le mois » recouvre les derniers jours du précédent.
             </p>
+
+            <!-- Réparation d'un dégât passé : les mouvements que l'ancienne
+                 règle de suppression laissait derrière elle, et que le réimport
+                 recréait à côté. -->
+            <form method="post" th:action="@{/compta/banque/dedoublonner}" style="margin-top: 14px"
+                  data-confirmer="Effacer les mouvements en double de cet exercice ? Deux mouvements font doublon quand la date, le sens, le montant ET le libellé sont identiques. Les cotisations rattachées à un membre ne sont jamais touchées.">
+                <input type="hidden" name="club" th:value="${club.id}">
+                <input type="hidden" name="annee" th:value="${annee}">
+                <button class="btn btn-outline btn-sm" type="submit">
+                    Effacer les doublons de l'exercice <span th:text="${annee}">2025</span>
+                </button>
+            </form>
             <p class="hint" style="margin: 8px 0 0">
                 <strong>Régler les colonnes</strong> n'importe rien : il vous montre votre fichier
                 tel qu'il est lu et vous laisse désigner chaque colonne. Le réglage est ensuite
@@ -276,6 +288,14 @@
                         <td class="num" style="text-align: right" th:text="${e.lineCount}">0</td>
                         <td class="actions">
                             <a class="btn btn-outline btn-sm" th:href="@{'/compta/banque/extrait/' + ${e.id}}">Voir</a>
+                            <!-- Supprimer depuis la liste, et pas seulement depuis la
+                                 fiche de l'extrait : quand il y en a plusieurs, on
+                                 sait lequel est de trop en les voyant côte à côte. -->
+                            <form method="post" class="inline"
+                                  th:action="@{'/compta/banque/extrait/' + ${e.id} + '/supprimer'}"
+                                  th:attr="data-confirmer=|Supprimer l'extrait ${e.fileName} ? Ses ${e.lineCount} ligne(s) et TOUS les mouvements qu'il a inscrits au livre seront effacés, y compris ceux que vous avez déjà relus.|">
+                                <button class="btn btn-ghost btn-sm" type="submit">Supprimer</button>
+                            </form>
                         </td>
                     </tr>
                     </tbody>

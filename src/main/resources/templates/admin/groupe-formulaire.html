@@ -128,7 +128,12 @@
 
             <div class="roster" th:if="${!candidates.isEmpty()}">
                 <div class="roster-row" th:each="m : ${candidates}">
-                    <span class="roster-avatar" th:text="${m.initials}">KB</span>
+                    <span class="roster-avatar">
+                        <img th:if="${m.hasPhoto()}"
+                             th:src="@{/photos/moniteur/{id}(id=${m.id}, v=${m.photoVersion})}"
+                             th:alt="${m.fullName}">
+                        <span th:unless="${m.hasPhoto()}" th:text="${m.initials}">KB</span>
+                    </span>
                     <div class="roster-main">
                         <span class="roster-name" th:text="${m.fullName}">Nom</span>
                         <span class="roster-note" th:if="${group.responsibleMonitor != null

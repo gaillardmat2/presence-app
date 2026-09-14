@@ -51,6 +51,14 @@ public class BankTransaction {
     @Column(length = 300)
     private String communication;
 
+    /**
+     * Le recit de l'operation, seconde colonne chez les banques qui en ont une.
+     * Chez ING, « Details du mouvement » : c'est la que vit la phrase utile
+     * quand la colonne « Libelles » se contente d'un intitule.
+     */
+    @Column(length = 600)
+    private String details;
+
     @Column(name = "structured_reference", length = 30)
     private String structuredReference;
 

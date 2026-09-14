@@ -25,7 +25,12 @@
         <span class="overline">Ont accès aujourd'hui</span>
         <div class="roster" style="margin-top: 8px">
             <div class="roster-row" th:each="a : ${admins}">
-                <span class="roster-avatar" th:text="${a.initials}">YP</span>
+                <span class="roster-avatar">
+                    <img th:if="${a.hasPhoto()}"
+                         th:src="@{/photos/moniteur/{id}(id=${a.id}, v=${a.photoVersion})}"
+                         th:alt="${a.fullName}">
+                    <span th:unless="${a.hasPhoto()}" th:text="${a.initials}">YP</span>
+                </span>
                 <div class="roster-main">
                     <span class="roster-name" th:text="${a.fullName}">Nom</span>
                     <span class="roster-note" th:text="${a.email}">e-mail</span>
@@ -89,7 +94,12 @@
 
             <div class="roster">
                 <div class="roster-row" th:each="s : ${sysadmins}">
-                    <span class="roster-avatar" th:text="${s.initials}">AS</span>
+                    <span class="roster-avatar">
+                        <img th:if="${s.hasPhoto()}"
+                             th:src="@{/photos/moniteur/{id}(id=${s.id}, v=${s.photoVersion})}"
+                             th:alt="${s.fullName}">
+                        <span th:unless="${s.hasPhoto()}" th:text="${s.initials}">AS</span>
+                    </span>
                     <div class="roster-main">
                         <span class="roster-name" th:text="${s.fullName}">Nom</span>
                         <span class="roster-note" th:text="${s.email}">e-mail</span>

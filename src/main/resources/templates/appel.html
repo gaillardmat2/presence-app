@@ -124,7 +124,14 @@
 
         <div class="roster">
             <div class="roster-row" th:each="row : ${sheet.monitors}">
-                <span class="roster-avatar" th:text="${row.monitor.initials}">KB</span>
+                <!-- La photo plutôt que les initiales, ici comme partout : on reconnaît
+                     un visage avant de lire deux lettres. -->
+                <span class="roster-avatar">
+                    <img th:if="${row.monitor.hasPhoto()}"
+                         th:src="@{/photos/moniteur/{id}(id=${row.monitor.id}, v=${row.monitor.photoVersion})}"
+                         th:alt="${row.monitor.fullName}">
+                    <span th:unless="${row.monitor.hasPhoto()}" th:text="${row.monitor.initials}">KB</span>
+                </span>
                 <div class="roster-main">
                     <span class="roster-name" th:text="${row.monitor.fullName}">Nom</span>
                     <span class="roster-note" th:if="${row.responsible}">Responsable du groupe</span>

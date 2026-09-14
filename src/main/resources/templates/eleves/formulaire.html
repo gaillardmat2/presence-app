@@ -92,17 +92,18 @@
                         <div class="field">
                             <label for="photo">Photo de l'élève</label>
                             <div class="photo-editor" th:if="${student != null}">
-                                <span class="photo-preview" style="width: 64px; height: 64px; font-size: 22px">
+                                <span class="photo-preview" id="apercu-photo-eleve" style="width: 64px; height: 64px; font-size: 22px">
                                     <img th:if="${student.hasPhoto()}"
                                          th:src="@{/eleves/{id}/photo(id=${student.id}, v=${student.photoVersion})}"
                                          th:alt="${student.fullName}">
                                     <span th:unless="${student.hasPhoto()}" th:text="${student.initials}">LB</span>
                                 </span>
                                 <div class="photo-controls">
-                                    <input type="file" id="photo" name="photo" accept="image/jpeg,image/png">
+                                    <input type="file" id="photo" name="photo" accept="image/jpeg,image/png"
+                                   data-apercu="#apercu-photo-eleve">
                                 </div>
                             </div>
-                            <input type="file" id="photo-nouveau" name="photo"
+                            <input type="file" id="photo-nouveau" name="photo" data-apercu="#apercu-photo-eleve"
                                    accept="image/jpeg,image/png" th:if="${student == null}">
                             <span class="hint">
                                 JPEG ou PNG, 4 Mo maximum. L'image est recadrée au carré et réduite

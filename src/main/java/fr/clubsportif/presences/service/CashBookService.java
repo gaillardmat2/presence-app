@@ -226,6 +226,7 @@ public class CashBookService {
         entry.setAmountCents(centimes);
         entry.setPaymentMethod(methode(form.getPaymentMethod()));
         entry.setDocumentRef(vide(form.getDocumentRef()));
+        entry.setPlanLine(vide(form.getPlanLine()));
         entry.setNotes(vide(form.getNotes()));
         entry.setStructuredReference(vide(form.getStructuredReference()));
         entry.setCounterpartyIban(vide(form.getCounterpartyIban()));
@@ -292,13 +293,31 @@ public class CashBookService {
      * a ecrit au moment du virement — puis le nom d'en face.
      */
     private String libelleDe(fr.clubsportif.presences.domain.BankTransaction ligne) {
-        String texte = ligne.getCommunication() != null && !ligne.getCommunication().isBlank()
-                ? ligne.getCommunication()
-                : ligne.getCounterpartyName();
-        if (texte == null || texte.isBlank()) {
-            texte = ligne.isCredit() ? "Recette bancaire" : "Depense bancaire";
+        // Le libelle de la banque, puis son recit — chez ING, « Libelles » suivi
+        // de « Details du mouvement ». La premiere colonne donne l'intitule, la
+        // seconde ce qui s'est reellement passe ; l'une sans l'autre laisse
+        // souvent une ligne qu'on ne sait pas classer six mois plus tard.
+        StringBuilder texte = new StringBuilder();
+        ajouter(texte, ligne.getCommunication());
+        ajouter(texte, ligne.getDetails());
+        if (texte.length() == 0) {
+            ajouter(texte, ligne.getCounterpartyName());
         }
-        return texte.length() > 200 ? texte.substring(0, 200) : texte;
+        if (texte.length() == 0) {
+            texte.append(ligne.isCredit() ? "Recette bancaire" : "Depense bancaire");
+        }
+        String propre = texte.toString().replaceAll("\\s+", " ").trim();
+        return propre.length() > 200 ? propre.substring(0, 200) : propre;
+    }
+
+    private void ajouter(StringBuilder texte, String morceau) {
+        if (morceau == null || morceau.isBlank()) {
+            return;
+        }
+        if (texte.length() > 0) {
+            texte.append(' ');
+        }
+        texte.append(morceau.trim());
     }
 
     @Transactional

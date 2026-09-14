@@ -17,6 +17,9 @@ import java.time.LocalDate;
  * @param structuree     la communication structuree, chiffres seuls
  * @param piece          la reference de piece portee par le fichier, quand il y
  *                       en a une : c'est la colonne « Pièce » du livre
+ * @param details        le recit de l'operation, quand la banque le met dans une
+ *                       seconde colonne. Il complete le libelle a l'affichage et
+ *                       n'entre <strong>jamais</strong> dans l'empreinte
  */
 public record MouvementBancaire(LocalDate valeur,
                                 long centimesSignes,
@@ -24,7 +27,8 @@ public record MouvementBancaire(LocalDate valeur,
                                 String iban,
                                 String communication,
                                 String structuree,
-                                String piece) {
+                                String piece,
+                                String details) {
 
     /**
      * Sans piece. Le CODA n'en donne pas : sa reference de mouvement est
@@ -32,7 +36,13 @@ public record MouvementBancaire(LocalDate valeur,
      */
     public MouvementBancaire(LocalDate valeur, long centimesSignes, String contrepartie,
                              String iban, String communication, String structuree) {
-        this(valeur, centimesSignes, contrepartie, iban, communication, structuree, null);
+        this(valeur, centimesSignes, contrepartie, iban, communication, structuree, null, null);
+    }
+
+    /** Sans recit complementaire. */
+    public MouvementBancaire(LocalDate valeur, long centimesSignes, String contrepartie,
+                             String iban, String communication, String structuree, String piece) {
+        this(valeur, centimesSignes, contrepartie, iban, communication, structuree, piece, null);
     }
 
     /**
@@ -46,6 +56,15 @@ public record MouvementBancaire(LocalDate valeur,
      * communication existent — c'est rare, et la consequence est qu'on n'en
      * garde qu'un. Le contraire, importer deux fois toute une annee sans s'en
      * apercevoir, serait bien pire.</p>
+     *
+     * <h2>Cette formule ne se retouche pas a la legere</h2>
+     * <p>Elle est un <strong>contrat avec les imports deja faits</strong> :
+     * changer ce qui entre dedans rend toutes les empreintes en base
+     * etrangeres au fichier, et le meme extrait reimporte cree alors une
+     * seconde fois chacune de ses lignes. C'est arrive une fois, en passant de
+     * la date valeur a la date comptable. D'ou {@code details}, qui enrichit
+     * l'affichage sans figurer ici : le texte montre peut evoluer, la cle
+     * ne bouge pas.</p>
      */
     public String empreinte() {
         String brut = valeur + "|" + centimesSignes + "|"

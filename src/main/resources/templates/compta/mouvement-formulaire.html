@@ -154,7 +154,11 @@
                     -->
                     <div class="field full">
                         <label for="planLigne">Ligne du plan comptable</label>
-                        <select id="planLigne" data-plan-ligne>
+                        <!-- th:field, et non un simple id : sans « name », la liste
+                             n'était jamais envoyée. Le choix positionnait bien la
+                             rubrique et le libellé, puis se perdait — et rouvrir la
+                             fiche le montrait revenu à « aucune ». -->
+                        <select id="planLigne" th:field="*{planLine}" data-plan-ligne>
                             <option value="">— choisir une ligne, ou remplir à la main ci-dessous —</option>
                             <optgroup th:each="entree : ${planComptable}"
                                       th:label="${entree.key.direction.label} + ' — ' + ${entree.key.label}">

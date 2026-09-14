@@ -53,8 +53,12 @@
             <tr th:each="s : ${students}">
                 <td>
                     <span class="row-inline">
-                        <span class="roster-avatar" style="width: 30px; height: 30px; font-size: 12px"
-                              th:text="${s.initials}">LB</span>
+                        <span class="roster-avatar" style="width: 30px; height: 30px; font-size: 12px">
+                            <img th:if="${s.hasPhoto()}"
+                                 th:src="@{/eleves/{id}/photo(id=${s.id}, v=${s.photoVersion})}"
+                                 th:alt="${s.fullName}">
+                            <span th:unless="${s.hasPhoto()}" th:text="${s.initials}">LB</span>
+                        </span>
                         <span th:text="${s.fullName}">Nom</span>
                     </span>
                 </td>

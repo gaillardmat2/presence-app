@@ -424,6 +424,19 @@ public class Monitor {
         return photoUpdatedAt != null;
     }
 
+    /**
+     * La version de la photo, pour le parametre {@code v} de son URL.
+     *
+     * <p>Sans elle, le navigateur garde l'ancienne image en cache — la reponse
+     * est cachee trente jours — et une photo qu'on vient de changer ne change
+     * pas a l'ecran. {@code Student} avait deja cet accesseur ; les moniteurs
+     * ne l'avaient pas, et c'est pour cela que leur photo n'apparaissait
+     * qu'en haut de l'ecran, la ou le principal fournissait la version.</p>
+     */
+    public Long getPhotoVersion() {
+        return photoUpdatedAt == null ? null : photoUpdatedAt.toEpochMilli();
+    }
+
     /** Le compte a ete active (lien d'inscription utilise). */
     public boolean isRegistered() {
         return passwordHash != null && !passwordHash.isBlank();

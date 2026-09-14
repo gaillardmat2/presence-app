@@ -227,6 +227,10 @@ a.bar-name:hover { color: var(--accent); }
 
 .photo-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
+/* Une photo choisie mais pas encore enregistree. L'anneau la distingue de
+   celle qui est deja en base : sans lui, l'apercu a l'air d'un fait accompli. */
+.photo-preview.photo-apercu { box-shadow: 0 0 0 2px var(--accent); }
+
 .photo-controls { flex: 1 1 240px; min-width: 0; }
 .photo-controls .field { margin-bottom: 0; }
 

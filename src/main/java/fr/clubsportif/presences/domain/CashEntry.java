@@ -62,6 +62,23 @@ public class CashEntry {
     @Column(name = "document_ref", length = 80)
     private String documentRef;
 
+    /**
+     * La ligne du plan comptable choisie dans la liste, telle quelle.
+     *
+     * <p>Elle n'etait retenue nulle part : la liste posait la rubrique et le
+     * libelle puis s'oubliait, et rouvrir la fiche la montrait revenue a
+     * « — aucune — ». On voyait donc un choix disparaitre apres l'avoir
+     * enregistre, ce qui laisse penser que l'enregistrement lui-meme n'a pas
+     * marche.</p>
+     *
+     * <p>Elle double en partie le libelle, et c'est voulu : le libelle reste
+     * libre — on le precise, on y ajoute un nom — tandis que celle-ci dit sous
+     * quelle ligne du plan le mouvement a ete range. C'est elle qui permettra
+     * de regrouper proprement, meme quand le libelle a ete enrichi.</p>
+     */
+    @Column(name = "plan_line", length = 160)
+    private String planLine;
+
     @Column(length = 500)
     private String notes;
 

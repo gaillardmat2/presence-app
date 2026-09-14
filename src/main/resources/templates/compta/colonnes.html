@@ -167,6 +167,20 @@
                     </div>
 
                     <div class="field">
+                        <label for="colDetails">Détail de l'opération</label>
+                        <select id="colDetails" th:field="*{colDetails}">
+                            <option value="-1">— non utilisée —</option>
+                            <option th:each="e, i : ${apercu.entetes}" th:value="${i.index}"
+                                    th:text="${i.index} + ' · ' + ${e}">9 · Détails du mouvement</option>
+                        </select>
+                        <span class="hint">
+                            Ajoutée au libellé, après la colonne ci-dessus. Chez ING, c'est
+                            <strong>Détails du mouvement</strong> : le libellé donne l'intitulé,
+                            celle-ci raconte l'opération.
+                        </span>
+                    </div>
+
+                    <div class="field">
                         <label for="colDocument">Pièce</label>
                         <select id="colDocument" th:field="*{colDocument}">
                             <option value="-1">— non utilisée —</option>

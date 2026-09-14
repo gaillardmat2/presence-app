@@ -18,6 +18,15 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
      */
     Optional<BankTransaction> findByClubIdAndExternalRef(Long clubId, String externalRef);
 
+    /**
+     * Les lignes bancaires rattachees a ce mouvement du livre.
+     *
+     * <p>Une seule, en pratique. La question se pose avant d'effacer un
+     * mouvement : la cle etrangere le mettrait a null d'elle-meme, mais un lien
+     * qu'on defait explicitement est un lien qu'on peut compter.</p>
+     */
+    List<BankTransaction> findByMatchedEntryId(Long entryId);
+
     List<BankTransaction> findByStatementIdOrderByValueDateAscIdAsc(Long statementId);
 
     /** Les lignes d'un exercice, dans l'ordre ou on les lit. */

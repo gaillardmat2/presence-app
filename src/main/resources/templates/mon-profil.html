@@ -50,7 +50,7 @@
             <div class="card-body">
                 <div class="photo-editor">
 
-                    <div class="photo-preview">
+                    <div class="photo-preview" id="apercu-photo">
                         <img th:if="${monitor.hasPhoto()}"
                              th:src="@{/photos/moniteur/{id}(id=${monitor.id}, v=${monitor.photoUpdatedAt.toEpochMilli()})}"
                              alt="Votre photo de profil">
@@ -60,10 +60,18 @@
                     <div class="photo-controls">
                         <div class="field">
                             <label for="photo">Choisir une image</label>
-                            <input type="file" id="photo" name="photo" accept="image/jpeg,image/png">
+                            <input type="file" id="photo" name="photo" accept="image/jpeg,image/png"
+                                   data-apercu="#apercu-photo">
                             <span class="hint">
                                 JPEG ou PNG, 4 Mo maximum. L'image est recadrée au carré et réduite
                                 automatiquement.
+                            </span>
+                            <!-- L'aperçu apparaît dès le choix du fichier ; il faut
+                                 quand même dire qu'il n'est pas encore enregistré,
+                                 sinon on referme la page en croyant que c'est fait. -->
+                            <span class="hint" data-apercu-note hidden>
+                                <strong>Aperçu.</strong> La photo ne sera enregistrée qu'en
+                                appuyant sur <em>Enregistrer</em>.
                             </span>
                         </div>
                     </div>

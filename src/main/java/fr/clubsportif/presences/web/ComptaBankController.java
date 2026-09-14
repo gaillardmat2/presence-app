@@ -264,6 +264,7 @@ public class ComptaBankController {
         reglage.setColCommunication(saisi.getColCommunication());
         reglage.setColStructured(saisi.getColStructured());
         reglage.setColDocument(saisi.getColDocument());
+        reglage.setColDetails(saisi.getColDetails());
         reglage.setDateFormat(saisi.getDateFormat() == null || saisi.getDateFormat().isBlank()
                 ? null : saisi.getDateFormat().trim());
         reglage.setUpdatedAt(java.time.Instant.now());
@@ -372,6 +373,31 @@ public class ComptaBankController {
         return "compta/extrait";
     }
 
+    /**
+     * Efface les doublons du livre sur l'exercice affiche.
+     *
+     * <p>Repare ce que l'ancienne regle de suppression a laisse derriere elle :
+     * des mouvements sans ligne bancaire, recrees a cote au reimport. Voir
+     * {@link BankImportService#dedoublonner}.</p>
+     */
+    @PostMapping("/banque/dedoublonner")
+    public String dedoublonner(@RequestParam(value = "club", required = false) Long clubId,
+                               @RequestParam(value = "annee", required = false) Integer annee,
+                               RedirectAttributes redirect) {
+        List<Club> clubs = clubsVisibles();
+        if (clubs.isEmpty()) {
+            return "redirect:/compta";
+        }
+        Club club = clubChoisi(clubs, clubId);
+        int exercice = exercice(annee);
+
+        int effaces = banque.dedoublonner(club.getId(), exercice);
+        redirect.addFlashAttribute("info", effaces == 0
+                ? "Aucun doublon trouvé sur l'exercice " + exercice + "."
+                : effaces + " mouvement(s) en double effacé(s) sur l'exercice " + exercice + ".");
+        return "redirect:/compta/banque?club=" + club.getId() + "&annee=" + exercice;
+    }
+
     @PostMapping("/banque/extrait/{id}/supprimer")
     public String supprimerExtrait(@PathVariable Long id, RedirectAttributes redirect) {
         BankStatement extrait = banque.requireExtrait(id);
@@ -379,11 +405,9 @@ public class ComptaBankController {
         try {
             BankImportService.Suppression bilan = banque.supprimer(id);
             redirect.addFlashAttribute("info", "Extrait supprimé : " + bilan.lignes()
-                    + " ligne(s), " + bilan.mouvementsEffaces() + " mouvement(s) du livre effacés"
-                    + (bilan.mouvementsConserves() == 0
-                       ? "."
-                       : ", " + bilan.mouvementsConserves()
-                         + " conservés parce que vous les aviez déjà relus."));
+                    + " ligne(s) bancaire(s) et " + bilan.mouvementsEffaces()
+                    + " mouvement(s) du livre effacés. Le fichier peut être réimporté "
+                    + "sans créer de doublon.");
         } catch (BankImportService.ImportException e) {
             redirect.addFlashAttribute("error", e.getMessage());
         }

@@ -102,6 +102,19 @@ public class BankCsvParser {
             "devise", "munt", "currency", "valuta",
             "piece", "numero de piece", "reference", "referentie", "reference du mouvement");
 
+    /**
+     * Le complement de libelle : la banque raconte l'operation dans une seconde
+     * colonne, souvent bien plus bavarde que la premiere.
+     *
+     * <p>Elle est concatenee au libelle pour l'affichage — et <strong>jamais
+     * pour l'empreinte</strong>. C'est la nuance qui compte : l'empreinte est
+     * ce qui empeche un double import, et la faire dependre du texte affiche
+     * revient a creer des doublons chaque fois qu'on ameliore l'affichage.</p>
+     */
+    private static final List<String> DETAILS = List.of(
+            "details du mouvement", "details", "detail", "omschrijving detail",
+            "description", "transaction details");
+
     private static final List<DateTimeFormatter> FORMATS_DATE = List.of(
             DateTimeFormatter.ofPattern("dd/MM/yyyy"),
             DateTimeFormatter.ofPattern("dd-MM-yyyy"),
@@ -163,6 +176,7 @@ public class BankCsvParser {
             }
 
             String communication = cellule(cellules, colonnes.communication());
+            String details = cellule(cellules, colonnes.details());
             String contrepartie = borne(cellule(cellules, colonnes.contrepartie()), 140);
             mouvements.add(new MouvementBancaire(
                     date,
@@ -171,7 +185,8 @@ public class BankCsvParser {
                     iban(cellule(cellules, colonnes.iban())),
                     borne(communication, 300),
                     structuree(cellule(cellules, colonnes.structuree()), communication),
-                    borne(cellule(cellules, colonnes.piece()), 80)));
+                    borne(cellule(cellules, colonnes.piece()), 80),
+                    borne(details, 600)));
         }
 
         if (mouvements.isEmpty()) {
@@ -218,7 +233,7 @@ public class BankCsvParser {
     /** Les index de colonne retenus, quelle qu'en soit l'origine. */
     private record Colonnes(int date, int montant, int debit, int credit,
                             int contrepartie, int iban, int communication, int structuree,
-                            int piece) {
+                            int piece, int details) {
     }
 
     private record Fichier(List<String> entetes, List<List<String>> lignes, char separateur) {
@@ -273,7 +288,7 @@ public class BankCsvParser {
     private Colonnes imposees(BankCsvMapping r) {
         return new Colonnes(r.getColDate(), r.getColAmount(), r.getColDebit(), r.getColCredit(),
                 r.getColCounterparty(), r.getColIban(), r.getColCommunication(), r.getColStructured(),
-                r.getColDocument());
+                r.getColDocument(), r.getColDetails());
     }
 
     private Colonnes reconnues(List<String> entetes, Banque banque) {
@@ -313,9 +328,11 @@ public class BankCsvParser {
                 avec(profil == null ? null : profil.contreparties(), CONTREPARTIES), prises);
         prises.add(iContrepartie);
         int iPiece = trouver(colonnes, avec(profil == null ? null : profil.pieces(), PIECES), prises);
+        prises.add(iPiece);
+        int iDetails = trouver(colonnes, avec(profil == null ? null : profil.details(), DETAILS), prises);
 
         return new Colonnes(iDate, iMontant, iDebit, iCredit,
-                iContrepartie, iIban, iCommunication, iStructuree, iPiece);
+                iContrepartie, iIban, iCommunication, iStructuree, iPiece, iDetails);
     }
 
     /**

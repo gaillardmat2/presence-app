@@ -196,6 +196,90 @@ public class BankImportService {
         return crees;
     }
 
+    /**
+     * Efface les doublons du livre sur un exercice.
+     *
+     * <h2>D'ou viennent ces doublons</h2>
+     * De l'ancienne regle de suppression. Un extrait supprime laissait derriere
+     * lui les mouvements deja relus — rubrique choisie, libelle corrige — au
+     * motif de ne pas effacer le travail de quelqu'un. Ces lignes restaient
+     * dans le livre sans plus aucun lien avec une ligne bancaire ; le garde-fou
+     * qui empeche un double import, lui, ne connait que les lignes bancaires.
+     * Reimporter le meme fichier recreait donc a cote chacune de ces lignes.
+     *
+     * <p>La regle a change et le probleme ne reviendra pas. Restent celles qui
+     * sont deja la, et les effacer une par une n'est pas une option quand il y
+     * en a cinq cents.</p>
+     *
+     * <h2>Ce qu'il efface, et ce qu'il ne touche pas</h2>
+     * Deux mouvements font doublon quand ils ont <strong>la meme date, le meme
+     * sens, le meme montant et le meme libelle</strong>. C'est strict a dessein :
+     * deux vraies depenses identiques le meme jour existent, et en perdre une
+     * serait pire que garder un doublon. Le garde est celui qui tient encore a
+     * une ligne bancaire, pour ne pas casser le rapprochement ; a defaut, le
+     * plus ancien.
+     *
+     * <p>Un mouvement rattache a une personne — une cotisation — n'est jamais
+     * candidat. Il porte le paiement de quelqu'un, et une fiche de membre qui
+     * perd un versement est un degat qu'on ne repere pas.</p>
+     *
+     * @return le nombre de mouvements effaces
+     */
+    @Transactional
+    public int dedoublonner(Long clubId, int annee) {
+        guard.requireClubAccess(clubId);
+
+        java.util.Map<String, List<CashEntry>> groupes = new java.util.LinkedHashMap<>();
+        for (CashEntry entry : livre.livre(clubId, annee)) {
+            if (entry.getPerson() != null) {
+                continue;
+            }
+            String cle = entry.getEntryDate() + "|" + entry.getDirection() + "|"
+                    + entry.getAmountCents() + "|"
+                    + (entry.getLabel() == null ? "" : entry.getLabel().trim().toLowerCase(Locale.ROOT));
+            groupes.computeIfAbsent(cle, k -> new ArrayList<>()).add(entry);
+        }
+
+        int effaces = 0;
+        for (List<CashEntry> groupe : groupes.values()) {
+            if (groupe.size() < 2) {
+                continue;
+            }
+            CashEntry garde = celuiQuOnGarde(groupe);
+            for (CashEntry entry : groupe) {
+                if (entry.getId().equals(garde.getId())) {
+                    continue;
+                }
+                for (BankTransaction ligne : transactions.findByMatchedEntryId(entry.getId())) {
+                    ligne.setMatchedEntry(null);
+                    ligne.setMatchedAt(null);
+                    ligne.setMatchedBy(null);
+                    transactions.save(ligne);
+                }
+                livre.supprimer(entry.getId());
+                effaces++;
+            }
+        }
+        log.info("Dedoublonnage du club {} ({}) : {} mouvement(s) effaces", clubId, annee, effaces);
+        return effaces;
+    }
+
+    /** Celui qui tient encore a une ligne bancaire ; a defaut, le plus ancien. */
+    private CashEntry celuiQuOnGarde(List<CashEntry> groupe) {
+        for (CashEntry entry : groupe) {
+            if (!transactions.findByMatchedEntryId(entry.getId()).isEmpty()) {
+                return entry;
+            }
+        }
+        CashEntry plusAncien = groupe.get(0);
+        for (CashEntry entry : groupe) {
+            if (entry.getId() < plusAncien.getId()) {
+                plusAncien = entry;
+            }
+        }
+        return plusAncien;
+    }
+
     @Transactional(readOnly = true)
     public BankStatement requireExtrait(Long id) {
         BankStatement extrait = statements.findById(id)
@@ -319,6 +403,7 @@ public class BankImportService {
             ligne.setCounterpartyName(mouvement.contrepartie());
             ligne.setCounterpartyIban(mouvement.iban());
             ligne.setCommunication(mouvement.communication());
+            ligne.setDetails(mouvement.details());
             ligne.setStructuredReference(mouvement.structuree());
             ligne.setDocumentRef(mouvement.piece());
             ligne.setExternalRef(empreinte);
@@ -411,12 +496,20 @@ public class BankImportService {
      * arrivent : garder cette regle aurait rendu tout extrait indestructible, y
      * compris celui qu'on vient de deposer sur le mauvais club.
      *
-     * <p>Le bon critere n'est plus le rapprochement mais la <em>relecture</em>.
-     * Un mouvement encore marque « a classer » n'existe que par cet import et
-     * part avec lui. Un mouvement relu — rubrique choisie, libelle corrige,
-     * piece jointe — est devenu la comptabilite du club : il reste, simplement
-     * detache. Effacer le travail de quelqu'un parce qu'il a supprime un
-     * fichier serait la pire des surprises.</p>
+     * <h2>Tout part, y compris ce qui avait ete relu</h2>
+     * <p>La regle a d'abord ete « on garde les mouvements relus » — rubrique
+     * choisie, libelle corrige — pour ne pas effacer le travail de quelqu'un.
+     * L'intention etait bonne et le resultat mauvais : ces lignes conservees
+     * restaient dans le livre, detachees de tout, et le meme extrait reimporte
+     * les recreait a cote. On se retrouvait avec chaque depense en double, sans
+     * rien a l'ecran pour dire pourquoi.</p>
+     *
+     * <p>Un extrait supprime emporte donc maintenant <strong>toutes</strong>
+     * les lignes qu'il avait inscrites. C'est la seule regle qui rende
+     * « supprimer puis reimporter » sur : on repart du fichier, et le livre
+     * dit exactement ce que le fichier dit. La suppression demande confirmation
+     * et annonce combien de mouvements elle emporte — c'est la que se joue la
+     * prudence, pas dans une conservation partielle que personne ne voit.</p>
      */
     @Transactional
     public Suppression supprimer(Long statementId) {
@@ -431,11 +524,8 @@ public class BankImportService {
             if (mouvement == null) {
                 continue;
             }
-            if (mouvement.isToClassify()) {
-                aEffacer.add(mouvement);
-            } else {
-                conserves++;
-            }
+            // TOUT part, relu ou non — voir la note de tete de methode.
+            aEffacer.add(mouvement);
             // Le lien part avant le mouvement : la cle etrangere le mettrait a
             // null de toute facon, mais l'ecrire ici rend l'ordre lisible.
             ligne.setMatchedEntry(null);
@@ -447,8 +537,8 @@ public class BankImportService {
             livre.supprimer(mouvement.getId());
         }
 
-        log.info("Extrait {} supprime : {} ligne(s), {} mouvement(s) effaces, {} conserves",
-                statementId, lignes.size(), aEffacer.size(), conserves);
+        log.info("Extrait {} supprime : {} ligne(s), {} mouvement(s) du livre effaces",
+                statementId, lignes.size(), aEffacer.size());
         return new Suppression(lignes.size(), aEffacer.size(), conserves);
     }
 

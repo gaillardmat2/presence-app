@@ -402,6 +402,58 @@
 
     equiperLigneDuPlan();
 
+    // ------------------------------------------- apercu d'une photo choisie
+    //
+    // Choisir un fichier ne montrait rien : le cadre gardait les initiales
+    // jusqu'a l'enregistrement, et on ne savait pas si le bon fichier avait ete
+    // pris — ni, sur telephone, si la photo etait a l'endroit. L'apercu se
+    // fabrique ici, sans aucun aller-retour serveur : le fichier est deja dans
+    // le navigateur.
+    //
+    // Rien n'est envoye tant qu'on n'enregistre pas. Sans script, le formulaire
+    // marche exactement comme avant.
+
+    function equiperApercuPhoto() {
+        var champs = document.querySelectorAll('input[type="file"][data-apercu]');
+        Array.prototype.forEach.call(champs, function (champ) {
+            var cadre = document.querySelector(champ.getAttribute('data-apercu'));
+            if (!cadre || typeof FileReader === 'undefined') {
+                return;
+            }
+
+            champ.addEventListener('change', function () {
+                var fichier = champ.files && champ.files[0];
+                if (!fichier || fichier.type.indexOf('image/') !== 0) {
+                    return;
+                }
+                var lecteur = new FileReader();
+                lecteur.onload = function () {
+                    // Le cadre contient soit une image deja la, soit les
+                    // initiales. On remplace son contenu par l'image choisie et
+                    // on annonce que c'est un apercu : une photo qui apparait
+                    // sans un mot laisse croire qu'elle est deja enregistree.
+                    var image = cadre.querySelector('img');
+                    if (!image) {
+                        cadre.innerHTML = '';
+                        image = document.createElement('img');
+                        cadre.appendChild(image);
+                    }
+                    image.src = lecteur.result;
+                    image.alt = 'Aperçu de la photo choisie';
+                    cadre.classList.add('photo-apercu');
+
+                    var note = cadre.parentNode.querySelector('[data-apercu-note]');
+                    if (note) {
+                        note.hidden = false;
+                    }
+                };
+                lecteur.readAsDataURL(fichier);
+            });
+        });
+    }
+
+    equiperApercuPhoto();
+
     // ------------------------------------------- confirmations a recopier
     //
     // Les operations destructrices demandent de recopier un mot. Laissé au

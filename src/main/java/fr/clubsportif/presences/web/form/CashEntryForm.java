@@ -49,6 +49,15 @@ public class CashEntryForm {
 
     private String documentRef;
 
+    /**
+     * La ligne du plan comptable choisie dans la liste.
+     *
+     * <p>Le champ existait a l'ecran mais pas ici : la liste n'avait pas de
+     * {@code name}, elle n'etait donc jamais envoyee, et le choix se perdait
+     * entre l'enregistrement et la reouverture de la fiche.</p>
+     */
+    private String planLine;
+
     private String notes;
 
     /** Communication structuree, IBAN et nom de la contrepartie : ce qui servira au rapprochement. */
@@ -108,6 +117,7 @@ public class CashEntryForm {
         form.setAmount(entry.getAmountLabel());
         form.setPaymentMethod(entry.getPaymentMethod() == null ? "BANQUE" : entry.getPaymentMethod().name());
         form.setDocumentRef(entry.getDocumentRef());
+        form.setPlanLine(entry.getPlanLine());
         form.setNotes(entry.getNotes());
         form.setStructuredReference(entry.getStructuredReference());
         form.setCounterpartyIban(entry.getCounterpartyIban());
