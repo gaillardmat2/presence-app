@@ -34,7 +34,7 @@
             <tbody>
             <tr th:each="group : ${groups}">
                 <td th:text="${group.name}">Groupe</td>
-                <td th:text="${group.scheduleLabel}">Dimanche</td>
+                <td th:text="${group.scheduleLabel}">Mardi · 18h30 – 20h</td>
                 <td th:text="${group.location} ?: '—'">Lieu</td>
                 <td>
                     <span th:if="${group.responsibleMonitor != null}"
