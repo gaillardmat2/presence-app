@@ -438,7 +438,7 @@
         // derniere que Thymeleaf a marquee selectionnee — pas forcement celle
         // de la rubrique du mouvement. On choisit ici sur le COUPLE
         // (libelle, rubrique), qui lui est unique.
-        var voulu = plan.getAttribute('data-plan-ligne');
+        var voulu = plan.getAttribute('data-plan-choisi');
         if (voulu) {
             for (var i = 0; i < plan.options.length; i++) {
                 var option = plan.options[i];

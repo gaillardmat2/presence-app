@@ -161,8 +161,27 @@
                              n'était jamais envoyée. Le choix positionnait bien la
                              rubrique et le libellé, puis se perdait — et rouvrir la
                              fiche le montrait revenu à « aucune ». -->
-                        <select id="planLigne" th:field="*{planLine}"
-                                th:attr="data-plan-ligne=*{planLine}">
+                        <!--
+                          DEUX attributs, et la distinction n'est pas cosmétique.
+
+                          « data-plan-ligne » est le MARQUEUR : c'est lui que le
+                          script cherche pour savoir que cette liste existe. Il
+                          est statique et n'a pas de valeur, donc il est toujours
+                          là.
+
+                          « data-plan-choisi » porte la valeur enregistrée. Elle
+                          peut être vide — c'est le cas de tout mouvement pas
+                          encore classé — et Thymeleaf RETIRE purement et
+                          simplement un attribut dont l'expression vaut null.
+
+                          Les avoir confondus a coûté la fonctionnalité entière :
+                          le marqueur portait la valeur, disparaissait sur une
+                          fiche non classée, et le script s'arrêtait avant même
+                          de s'installer. Autrement dit il ne marchait que là où
+                          il ne servait à rien.
+                        -->
+                        <select id="planLigne" th:field="*{planLine}" data-plan-ligne
+                                th:attr="data-plan-choisi=*{planLine}">
                             <option value="">— choisir une ligne, ou remplir à la main ci-dessous —</option>
                             <optgroup th:each="entree : ${planComptable}"
                                       th:label="${entree.key.direction.label} + ' — ' + ${entree.key.label}">

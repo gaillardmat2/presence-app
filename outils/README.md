@@ -6,6 +6,7 @@ qu'aucun outil ne l'arrête. Ils se lancent depuis la racine du projet :
 ```
 python3 outils/verif-compilation.py   # LE PREMIER À LANCER — sort en erreur
 python3 outils/verif-annotations.py   # sort en erreur si un problème est trouvé
+python3 outils/verif-marqueurs.py     # un marqueur JS posé par th:attr
 python3 outils/verif-fragments.py     # th:replace + th:if sur la même balise
 python3 outils/verif-sauvegarde.py    # une table oubliée dans les sauvegardes
 python3 outils/verif-booleens.py      # liste, à relire
@@ -35,6 +36,27 @@ une minuscule — `currentUser` est un champ, `HttpStatus` est un type de Spring
 que `javac` annonce aussi comme « variable » parce qu'il bute sur
 `HttpStatus.FORBIDDEN`. Les faux positifs restants sont nommés un par un dans
 `CONNUS`, avec leur raison, plutôt que tus par catégorie.
+
+## verif-marqueurs.py
+
+Le JavaScript s'accroche aux gabarits par sélecteur d'attribut :
+`document.querySelector('[data-plan-ligne]')`. Tant que l'attribut est écrit en
+dur, il est toujours là. Le jour où on lui fait porter une valeur —
+`th:attr="data-plan-ligne=*{planLine}"` — tout change en silence : **Thymeleaf
+retire un attribut dont l'expression vaut `null`**. Sur un mouvement pas encore
+classé, `planLine` est vide, l'attribut disparaît, et la fonctionnalité entière
+ne s'installe pas — précisément sur les fiches où elle devait servir. Elle ne
+marchait plus que là où elle était inutile, sans erreur ni ligne de journal.
+
+La règle : un attribut est soit un **marqueur** statique, soit une **valeur**
+posée par `th:attr`. Jamais les deux. Quand il faut les deux, ce sont deux
+attributs.
+
+Elle n'est pas absolue — `data-appel=${sheet.editable} ? 'eleve' : null` fait
+disparaître le marqueur *exprès*, et c'est la fonctionnalité. Aucun script ne
+peut trancher sans connaître le contrôleur : celui-ci dresse donc la liste, et
+chaque cas jugé une fois est inscrit dans `ACCEPTES` avec sa raison. Ce qui
+apparaît en plus n'a pas encore été regardé.
 
 ## verif-annotations.py
 
