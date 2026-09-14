@@ -364,6 +364,77 @@ public class BankImportService {
         return new Nettoyage(effaces, extraitsEffaces, mouvementsDesExtraits);
     }
 
+    /** Ce qu'une remise a zero a emporte. */
+    public record RemiseAZero(int mouvements, int cotisations, int extraits, int lignes) {
+
+        public int getMouvements() {
+            return mouvements;
+        }
+
+        public int getCotisations() {
+            return cotisations;
+        }
+
+        public int getExtraits() {
+            return extraits;
+        }
+
+        public int getLignes() {
+            return lignes;
+        }
+    }
+
+    /**
+     * Efface <strong>tout</strong> le livre d'un exercice, doublons ou non.
+     *
+     * <h2>Ce n'est pas le dedoublonnage, et il ne faut pas les confondre</h2>
+     * Le dedoublonnage garde un exemplaire de chaque ligne et epargne les
+     * cotisations : c'est une reparation. Celle-ci n'epargne rien — les
+     * mouvements venus de la banque, ceux saisis a la main, et les cotisations
+     * rattachees a un membre partent tous. Un versement efface disparait aussi
+     * de la fiche du membre qui l'avait paye, et rien ne le lui rendra : c'est
+     * la raison pour laquelle l'ecran fait recopier l'annee et annonce le
+     * nombre de cotisations concernees avant d'agir.
+     *
+     * <p>Elle existe parce que la reparation ligne par ligne n'a pas de sens
+     * quand un exercice entier est a refaire : on vide, on reimporte, on
+     * reclasse. Le solde d'ouverture, lui, n'est pas un mouvement du livre et
+     * reste — le saisir de nouveau serait une erreur de plus a commettre.</p>
+     *
+     * @param avecLesExtraits emporte aussi les extraits de l'exercice, pour que
+     *                        le fichier puisse etre redepose. Les mouvements
+     *                        etant deja partis, il ne reste alors que les lignes
+     *                        bancaires a retirer.
+     */
+    @Transactional
+    public RemiseAZero viderToutLeLivre(Long clubId, int annee, boolean avecLesExtraits) {
+        guard.requireClubAccess(clubId);
+
+        int mouvements = 0;
+        int cotisations = 0;
+        for (CashEntry entry : new ArrayList<>(livre.livre(clubId, annee))) {
+            if (entry.getPerson() != null) {
+                cotisations++;
+            }
+            detacher(entry);
+            livre.supprimer(entry.getId());
+            mouvements++;
+        }
+
+        int extraits = 0;
+        int lignes = 0;
+        if (avecLesExtraits) {
+            NettoyageExercice bilan = viderLExercice(clubId, annee);
+            extraits = bilan.extraits();
+            lignes = bilan.lignes();
+        }
+
+        log.warn("Livre de l'exercice {} vide pour le club {} : {} mouvement(s) dont {} cotisation(s), "
+                + "{} extrait(s) et {} ligne(s) bancaire(s)",
+                annee, clubId, mouvements, cotisations, extraits, lignes);
+        return new RemiseAZero(mouvements, cotisations, extraits, lignes);
+    }
+
     /** Ce qu'un nettoyage a emporte. */
     public record Nettoyage(int doublons, int extraits, int mouvementsDesExtraits) {
 

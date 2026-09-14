@@ -398,6 +398,38 @@ public class MonitorService {
         return monitorRepository.findBySysadminTrueAndEnabledTrueOrderByLastNameAsc();
     }
 
+    /**
+     * Les moniteurs qu'on peut encore nommer administrateur systeme :
+     * <strong>tous</strong>, tous clubs confondus, sauf ceux qui le sont deja.
+     *
+     * <h2>Pourquoi tous, et pas seulement les gerants de club</h2>
+     * L'ecran ne proposait que les administrateurs du club affiche. Ce n'etait
+     * pas une regle, c'etait une liste : le service, lui, n'a jamais rien exige
+     * de tel. La consequence etait qu'il fallait d'abord nommer quelqu'un
+     * gerant d'un club dont il n'avait que faire, pour pouvoir ensuite lui
+     * donner l'acces systeme — et qu'il gardait au passage des droits sur ce
+     * club, que personne ne songeait a lui retirer.
+     *
+     * <p>Les deux roles sont independants et le restent : le role systeme ne
+     * porte sur aucun club, et l'appartenance a un club ne dit rien du systeme.
+     * Celui qui tient les sauvegardes n'a pas a gerer un club pour cela.</p>
+     *
+     * <p>La liste ne filtre pas par club : le role n'en depend pas, et seul un
+     * administrateur systeme peut l'accorder — {@link #setSysadmin} le
+     * verifie.</p>
+     */
+    @Transactional(readOnly = true)
+    public List<Monitor> nommablesSysadmin() {
+        guard.requireSysadmin();
+        List<Monitor> nommables = new ArrayList<>();
+        for (Monitor monitor : monitorRepository.findAllByOrderByLastNameAscFirstNameAsc()) {
+            if (!monitor.isSysadmin() && monitor.isEnabled()) {
+                nommables.add(monitor);
+            }
+        }
+        return nommables;
+    }
+
     /** Empreinte des champs d'identite, pour detecter une retouche par un tiers. */
     private String identite(Monitor monitor) {
         return monitor.getFirstName() + "|" + monitor.getLastName()

@@ -395,7 +395,64 @@ public class ComptaBankController {
 
         contexte(model, club, clubs, exercice);
         model.addAttribute("apercu", banque.apercuDesDoublons(club.getId(), exercice));
+
+        // De quoi decider en connaissance de cause pour la remise a zero, qui
+        // se trouve sur le meme ecran : combien de lignes, et combien portent le
+        // versement de quelqu'un.
+        var livre = comptabilite.livre(club.getId(), exercice);
+        int cotisations = 0;
+        for (var mouvement : livre) {
+            if (mouvement.getPerson() != null) {
+                cotisations++;
+            }
+        }
+        model.addAttribute("totalDuLivre", livre.size());
+        model.addAttribute("cotisationsDuLivre", cotisations);
+        model.addAttribute("extraitsDeLExercice", banque.extraitsDeLExercice(club.getId(), exercice));
         return "compta/doublons";
+    }
+
+    /**
+     * Efface tout le livre d'un exercice, et au choix les extraits avec.
+     *
+     * <p>Le mot a recopier est l'annee : on ne peut pas confirmer sans avoir lu
+     * laquelle on efface. La garde est aussi cote serveur — le script qui
+     * desactive le bouton rend le geste difficile, il ne le rend pas
+     * impossible.</p>
+     */
+    @PostMapping("/livre/vider")
+    public String viderLeLivre(@RequestParam(value = "club", required = false) Long clubId,
+                               @RequestParam(value = "annee", required = false) Integer annee,
+                               @RequestParam(value = "extraits", defaultValue = "false") boolean extraits,
+                               @RequestParam(value = "confirmation", required = false) String confirmation,
+                               RedirectAttributes redirect) {
+        List<Club> clubs = clubsVisibles();
+        if (clubs.isEmpty()) {
+            return "redirect:/compta";
+        }
+        Club club = clubChoisi(clubs, clubId);
+        int exercice = exercice(annee);
+        String retour = "redirect:/compta/livre?club=" + club.getId() + "&annee=" + exercice;
+
+        if (confirmation == null || !confirmation.trim().equals(String.valueOf(exercice))) {
+            redirect.addFlashAttribute("error",
+                    "Rien n'a été effacé : recopiez " + exercice + " pour confirmer.");
+            return "redirect:/compta/livre/doublons?club=" + club.getId() + "&annee=" + exercice;
+        }
+
+        BankImportService.RemiseAZero bilan = banque.viderToutLeLivre(club.getId(), exercice, extraits);
+        redirect.addFlashAttribute("info", "Livre de l'exercice " + exercice + " vidé : "
+                + bilan.mouvements() + " mouvement(s) effacés"
+                + (bilan.cotisations() == 0
+                   ? ""
+                   : ", dont " + bilan.cotisations() + " cotisation(s) rattachée(s) à un membre")
+                + "."
+                + (bilan.extraits() == 0
+                   ? ""
+                   : " " + bilan.extraits() + " extrait(s) et " + bilan.lignes()
+                     + " ligne(s) bancaire(s) supprimés : les fichiers peuvent être réimportés.")
+                + " Le solde d'ouverture n'a pas été touché.");
+        return retour;
     }
 
     @PostMapping("/livre/doublons/effacer")

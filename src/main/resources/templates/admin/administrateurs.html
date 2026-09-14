@@ -115,15 +115,26 @@
                 </div>
             </div>
 
+            <!--
+              La liste porte TOUS les moniteurs, pas seulement les gérants du
+              club affiché. Ce n'était pas une règle mais une liste trop
+              étroite : il fallait d'abord nommer quelqu'un gérant d'un club
+              dont il n'avait que faire pour pouvoir lui donner l'accès système
+              — et il gardait au passage des droits sur ce club.
+            -->
             <form method="post" th:action="@{/admin/administrateurs/systeme}" style="margin-top: 16px"
-                  th:if="${sysadminSlotsLeft > 0 and !admins.isEmpty()}">
+                  th:if="${sysadminSlotsLeft > 0 and !nommablesSysadmin.isEmpty()}">
                 <div class="field" style="max-width: 420px">
                     <label for="sysadminId">Nommer un administrateur système</label>
                     <select id="sysadminId" name="monitorId" required>
-                        <option th:each="a : ${admins}" th:if="${!a.sysadmin}" th:value="${a.id}"
-                                th:text="${a.nameWithClubs}">Prénom Nom — Club</option>
+                        <option th:each="m : ${nommablesSysadmin}" th:value="${m.id}"
+                                th:text="${m.nameWithClubs} + ' — ' + ${m.role.label}">Prénom Nom — Club</option>
                     </select>
-                    <span class="hint">À choisir parmi les administrateurs de ce club.</span>
+                    <span class="hint">
+                        N'importe quel moniteur, de n'importe quel club. Les deux rôles sont
+                        indépendants : celui-ci ne porte sur aucun club, et le donner n'accorde
+                        aucun droit de gestion sur un club en particulier.
+                    </span>
                 </div>
                 <button class="btn btn-accent" type="submit">Nommer</button>
             </form>

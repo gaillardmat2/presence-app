@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fr" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Doublons du livre')}"></head>
+<head th:replace="~{fragments/layout :: head('Nettoyer l’exercice')}"></head>
 <body>
 
 <header th:replace="~{fragments/layout :: topbar}"></header>
@@ -12,9 +12,10 @@
     <div class="page-head">
         <div>
             <div class="overline" th:text="${club.displayName}">Club</div>
-            <h1>Doublons de l'exercice <span th:text="${annee}">2025</span></h1>
+            <h1>Nettoyer l'exercice <span th:text="${annee}">2025</span></h1>
             <div class="subtitle">
-                Rien n'est effacé tant que vous n'avez pas appuyé sur le bouton en bas.
+                Deux opérations, et elles ne font pas la même chose : réparer les doublons, ou
+                tout effacer. Rien ne part tant que vous n'avez pas appuyé.
             </div>
         </div>
         <div class="page-actions">
@@ -142,6 +143,65 @@
                     </div>
                 </form>
             </div>
+        </div>
+    </div>
+
+    <!--
+      La remise à zéro. Volontairement séparée du dédoublonnage, et pas
+      seulement par une couleur : le dédoublonnage répare — il garde un
+      exemplaire et épargne les cotisations — tandis que celle-ci n'épargne
+      rien. Les confondre coûterait les versements des membres.
+    -->
+    <div class="card card-danger section" th:if="${totalDuLivre > 0}">
+        <div class="card-head">Effacer tout le livre de l'exercice <span th:text="${annee}">2025</span></div>
+        <div class="card-body">
+            <p class="hint" style="margin: 0 0 12px">
+                Efface les <strong th:text="${totalDuLivre}">561</strong> mouvement(s) de
+                l'exercice, <strong>doublons ou non</strong> : ceux venus de la banque, ceux que
+                vous avez saisis à la main, et les cotisations.
+            </p>
+            <p class="hint" style="margin: 0 0 12px; color: var(--danger-soft)"
+               th:if="${cotisationsDuLivre > 0}">
+                <strong th:text="${cotisationsDuLivre}">4</strong> de ces mouvements sont des
+                cotisations rattachées à un membre. Les effacer retire aussi le versement de sa
+                fiche, et rien ne le lui rendra.
+            </p>
+            <p class="hint" style="margin: 0 0 14px">
+                Le solde d'ouverture n'est pas un mouvement du livre : il reste.
+            </p>
+
+            <form method="post" th:action="@{/compta/livre/vider}" class="form-grid"
+                  th:attr="data-mot=${annee}">
+                <input type="hidden" name="club" th:value="${club.id}">
+                <input type="hidden" name="annee" th:value="${annee}">
+
+                <label class="jour-case" th:unless="${extraitsDeLExercice.isEmpty()}"
+                       style="margin-bottom: 12px">
+                    <input type="checkbox" name="extraits" value="true" checked>
+                    <span>
+                        Supprimer aussi les
+                        <strong th:text="${extraitsDeLExercice.size()}">1</strong> extrait(s) de cet
+                        exercice, pour pouvoir redéposer les fichiers
+                    </span>
+                </label>
+
+                <div class="field">
+                    <label for="confirmation-vider">
+                        Recopiez <strong th:text="${annee}">2025</strong> pour confirmer
+                    </label>
+                    <input id="confirmation-vider" type="text" name="confirmation"
+                           autocomplete="off" th:placeholder="${annee}" required>
+                    <span class="hint" data-role="etat-confirmation">
+                        Cette saisie n'est pas une formalité : elle vous laisse le temps de relire
+                        l'année et le nombre de lignes affichés au-dessus.
+                    </span>
+                </div>
+
+                <div class="form-actions">
+                    <button class="btn btn-danger" type="submit"
+                            th:text="|EFFACER LES ${totalDuLivre} MOUVEMENTS DE ${annee}|">EFFACER</button>
+                </div>
+            </form>
         </div>
     </div>
 

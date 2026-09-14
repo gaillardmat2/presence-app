@@ -130,6 +130,13 @@ public class AdminSettingsController {
         // Les administrateurs systeme ne dependent d'aucun club : ils sont
         // presentes a part, avec le nombre de places restantes.
         model.addAttribute("sysadmins", monitorService.sysadmins());
+        // Tous les moniteurs, et pas seulement les gerants du club affiche :
+        // le role systeme ne porte sur aucun club. La liste n'est construite
+        // que pour un sysadmin — lui seul voit ce bloc et lui seul peut nommer.
+        model.addAttribute("nommablesSysadmin",
+                currentUser.requirePrincipal().isSysadmin()
+                        ? monitorService.nommablesSysadmin()
+                        : java.util.List.of());
         model.addAttribute("sysadminLimit", MonitorService.SYSADMIN_LIMIT);
         model.addAttribute("sysadminSlotsLeft", monitorService.sysadminSlotsLeft());
         return "admin/administrateurs";
