@@ -6,7 +6,6 @@ import fr.clubsportif.presences.domain.CashEntry;
 import fr.clubsportif.presences.domain.Club;
 import fr.clubsportif.presences.domain.Monitor;
 import fr.clubsportif.presences.domain.PaymentMethod;
-import fr.clubsportif.presences.domain.PlanComptable;
 import fr.clubsportif.presences.repository.CashEntryRepository;
 import fr.clubsportif.presences.security.AccessGuard;
 import fr.clubsportif.presences.web.form.CashEntryForm;
@@ -48,13 +47,16 @@ public class CashBookService {
     private final CashEntryRepository repository;
     private final ClubService clubService;
     private final AccessGuard guard;
+    private final PlanComptableService planComptable;
 
     public CashBookService(CashEntryRepository repository,
                            ClubService clubService,
-                           AccessGuard guard) {
+                           AccessGuard guard,
+                           PlanComptableService planComptable) {
         this.repository = repository;
         this.clubService = clubService;
         this.guard = guard;
+        this.planComptable = planComptable;
     }
 
     // -------------------------------------------------------------- lecture
@@ -162,7 +164,7 @@ public class CashBookService {
             totaux.put(rubrique, 0L);
             Map<String, Long> lignes = new LinkedHashMap<>();
             Map<String, String> noms = new LinkedHashMap<>();
-            for (String ligne : PlanComptable.pour(rubrique)) {
+            for (String ligne : planComptable.pour(rubrique)) {
                 String cle = ligne.toLowerCase(java.util.Locale.ROOT);
                 lignes.put(cle, 0L);
                 noms.put(cle, ligne);

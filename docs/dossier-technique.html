@@ -1586,6 +1586,28 @@
           affiché de la rubrique face à la somme de ses lignes.
         </p>
 
+        <h3>Ajouter une sous-catégorie sans toucher au code</h3>
+        <p>
+          <code>PlanComptable</code> reste figé à dessein — c'est l'historique 2022, pas un réglage.
+          Mais le vocabulaire d'un club vit : une nouvelle activité récurrente doit pouvoir gagner sa
+          ligne sans redéploiement. <code>PlanComptableLine</code> (<code>V33</code>) porte ces
+          ajouts en base, une ligne par sous-catégorie créée, rattachée à une <code>CashCategory</code>.
+          <code>PlanComptableService</code> est la seule classe à lire cette table : elle assemble à
+          l'affichage l'historique de <code>PlanComptable</code> et les lignes ajoutées, et c'est elle
+          — plus l'appel statique — que <code>CashBookService</code> et <code>ComptaController</code>
+          interrogent désormais.
+        </p>
+        <p>
+          L'écran <code>/admin/plan-comptable</code>, réservé au sysadmin comme <code>/admin/systeme</code>
+          (même garde <code>guard.requireSysadmin()</code>, posée dans le contrôleur et non dans la
+          configuration Spring Security — la route reste sous <code>/admin/**</code>, ouvert à tout
+          rôle administrateur), liste les deux origines côte à côte : « Comptes 2022 » pour
+          l'historique, non retirable par cet écran, « Ajoutée » pour les lignes de
+          <code>PlanComptableLine</code>, seules à porter un bouton de retrait. Le partage entre tous
+          les clubs, et non par club, suit le même choix que <code>PlanComptable</code> : ce
+          vocabulaire n'est pas un réglage de club.
+        </p>
+
         <h3>Sortir l'exercice</h3>
         <p>
           <code>ExerciceExportService</code> produit un classeur à trois onglets — état annuel dans
@@ -2748,6 +2770,12 @@ mvn spring-boot:run
           <div>
             <h4>Schéma figé en production, généré en développement</h4>
             <p>Flyway et <code>validate</code> en production pour éviter toute modification implicite ; <code>update</code> en développement pour itérer vite. Le prix à payer est une migration à écrire à chaque changement d'entité.</p>
+          </div>
+          <div>
+            <h4>Un historique figé et un ajout en base ne sont pas la même classe</h4>
+            <p>Le club a demandé de pouvoir ajouter des sous-catégories au plan comptable sans redéploiement — un besoin réel, mais qui n'était pas une raison de rouvrir <code>PlanComptable</code>. Cette classe est un choix assumé et documenté&nbsp;: les mots exacts des comptes 2022, figés dans le code pour qu'on ne les retouche pas par mégarde à la faveur d'un écran. Y ajouter une dépendance à la base, ou pire un chemin d'écriture, aurait mélangé deux natures — l'historique qui ne bouge pas, le réglage qui doit pouvoir bouger.</p>
+            <p><code>PlanComptableLine</code> (<code>V33</code>) porte les ajouts, et <code>PlanComptableService</code> est la seule classe à connaître les deux&nbsp;: elle assemble l'historique et les ajouts à l'affichage, sans que l'un ne sache jamais rien de l'autre. <code>CashBookService</code> et <code>ComptaController</code> sont passés de l'appel statique à cette classe injectée — le seul changement qu'ils ont vu passer.</p>
+            <p>Réservé au sysadmin, et partagé par tous les clubs plutôt que réglable club par club&nbsp;: c'est la même décision que pour <code>CashCategory</code> et pour <code>PlanComptable</code> lui-même — ce vocabulaire finit dans l'état annuel de chacun, le laisser diverger d'un club à l'autre serait le prix d'une souplesse que personne n'a demandée.</p>
           </div>
         </div>
       </section>

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head('Plan comptable')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{fragments/adminnav :: nav('plan-comptable')}"></nav>
+
+    <div class="page-head">
+        <div>
+            <h1>Plan comptable</h1>
+            <div class="subtitle">
+                Les sous-catégories proposées dans le livre des recettes et dépenses, partagées par
+                tous les clubs. Réservé à l'administrateur système : ce vocabulaire figure ensuite
+                dans l'état annuel de chaque club.
+            </div>
+        </div>
+    </div>
+
+    <div class="card" style="margin-bottom: 18px">
+        <div class="card-head">Ajouter une sous-catégorie</div>
+        <div class="card-body">
+            <form method="post" th:action="@{/admin/plan-comptable}">
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="category">Rubrique</label>
+                        <select id="category" name="category" required>
+                            <optgroup label="Recettes">
+                                <option th:each="r : ${rubriquesRecette}" th:value="${r.name()}"
+                                        th:text="${r.label}">Rubrique</option>
+                            </optgroup>
+                            <optgroup label="Dépenses">
+                                <option th:each="r : ${rubriquesDepense}" th:value="${r.name()}"
+                                        th:text="${r.label}">Rubrique</option>
+                            </optgroup>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="label">Libellé</label>
+                        <input type="text" id="label" name="label" maxlength="160" required
+                               placeholder="Frais de matériel, Camp d'été…">
+                    </div>
+                </div>
+                <span class="hint">
+                    Reprenez le mot que le club emploie déjà pour cette dépense ou cette recette :
+                    c'est ce libellé qui apparaîtra ensuite dans la liste, sur la fiche d'un mouvement.
+                </span>
+                <button class="btn btn-accent" type="submit" style="margin-top: 12px">
+                    Ajouter la sous-catégorie
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!--
+      Une section par rubrique legale, dans l'ordre du modele : les lignes
+      historiques d'abord (PlanComptable, non retirables ici — voir sa
+      javadoc), puis celles ajoutees, marquees et accompagnees d'un bouton de
+      retrait.
+    -->
+    <div class="card section" th:each="entree : ${historique}">
+        <div class="card-head" th:text="${entree.key.direction.label} + ' — ' + ${entree.key.label}">Rubrique</div>
+        <div class="card-body">
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Sous-catégorie</th>
+                        <th>Origine</th>
+                        <th></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <!-- Les lignes ajoutees depuis un administrateur systeme, seules retirables. -->
+                    <tr th:each="ligne : ${ajoutees}" th:if="${ligne.category == entree.key}">
+                        <td th:text="${ligne.label}">Libellé</td>
+                        <td><span class="pill pill-accent">Ajoutée</span></td>
+                        <td class="actions">
+                            <form method="post" th:action="@{'/admin/plan-comptable/' + ${ligne.id} + '/supprimer'}"
+                                  class="inline" data-confirmer="Retirer cette sous-catégorie ?">
+                                <button class="btn btn-danger-outline btn-sm" type="submit">Retirer</button>
+                            </form>
+                        </td>
+                    </tr>
+                    <!-- Les lignes historiques, celles des comptes 2022 de PlanComptable.java. -->
+                    <tr th:each="libelle : ${entree.value}">
+                        <td th:text="${libelle}">Libellé</td>
+                        <td><span class="pill pill-muted">Comptes 2022</span></td>
+                        <td></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

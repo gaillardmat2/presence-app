@@ -13,6 +13,8 @@
     <a href="/admin/prestations" th:classappend="${active == 'prestations'} ? 'active' : ''">Prestations</a>
     <a href="/admin/destinataires" th:classappend="${active == 'destinataires'} ? 'active' : ''">Destinataires</a>
     <a href="/admin/administrateurs" th:classappend="${active == 'administrateurs'} ? 'active' : ''">Administrateurs</a>
+    <a href="/admin/plan-comptable" th:classappend="${active == 'plan-comptable'} ? 'active' : ''"
+       sec:authorize="hasRole('SYSADMIN')">Plan comptable</a>
     <a href="/admin/systeme" th:classappend="${active == 'systeme'} ? 'active' : ''"
        sec:authorize="hasRole('SYSADMIN')">Système</a>
 </nav>

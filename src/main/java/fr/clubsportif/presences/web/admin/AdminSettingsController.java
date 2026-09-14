@@ -1,6 +1,8 @@
 package fr.clubsportif.presences.web.admin;
 
 import fr.clubsportif.presences.domain.AlertRecipient;
+import fr.clubsportif.presences.domain.CashCategory;
+import fr.clubsportif.presences.domain.CashDirection;
 import fr.clubsportif.presences.domain.Club;
 import fr.clubsportif.presences.domain.ClubMembership;
 import fr.clubsportif.presences.domain.Monitor;
@@ -12,6 +14,7 @@ import fr.clubsportif.presences.security.AccessGuard;
 import fr.clubsportif.presences.service.AccountJournal;
 import fr.clubsportif.presences.service.AlertService;
 import fr.clubsportif.presences.service.MonitorService;
+import fr.clubsportif.presences.service.PlanComptableService;
 import fr.clubsportif.presences.service.SettingsService;
 import fr.clubsportif.presences.web.form.AlertRecipientForm;
 import jakarta.validation.Valid;
@@ -39,6 +42,7 @@ public class AdminSettingsController {
     private final AdminSupport support;
     private final AccessGuard guard;
     private final AccountJournal journal;
+    private final PlanComptableService planComptable;
 
     public AdminSettingsController(AlertRecipientRepository recipientRepository,
                                    MonitorRepository monitorRepository,
@@ -47,7 +51,8 @@ public class AdminSettingsController {
                                    AlertService alertService,
                                    AdminSupport support,
                                    AccessGuard guard,
-                                   AccountJournal journal) {
+                                   AccountJournal journal,
+                                   PlanComptableService planComptable) {
         this.recipientRepository = recipientRepository;
         this.monitorRepository = monitorRepository;
         this.monitorService = monitorService;
@@ -56,6 +61,7 @@ public class AdminSettingsController {
         this.support = support;
         this.guard = guard;
         this.journal = journal;
+        this.planComptable = planComptable;
     }
 
     // ------------------------------------------------- destinataires d'alerte
@@ -248,5 +254,57 @@ public class AdminSettingsController {
         alertService.evaluateAll(java.time.LocalDate.now());
         redirect.addFlashAttribute("info", "Alertes recalculees.");
         return "redirect:/admin/systeme";
+    }
+
+    // -------------------------------------------------------- plan comptable
+
+    /**
+     * Le plan comptable partage par tous les clubs : l'historique fige des
+     * comptes 2022, complete des sous-categories ajoutees depuis. Reserve au
+     * sysadmin, comme les autres reglages de cette section — voir
+     * {@link fr.clubsportif.presences.domain.PlanComptableLine} pour le pourquoi.
+     */
+    @GetMapping("/plan-comptable")
+    public String planComptable(Model model) {
+        guard.requireSysadmin();
+        // Les lignes historiques (le plan fige, sans les ajouts) et les lignes
+        // ajoutees sont passees separement : l'ecran les affiche distinctement,
+        // ce que le plan fusionne de PlanComptableService.tout() ne permet pas
+        // de retrouver.
+        model.addAttribute("historique", fr.clubsportif.presences.domain.PlanComptable.tout());
+        model.addAttribute("ajoutees", planComptable.ajoutees());
+        model.addAttribute("rubriquesRecette", CashCategory.of(CashDirection.RECETTE));
+        model.addAttribute("rubriquesDepense", CashCategory.of(CashDirection.DEPENSE));
+        return "admin/plan-comptable";
+    }
+
+    @PostMapping("/plan-comptable")
+    public String ajouterLigne(@RequestParam("category") String category,
+                               @RequestParam("label") String label,
+                               RedirectAttributes redirect) {
+        guard.requireSysadmin();
+        CashCategory rubrique = CashCategory.parse(category);
+        if (rubrique == null) {
+            redirect.addFlashAttribute("error", "Choisissez une rubrique.");
+            return "redirect:/admin/plan-comptable";
+        }
+        try {
+            planComptable.ajouter(rubrique, label);
+            redirect.addFlashAttribute("info",
+                    "« " + label.trim() + " » ajoutee sous " + rubrique.getLabel() + ".");
+        } catch (org.springframework.web.server.ResponseStatusException e) {
+            // Erreur de saisie ordinaire (libelle vide ou deja present) : un
+            // message et un retour au formulaire, pas une page d'erreur.
+            redirect.addFlashAttribute("error", e.getReason());
+        }
+        return "redirect:/admin/plan-comptable";
+    }
+
+    @PostMapping("/plan-comptable/{id}/supprimer")
+    public String retirerLigne(@PathVariable Long id, RedirectAttributes redirect) {
+        guard.requireSysadmin();
+        planComptable.retirer(id);
+        redirect.addFlashAttribute("info", "Sous-categorie retiree.");
+        return "redirect:/admin/plan-comptable";
     }
 }

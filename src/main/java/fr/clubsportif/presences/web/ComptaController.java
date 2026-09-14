@@ -15,6 +15,7 @@ import fr.clubsportif.presences.service.DocumentScanService;
 import fr.clubsportif.presences.service.ClubService;
 import fr.clubsportif.presences.service.ModuleService;
 import fr.clubsportif.presences.service.OpeningBalanceService;
+import fr.clubsportif.presences.service.PlanComptableService;
 import fr.clubsportif.presences.web.form.CashEntryForm;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
@@ -70,6 +71,7 @@ public class ComptaController {
     private final DocumentScanService lecture;
     private final BankImportService banque;
     private final OpeningBalanceService ouvertures;
+    private final PlanComptableService planComptable;
 
     public ComptaController(CashBookService comptabilite,
                             ClubService clubService,
@@ -79,7 +81,8 @@ public class ComptaController {
                             CashDocumentService pieces,
                             DocumentScanService lecture,
                             BankImportService banque,
-                            OpeningBalanceService ouvertures) {
+                            OpeningBalanceService ouvertures,
+                            PlanComptableService planComptable) {
         this.comptabilite = comptabilite;
         this.clubService = clubService;
         this.currentUser = currentUser;
@@ -89,6 +92,7 @@ public class ComptaController {
         this.lecture = lecture;
         this.banque = banque;
         this.ouvertures = ouvertures;
+        this.planComptable = planComptable;
     }
 
     // ------------------------------------------------------------- accueil
@@ -484,12 +488,13 @@ public class ComptaController {
         model.addAttribute("club", club);
         model.addAttribute("clubs", clubs);
         model.addAttribute("plusieursClubs", clubs.size() > 1);
-        // Les libelles proposes, rubrique par rubrique. Poses par le modele et
-        // non lus par T(PlanComptable) depuis le gabarit : les classes
-        // statiques sont interdites dans un argument de fragment, et cette
-        // distinction a deja coute une erreur 500 sur la fiche club.
-        model.addAttribute("planComptable",
-                fr.clubsportif.presences.domain.PlanComptable.tout());
+        // Les libelles proposes, rubrique par rubrique — l'historique fige de
+        // PlanComptable, complete des sous-categories qu'un administrateur
+        // systeme a ajoutees depuis. Poses par le modele et non lus par
+        // T(PlanComptable) depuis le gabarit : les classes statiques sont
+        // interdites dans un argument de fragment, et cette distinction a
+        // deja coute une erreur 500 sur la fiche club.
+        model.addAttribute("planComptable", planComptable.tout());
         model.addAttribute("rubriquesRecette", CashCategory.of(CashDirection.RECETTE));
         model.addAttribute("rubriquesDepense", CashCategory.of(CashDirection.DEPENSE));
         model.addAttribute("moyens", PaymentMethod.values());
