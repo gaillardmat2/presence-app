@@ -133,10 +133,11 @@ public class AdminSettingsController {
         // Tous les moniteurs, et pas seulement les gerants du club affiche :
         // le role systeme ne porte sur aucun club. La liste n'est construite
         // que pour un sysadmin — lui seul voit ce bloc et lui seul peut nommer.
+        // guard, et non un CurrentUser : ce controleur n'en a pas, et
+        // nommablesSysadmin() exige le role — l'appeler pour un administrateur
+        // de club leverait un 403 sur une page a laquelle il a droit.
         model.addAttribute("nommablesSysadmin",
-                currentUser.requirePrincipal().isSysadmin()
-                        ? monitorService.nommablesSysadmin()
-                        : java.util.List.of());
+                guard.isSysadmin() ? monitorService.nommablesSysadmin() : java.util.List.of());
         model.addAttribute("sysadminLimit", MonitorService.SYSADMIN_LIMIT);
         model.addAttribute("sysadminSlotsLeft", monitorService.sysadminSlotsLeft());
         return "admin/administrateurs";

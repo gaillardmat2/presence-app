@@ -1,13 +1,40 @@
 # Contrôles avant de pousser
 
-Deux fautes ont atteint la production sans qu'aucun outil ne les arrête. Ces
-deux scripts les cherchent. Ils se lancent depuis la racine du projet :
+Chacun de ces scripts existe parce qu'une faute a atteint la production sans
+qu'aucun outil ne l'arrête. Ils se lancent depuis la racine du projet :
 
 ```
+python3 outils/verif-compilation.py   # LE PREMIER À LANCER — sort en erreur
 python3 outils/verif-annotations.py   # sort en erreur si un problème est trouvé
+python3 outils/verif-fragments.py     # th:replace + th:if sur la même balise
+python3 outils/verif-sauvegarde.py    # une table oubliée dans les sauvegardes
 python3 outils/verif-booleens.py      # liste, à relire
 python3 outils/verif-suppression.py <NomDeMethode>   # avant de supprimer
 ```
+
+## verif-compilation.py
+
+Maven ne tourne pas ici : Maven Central est injoignable depuis le conteneur, et
+la seule compilation réelle a lieu dans GitHub Actions. On compile donc à la
+main avec `javac`, sans les dépendances, ce qui produit 5345 erreurs dont aucune
+ne compte.
+
+Pendant longtemps on a filtré ce bruit par catégories, « cannot find symbol »
+comprise. Le jour où un contrôleur a utilisé un champ `currentUser` qui
+n'existait pas dans sa classe, `javac` l'a dit, le filtre l'a jeté, la livraison
+est partie, et le build a rougi vingt minutes plus tard.
+
+La cause n'était d'ailleurs pas le filtre mais **la troncature** : `javac`
+s'arrête à 100 erreurs par défaut, et les cent premières sont toutes des
+imports. La ligne qui comptait n'a jamais été affichée. D'où `-Xmaxerrs`, sans
+quoi aucun filtre ne peut rien rattraper.
+
+Le script classe ensuite chaque erreur sur ce que `javac` dit du symbole. La
+règle utile : `symbol: variable x` est une vraie erreur quand `x` commence par
+une minuscule — `currentUser` est un champ, `HttpStatus` est un type de Spring
+que `javac` annonce aussi comme « variable » parce qu'il bute sur
+`HttpStatus.FORBIDDEN`. Les faux positifs restants sont nommés un par un dans
+`CONNUS`, avec leur raison, plutôt que tus par catégorie.
 
 ## verif-annotations.py
 

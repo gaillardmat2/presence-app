@@ -188,6 +188,20 @@ public class AccessGuard {
         }
     }
 
+    /**
+     * Administrateur systeme ? La question, sans la sanction.
+     *
+     * <p>{@link #requireSysadmin()} refuse ; celle-ci repond. Un ecran qui doit
+     * <em>montrer</em> un bloc au sysadmin et le taire aux autres a besoin de
+     * demander, pas d'etre interrompu — appeler la version qui leve rendrait la
+     * page entiere inaccessible a un administrateur de club qui a pourtant le
+     * droit d'y etre.</p>
+     */
+    public boolean isSysadmin() {
+        MonitorPrincipal principal = currentUser.principal().orElse(null);
+        return principal != null && principal.isSysadmin();
+    }
+
     public void requireSysadmin() {
         MonitorPrincipal principal = currentUser.principal().orElse(null);
         if (principal == null || !principal.isSysadmin()) {
