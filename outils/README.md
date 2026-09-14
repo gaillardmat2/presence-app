@@ -82,3 +82,28 @@ balise :
   <div th:replace="~{fragments/grade :: carte}"></div>
 </th:block>
 ```
+
+## verif-sauvegarde.py
+
+```
+python3 outils/verif-sauvegarde.py   # sort en erreur si une table est oubliée
+```
+
+Une table oubliée dans `BackupService.TABLES` ne se signale **nulle part**. Le
+rapport de restauration ne liste que les tables présentes dans la sauvegarde :
+celle qui manque n'y apparaît même pas en « bloquée ». On ne s'en aperçoit
+qu'après une restauration, en constatant qu'une chose a disparu — et il est
+alors trop tard, puisque la sauvegarde ne l'avait jamais prise.
+
+C'est arrivé. `monitor_extra_group`, créée le 9 septembre pour porter les
+groupes encadrés en plus du rattachement, est restée hors de la liste pendant
+douze sauvegardes ; une restauration aurait retiré du mardi tous les moniteurs
+qui y étaient arrivés « en plus ». La table de liaison est le cas le plus
+exposé : elle n'a pas de classe d'entité à elle, donc rien qui attire l'œil.
+
+Le script compare les tables déclarées par les entités — `@Table`, `@JoinTable`,
+et le nom par défaut d'une entité qui n'en déclare pas — à celles que
+`BackupService` reprend. Les exclusions volontaires (photos, jetons, pièces
+justificatives, sauvegardes elles-mêmes) sont écrites dans le script **avec leur
+raison** : une table absente de la liste et absente des exclusions est un oubli,
+pas un choix.

@@ -346,6 +346,40 @@
 
     equiperPlafondJours();
 
+    // ------------------------------- libelles proposes par rubrique comptable
+    //
+    // Le champ « Libelle » d'un mouvement reste libre — on y ecrit ce qu'on
+    // veut. Mais devant un champ vide, on ecrit « t-shirts », puis « T-Shirt »,
+    // puis « tshirts club », et l'annee suivante trois lignes disent la meme
+    // chose sans se regrouper nulle part.
+    //
+    // Le gabarit pose une liste de suggestions par rubrique ; ce bloc fait
+    // pointer le champ vers celle de la rubrique choisie. Sans script, le champ
+    // reste un champ texte ordinaire : on perd les propositions, jamais la
+    // saisie.
+
+    function equiperLibellesComptables() {
+        var champ = document.querySelector('[data-libelles]');
+        var rubrique = document.getElementById('category');
+        if (!champ || !rubrique) {
+            return;
+        }
+
+        var suivre = function () {
+            var liste = document.getElementById('libelles-' + rubrique.value);
+            if (liste) {
+                champ.setAttribute('list', liste.id);
+            } else {
+                champ.removeAttribute('list');
+            }
+        };
+
+        rubrique.addEventListener('change', suivre);
+        suivre();
+    }
+
+    equiperLibellesComptables();
+
     // ------------------------------------------- confirmations a recopier
     //
     // Les operations destructrices demandent de recopier un mot. Laissé au

@@ -330,6 +330,11 @@ public class DeletionService {
                 // relit pour savoir ce que la remise a zero efface.
                 "delete from belt_change",
                 "delete from student",
+                // Avant club_membership : la cascade de V28 suffirait, mais
+                // c'est cette liste qu'on relit pour savoir ce que la remise a
+                // zero efface, et une liste qui ment est pire qu'une liste
+                // longue.
+                "delete from monitor_extra_group",
                 "delete from club_membership",
                 "delete from training_group",
                 "delete from invitation_token",

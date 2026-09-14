@@ -103,11 +103,33 @@
 
                     <div class="field full">
                         <label for="label">Libellé</label>
+                        <!--
+                          data-libelles relie ce champ aux listes de suggestions
+                          ci-dessous : app.js bascule l'attribut « list » sur
+                          celle de la rubrique choisie.
+
+                          Un datalist ne CONTRAINT rien — on écrit ce qu'on veut,
+                          les propositions ne sont qu'un raccourci. C'est pour
+                          cela qu'un simple champ texte convient, là où une liste
+                          déroulante aurait imposé un vocabulaire.
+                        -->
                         <input type="text" id="label" th:field="*{label}" maxlength="200"
+                               data-libelles autocomplete="off"
                                placeholder="Cotisation trimestre 1 — famille Dupont">
                         <span class="hint">
                             Ce que la ligne dit à qui la relira dans un an, sans le reste du dossier.
+                            Les propositions viennent des libellés que le club emploie déjà —
+                            les reprendre telles quelles fait que les lignes se regroupent.
                         </span>
+                        <!--
+                          Une liste par rubrique. Elles ne s'affichent jamais :
+                          le navigateur ne montre que celle vers laquelle le
+                          champ pointe.
+                        -->
+                        <datalist th:each="entree : ${planComptable}"
+                                  th:id="'libelles-' + ${entree.key.name()}">
+                            <option th:each="l : ${entree.value}" th:value="${l}"></option>
+                        </datalist>
                         <span class="field-error" th:if="${#fields.hasErrors('label')}"
                               th:errors="*{label}">Erreur</span>
                     </div>

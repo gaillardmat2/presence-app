@@ -59,6 +59,15 @@ public class BackupService {
             "monitor",
             "training_group",
             "club_membership",
+            // Les groupes encadres EN PLUS du rattachement. Apres
+            // club_membership et training_group, qu'elle reference.
+            //
+            // Elle a manque a douze sauvegardes : creee sans colonne « id »,
+            // elle etait refusee par la restauration, et l'oubli ne se voyait
+            // nulle part — une table absente d'une sauvegarde n'apparait meme
+            // pas dans le rapport. V29 lui a donne un identifiant pour qu'elle
+            // redevienne une table ordinaire.
+            "monitor_extra_group",
             "student",
             "belt_change",
             "weekday_pass",
