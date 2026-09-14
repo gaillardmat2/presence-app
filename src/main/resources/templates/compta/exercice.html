@@ -6,7 +6,10 @@
 <header th:replace="~{fragments/layout :: topbar}"></header>
 <div th:replace="~{fragments/layout :: flash}"></div>
 
-<main class="container">
+<!-- Cet écran se recharge au retour en arrière : sans cela, le
+     navigateur le restitue tel quel et les corrections faites
+     entre-temps semblent ne pas avoir été prises. -->
+<main class="container" data-rafraichir-au-retour>
     <nav th:replace="~{compta/nav :: nav('exercice')}"></nav>
 
     <div class="page-head no-print">

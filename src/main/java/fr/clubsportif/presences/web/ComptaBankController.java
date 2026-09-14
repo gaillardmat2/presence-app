@@ -391,7 +391,7 @@ public class ComptaBankController {
             return "compta/sans-club";
         }
         Club club = clubChoisi(clubs, clubId);
-        int exercice = exercice(annee);
+        int exercice = exerciceOuvert(club.getId(), annee);
 
         contexte(model, club, clubs, exercice);
         model.addAttribute("apercu", banque.apercuDesDoublons(club.getId(), exercice));
@@ -551,7 +551,7 @@ public class ComptaBankController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Aucun club accessible");
         }
         Club club = clubChoisi(clubs, clubId);
-        int exercice = exercice(annee);
+        int exercice = exerciceOuvert(club.getId(), annee);
 
         byte[] fichier = export.classeur(club, exercice,
                 comptabilite.livre(club.getId(), exercice),
@@ -577,7 +577,7 @@ public class ComptaBankController {
             return "compta/sans-club";
         }
         Club club = clubChoisi(clubs, clubId);
-        int exercice = exercice(annee);
+        int exercice = exerciceOuvert(club.getId(), annee);
 
         var mouvements = comptabilite.livre(club.getId(), exercice);
 
@@ -620,7 +620,7 @@ public class ComptaBankController {
             return "compta/sans-club";
         }
         Club club = clubChoisi(clubs, clubId);
-        int exercice = exercice(annee);
+        int exercice = exerciceOuvert(club.getId(), annee);
 
         var mouvements = comptabilite.livre(club.getId(), exercice);
 
@@ -684,6 +684,39 @@ public class ComptaBankController {
             }
         }
         return clubs.get(0);
+    }
+
+    /**
+     * L'exercice a ouvrir : celui demande, ou — quand rien n'est demande et que
+     * l'annee civile en cours est vide — le dernier qui porte des mouvements.
+     *
+     * <h2>Pourquoi cette regle devait aussi vivre ici</h2>
+     * Le livre et le tableau de bord l'appliquaient deja ; l'etat annuel, les
+     * comptes et le nettoyage, non. Ils ouvraient donc sur l'annee civile, et
+     * le livre sur la derniere annee qui porte quelque chose. Resultat :
+     * l'utilisateur reclasse un mouvement dans le livre de 2025, clique sur
+     * Exercice, et voit 2026 — vide. Ses corrections ont l'air de ne pas avoir
+     * ete prises, alors qu'elles sont bien la, une annee plus loin.
+     *
+     * <p>Rien n'etait perdu et rien n'etait cache : deux ecrans du meme module
+     * repondaient simplement deux annees differentes, ce qui est la facon la
+     * plus sure de faire douter quelqu'un de ses propres donnees.</p>
+     *
+     * <p>Reserve aux ecrans qui <em>affichent</em>. Les actions qui effacent
+     * gardent {@link #exercice(Integer)} : leur formulaire transmet toujours
+     * l'annee, et un repli silencieux sur une autre annee ferait porter une
+     * suppression sur un exercice que personne n'a designe.</p>
+     */
+    private int exerciceOuvert(Long clubId, Integer annee) {
+        int exercice = exercice(annee);
+        if (annee != null) {
+            return exercice;
+        }
+        int dernier = comptabilite.dernierExercice(clubId);
+        if (dernier > 0 && dernier != exercice && comptabilite.livre(clubId, exercice).isEmpty()) {
+            return dernier;
+        }
+        return exercice;
     }
 
     private int exercice(Integer annee) {

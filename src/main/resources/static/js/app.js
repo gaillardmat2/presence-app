@@ -387,8 +387,44 @@
             if (!categorie) {
                 return;
             }
+
+            // LE SENS D'ABORD, et c'est ce qui manquait.
+            //
+            // Le serveur refuse une rubrique qui ne correspond pas au sens du
+            // mouvement — « La rubrique ne correspond pas au sens ». Choisir une
+            // ligne de depense sur un mouvement reste « Recette » posait donc
+            // une rubrique de depense a cote d'un sens de recette, et
+            // l'enregistrement echouait. Rien n'arrivait en base, et l'ecran ne
+            // disait pas pourquoi.
+            //
+            // Une ligne du plan sait de quel cote elle est : on pose le sens
+            // avec elle, et le couple reste coherent.
+            var sens = choisi.getAttribute('data-sens');
+            if (sens) {
+                var boutons = document.querySelectorAll('input[type="radio"][name="direction"]');
+                Array.prototype.forEach.call(boutons, function (bouton) {
+                    if (bouton.value === sens && !bouton.checked) {
+                        bouton.checked = true;
+                        bouton.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                });
+            }
+
             rubrique.value = categorie;
-            champ.value = plan.value;
+
+            // Le libelle n'est rempli que s'il est vide.
+            //
+            // Il l'ecrasait, et c'etait une perte : sur une ligne venue de la
+            // banque, le libelle porte le recit de l'operation — « Virement
+            // SEPA Vers: FFFKAMA ... » — et la ligne du plan est desormais
+            // rangee a part, dans son propre champ. Ecraser l'un avec l'autre
+            // revenait a remplacer ce qui s'est passe par la case ou on l'a
+            // range. Sur une saisie a la main, le champ est vide et le
+            // raccourci rend toujours service.
+            if (!champ.value.trim()) {
+                champ.value = plan.value;
+            }
+
             // Les autres scripts et la validation du navigateur ecoutent
             // « change » et « input » : une valeur posee par programme ne les
             // emet pas d'elle-meme.
@@ -471,6 +507,33 @@
     }
 
     equiperApercuPhoto();
+
+    // --------------------------------- recharger au retour en arriere
+    //
+    // Le navigateur garde la page entiere en memoire quand on la quitte, et la
+    // restitue telle quelle au bouton « precedent » — sans rien redemander au
+    // serveur. C'est voulu et c'est rapide, mais sur un ecran comptable c'est
+    // trompeur : on reclasse un mouvement, on revient en arriere, et le livre
+    // montre encore l'ancienne rubrique. Les corrections ont l'air de ne pas
+    // avoir ete prises alors qu'elles sont bien enregistrees.
+    //
+    // « persisted » ne vaut vrai QUE dans ce cas-la : une navigation normale ne
+    // declenche donc aucun rechargement, et il n'y a pas de boucle possible.
+    // Les ecrans concernes le declarent eux-memes — le livre, l'etat annuel,
+    // les comptes — plutot que d'imposer la regle a toute l'application.
+
+    function equiperRetourEnArriere() {
+        if (!document.querySelector('[data-rafraichir-au-retour]')) {
+            return;
+        }
+        window.addEventListener('pageshow', function (evenement) {
+            if (evenement.persisted) {
+                window.location.reload();
+            }
+        });
+    }
+
+    equiperRetourEnArriere();
 
     // ------------------------------------------- confirmations a recopier
     //

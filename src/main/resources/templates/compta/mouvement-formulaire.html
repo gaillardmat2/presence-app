@@ -153,7 +153,10 @@
                       figure nulle part s'écrit à la main comme avant.
                     -->
                     <div class="field full">
-                        <label for="planLigne">Ligne du plan comptable</label>
+                        <!-- « planLine » et non « planLigne » : th:field impose l'id
+                             a partir du nom du champ, et le label pointait donc
+                             dans le vide. -->
+                        <label for="planLine">Ligne du plan comptable</label>
                         <!-- th:field, et non un simple id : sans « name », la liste
                              n'était jamais envoyée. Le choix positionnait bien la
                              rubrique et le libellé, puis se perdait — et rouvrir la
@@ -163,8 +166,14 @@
                             <option value="">— choisir une ligne, ou remplir à la main ci-dessous —</option>
                             <optgroup th:each="entree : ${planComptable}"
                                       th:label="${entree.key.direction.label} + ' — ' + ${entree.key.label}">
+                                <!-- data-sens en plus de data-categorie : une rubrique
+                                     appartient à un sens, et le serveur refuse le couple
+                                     incohérent. Sans lui, choisir une ligne de dépense sur
+                                     un mouvement resté « Recette » faisait échouer
+                                     l'enregistrement sans que rien ne l'explique. -->
                                 <option th:each="l : ${entree.value}" th:value="${l}"
-                                        th:attr="data-categorie=${entree.key.name()}"
+                                        th:attr="data-categorie=${entree.key.name()},
+                                                 data-sens=${entree.key.direction.name()}"
                                         th:text="${l}">Ligne</option>
                             </optgroup>
                         </select>
