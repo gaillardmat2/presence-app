@@ -1174,10 +1174,13 @@ td.actions { text-align: right; white-space: nowrap; }
     .saut-de-page { break-before: page; }
 }
 
-/* La page de garde des comptes imprimés : le nom de l'association, son
-   numéro d'entreprise s'il est renseigné, et l'année — avant le tableau,
-   sur sa propre page. Invisible à l'écran : la page à l'écran ne change pas,
-   seul ce qui sort à l'impression ou au PDF en gagne une de plus. */
+/* La page de garde des comptes imprimés : l'intitulé de l'association (le
+   nom du club par défaut, ou l'intitulé personnalisé depuis l'écran
+   Comptes), une adresse facultative, le numéro d'entreprise s'il est
+   renseigné, le titre et l'année, puis une mention libre facultative — avant
+   le tableau, sur sa propre page. Invisible à l'écran : la page à l'écran ne
+   change pas, seul ce qui sort à l'impression ou au PDF en gagne une de
+   plus. */
 .page-garde { display: none; }
 
 @media print {
@@ -1185,7 +1188,11 @@ td.actions { text-align: right; white-space: nowrap; }
         display: flex; flex-direction: column; align-items: center; justify-content: center;
         min-height: 90vh; text-align: center; break-after: page;
     }
-    .page-garde h2 { font-family: var(--cond); font-size: 32px; margin: 0 0 56px; color: #000 !important; }
-    .page-garde p { font-size: 16px; color: #000 !important; margin: 0; }
-    .page-garde-titre { font-size: 22px; margin-top: 56px !important; }
+    .page-garde h2 { font-family: var(--cond); font-size: 32px; margin: 0 0 10px; color: #000 !important; }
+    .page-garde p { font-size: 16px; color: #000 !important; margin: 0 0 10px; }
+    .page-garde-titre { font-size: 22px; margin-top: 56px !important; margin-bottom: 0 !important; }
+    .page-garde-mention {
+        margin-top: 40px !important; font-size: 13px !important; color: #444 !important;
+        white-space: pre-line; max-width: 60ch;
+    }
 }

@@ -140,10 +140,15 @@ public class ExerciceExportService {
     /**
      * Les comptes de l'annee, cote a cote comme sur l'ecran et sur le PDF
      * imprime — pas l'etat legal par rubrique, qui a son propre classeur (voir
-     * {@link #classeur}). La page de garde (nom du club, numero d'entreprise,
-     * annee) vient en tete de la meme feuille : un classeur n'a pas de pages,
-     * mais le classeur doit tout de meme dire de quoi il parle avant le
-     * tableau.
+     * {@link #classeur}). La page de garde vient en tete de la meme feuille :
+     * un classeur n'a pas de pages, mais il doit tout de meme dire de quoi il
+     * parle avant le tableau.
+     *
+     * <p>Intitule, adresse, titre et mention libre sont ceux personnalises
+     * depuis l'ecran Comptes (voir {@link Club#getComptesIntituleEffectif()}
+     * et {@link Club#getComptesTitreEffectif()}) ; le numero d'entreprise,
+     * lui, vient de la fiche du club — une donnee d'identification, pas un
+     * reglage de mise en forme de ce classeur en particulier.</p>
      */
     public byte[] classeurComptes(Club club,
                                   int annee,
@@ -153,15 +158,22 @@ public class ExerciceExportService {
                                   OpeningBalanceService.Soldes soldes) {
 
         XlsxWriter classeur = new XlsxWriter();
-        XlsxWriter.Feuille feuille = classeur.feuille("Comptes " + annee)
+        String titreOnglet = (club == null ? "Comptes" : club.getComptesTitreEffectif()) + " " + annee;
+        XlsxWriter.Feuille feuille = classeur.feuille(titreOnglet)
                 .sansEnteteEnPremiereLigne()
                 .largeurs(30, 14, 4, 30, 14);
 
-        feuille.ligne(XlsxWriter.Cell.gras(club == null ? "" : club.getDisplayName()));
-        if (club != null && club.getNumeroEntreprise() != null && !club.getNumeroEntreprise().isBlank()) {
+        feuille.ligne(XlsxWriter.Cell.gras(club == null ? "" : club.getComptesIntituleEffectif()));
+        if (club != null && !isBlank(club.getComptesAdresse())) {
+            feuille.ligne(XlsxWriter.Cell.texte(club.getComptesAdresse()));
+        }
+        if (club != null && !isBlank(club.getNumeroEntreprise())) {
             feuille.ligne(XlsxWriter.Cell.texte("Numéro d'entreprise : " + club.getNumeroEntreprise()));
         }
-        feuille.ligne(XlsxWriter.Cell.gras("Comptes " + annee));
+        feuille.ligne(XlsxWriter.Cell.gras(titreOnglet));
+        if (club != null && !isBlank(club.getComptesMentionLibre())) {
+            feuille.ligne(XlsxWriter.Cell.texte(club.getComptesMentionLibre()));
+        }
         feuille.ligneVide();
 
         feuille.ligne(XlsxWriter.Cell.entete("Recettes"), XlsxWriter.Cell.entete(""),
@@ -269,5 +281,9 @@ public class ExerciceExportService {
     /** Les centimes en euros, pour un classeur : un nombre, jamais un texte. */
     private double euros(long centimes) {
         return centimes / 100.0;
+    }
+
+    private boolean isBlank(String valeur) {
+        return valeur == null || valeur.isBlank();
     }
 }

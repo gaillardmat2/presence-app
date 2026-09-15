@@ -1579,12 +1579,23 @@
         </div>
         <p>
           <code>CashBookService.parRubriqueDetaillee()</code> construit, pour l'état annuel, la liste
-          <strong>complète</strong> des lignes du plan sous chaque rubrique — y compris celles à zéro
-          mouvement cette année-là, dans l'ordre où <code>PlanComptable</code> les déclare — puis
-          ajoute, à la suite, les mouvements dont le libellé ne correspond à aucune ligne connue,
-          marqués à part plutôt que noyés : les compter comme une ligne de plus fausserait le total
-          affiché de la rubrique face à la somme de ses lignes.
+          des lignes du plan sous chaque rubrique, dans l'ordre où <code>PlanComptable</code> les
+          déclare, puis ajoute à la suite les mouvements dont le libellé ne correspond à aucune ligne
+          connue, marqués à part plutôt que noyés : les compter comme une ligne de plus fausserait le
+          total affiché de la rubrique face à la somme de ses lignes.
         </p>
+
+        <div class="callout attention">
+          <span class="label">Une ligne à zéro sur l'exercice ne s'affiche plus</span>
+          <p>Une première version écrivait <strong>toutes</strong> les lignes du plan sous chaque
+          rubrique, y compris celles restées à zéro mouvement cette année-là : « une ligne absente se
+          lit comme un oubli, une ligne à zéro se lit comme un zéro ». Le club a demandé l'inverse —
+          une feuille qui ne montre que ce qui a effectivement bougé, plutôt que le plan comptable
+          entier à chaque tirage. <code>parRubriqueDetaillee()</code> filtre désormais toute ligne —
+          qu'elle vienne du plan ou non — dont le montant sur l'exercice est nul, avant de la rendre
+          au gabarit comme au classeur : les deux lisent la même méthode et changent donc ensemble,
+          sans qu'aucun des deux n'ait eu besoin d'être touché pour cela.</p>
+        </div>
 
         <h3>Ajouter une sous-catégorie sans toucher au code</h3>
         <p>
@@ -1655,6 +1666,47 @@
           lignes</strong>, une colonne C vide séparant les deux comme le fait le filet CSS à l'écran.
           C'est la même lecture que l'onglet « État annuel » de <code>classeur()</code>, avec un
           regroupement différent — jamais une seconde comptabilité.
+        </p>
+
+        <h4>La page de garde se personnalise, sans redéploiement</h4>
+        <p>
+          Le PDF de référence n'était qu'un exemple&nbsp;: chaque club doit pouvoir adapter sa propre
+          page de garde — un intitulé officiel différent du nom d'affichage, une ligne d'adresse, un
+          titre de document autre que « Comptes », une mention libre — sans passer par un
+          administrateur système ni une mise en production. <code>V35</code> ajoute quatre colonnes
+          facultatives à <code>Club</code>&nbsp;: <code>comptes_intitule</code>,
+          <code>comptes_adresse</code>, <code>comptes_titre</code>, <code>comptes_mention_libre</code>.
+          Deux méthodes de repli, <code>getComptesIntituleEffectif()</code> et
+          <code>getComptesTitreEffectif()</code>, retombent respectivement sur
+          <code>getDisplayName()</code> et sur « Comptes » tant que rien n'est saisi&nbsp;: un club qui
+          ne personnalise rien ne voit aucune différence.
+        </p>
+        <p>
+          Ces quatre champs ne vivent délibérément <strong>pas</strong> sur la fiche du club
+          (<code>admin/club-formulaire.html</code>), à la différence du numéro d'entreprise&nbsp;: ce
+          sont des réglages de mise en forme d'un document précis, pas des données d'identification de
+          l'association. Le club a demandé de pouvoir les éditer <strong>directement depuis l'écran
+          Comptes</strong>, là où le document se voit&nbsp;: un bouton « Modifier la page de garde »
+          ouvre un panneau <code>no-print</code> (une <code>.card</code>, comme ailleurs dans
+          l'application) qui porte un formulaire vers <code>POST /compta/comptes/page-garde</code>
+          (<code>ComptaBankController.enregistrerPageGarde</code>,
+          <code>ClubService.updateComptesPageGarde</code>), puis revient sur le même écran. Le panneau
+          et la page de garde imprimée partagent le même <code>Club</code>&nbsp;: rien n'est dupliqué,
+          la page de garde change dès l'enregistrement.
+        </p>
+        <p>
+          Le numéro d'entreprise, lui, <strong>n'apparaît dans ce panneau qu'en lecture seule</strong>,
+          avec un lien vers la fiche du club. La distinction est volontaire&nbsp;: une donnée
+          d'identification légale de l'association ne doit pas devenir modifiable depuis un écran
+          secondaire, au risque de la faire diverger d'un module à l'autre le jour où un second
+          document la reprendra à son tour.
+        </p>
+        <p>
+          Le nouvel onglet exporté suit le même repli&nbsp;: <code>classeurComptes()</code> nomme sa
+          feuille d'après <code>getComptesTitreEffectif()</code> et l'année — <code>XlsxWriter</code>
+          nettoie déjà tout nom d'onglet des caractères interdits et de la limite de trente et un
+          caractères (voir plus haut), ce qui rend une longue mention libre inoffensive même utilisée
+          telle quelle.
         </p>
 
         <p>

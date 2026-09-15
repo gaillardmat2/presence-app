@@ -664,6 +664,8 @@ public class ComptaBankController {
         model.addAttribute("soldes", ouvertures.soldes(club.getId(), exercice));
         model.addAttribute("aClasser", comptabilite.aClasser(club.getId(), exercice));
         model.addAttribute("editeLe", LocalDate.now());
+        model.addAttribute("pageGardeForm",
+                fr.clubsportif.presences.web.form.ComptesPageGardeForm.of(club, exercice));
 
         // Le total general, identique des deux cotes — et ce n'est pas une
         // coincidence heureuse : a gauche recettes + disponible au 1er janvier,
@@ -677,6 +679,26 @@ public class ComptaBankController {
         model.addAttribute("totalGeneral",
                 fr.clubsportif.presences.domain.CashEntry.format(totalGeneral));
         return "compta/comptes";
+    }
+
+    /**
+     * Enregistre la personnalisation de la page de garde des comptes,
+     * saisie directement depuis le panneau ouvert sur cet ecran.
+     *
+     * <h2>Le numero d'entreprise n'y est pas</h2>
+     * Il reste une donnee d'identification tenue sur la fiche du club — le
+     * formulaire de ce panneau ne fait que la relire pour l'afficher, avec un
+     * lien vers la fiche pour la modifier. {@link ClubService} verifie
+     * l'acces au club vise, exactement comme pour une modification depuis
+     * l'administration.
+     */
+    @PostMapping("/comptes/page-garde")
+    public String enregistrerPageGarde(
+            @ModelAttribute("pageGardeForm") fr.clubsportif.presences.web.form.ComptesPageGardeForm form,
+            RedirectAttributes redirect) {
+        clubService.updateComptesPageGarde(form);
+        redirect.addFlashAttribute("info", "Page de garde mise à jour.");
+        return "redirect:/compta/comptes?club=" + form.getClubId() + "&annee=" + form.getAnnee();
     }
 
     // -------------------------------------------------------------- outils

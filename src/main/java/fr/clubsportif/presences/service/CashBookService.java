@@ -125,18 +125,15 @@ public class CashBookService {
      * lisible et ne suit aucun modele legal. Les mettre l'un sous l'autre donne
      * une feuille qui sert aux deux lectures.
      *
-     * <h2>Le plan est le squelette, pas le resultat d'un comptage</h2>
-     * Toutes les lignes du plan de la rubrique sont ecrites, <strong>meme a
-     * zero</strong>, et dans l'ordre du plan. C'est la meme regle que pour les
-     * rubriques legales, et pour la meme raison : une ligne absente se lit
-     * comme un oubli, une ligne a zero se lit comme un zero. C'est aussi ce que
-     * faisait la feuille tenue a la main, ou « Cotisation 0,00 » et « Petit
-     * materiel de sport 0,00 » figuraient noir sur blanc.
-     *
-     * <p>Une premiere version ne listait que les libelles rencontres. Elle
-     * donnait une feuille differente d'une annee a l'autre selon ce qui s'etait
-     * passe, et surtout : elle ne montrait pas le plan, elle montrait son
-     * ombre.</p>
+     * <h2>Le plan fixe l'ordre, pas ce qui s'affiche</h2>
+     * <p>Les lignes du plan de la rubrique sont parcourues dans l'ordre du plan,
+     * mais une ligne restee a zero sur l'exercice <strong>ne s'affiche
+     * pas</strong> — ni ici, ni dans le classeur qui reprend la meme methode.
+     * Une premiere version les ecrivait toutes, y compris a zero, pour que
+     * « une ligne absente se lise comme un oubli plutot que comme un zero » ;
+     * le club a demande l'inverse, une feuille qui ne montre que ce qui a
+     * effectivement bouge cette annee-la, plutot que le plan comptable entier
+     * a chaque tirage.</p>
      *
      * <h2>Ce qui ne figure pas au plan figure quand meme</h2>
      * Un mouvement dont le libelle n'est dans aucune ligne du plan est ajoute a
@@ -203,16 +200,23 @@ public class CashBookService {
 
             // L'ordre du plan, tel qu'il est ecrit dans PlanComptable : c'est
             // celui du dossier du club, et le trier alphabetiquement le
-            // rendrait etranger a ceux qui le lisent depuis des annees.
+            // rendrait etranger a ceux qui le lisent depuis des annees. Une
+            // ligne restee a zero cette annee-la ne s'affiche pas : le club a
+            // demande une feuille qui ne montre que ce qui a bouge, plutot que
+            // le plan comptable complet.
             Map<String, String> noms = orthographe.getOrDefault(categorie, Map.of());
             for (Map.Entry<String, Long> ligne : duPlan.getOrDefault(categorie, Map.of()).entrySet()) {
-                details.add(new Ligne(noms.get(ligne.getKey()), ligne.getValue()));
+                if (ligne.getValue() != 0L) {
+                    details.add(new Ligne(noms.get(ligne.getKey()), ligne.getValue()));
+                }
             }
 
             List<Ligne> autres = new ArrayList<>();
             Map<String, String> nomsHors = orthographeHorsPlan.getOrDefault(categorie, Map.of());
             for (Map.Entry<String, Long> ligne : horsPlan.getOrDefault(categorie, Map.of()).entrySet()) {
-                autres.add(new Ligne(nomsHors.get(ligne.getKey()), ligne.getValue()));
+                if (ligne.getValue() != 0L) {
+                    autres.add(new Ligne(nomsHors.get(ligne.getKey()), ligne.getValue()));
+                }
             }
             autres.sort(java.util.Comparator.comparing(Ligne::libelle, String.CASE_INSENSITIVE_ORDER));
 

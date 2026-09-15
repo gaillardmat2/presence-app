@@ -52,6 +52,42 @@ public class Club {
     @Column(name = "numero_entreprise", length = 20)
     private String numeroEntreprise;
 
+    /**
+     * L'intitule affiche en tete de la page de garde des comptes, quand il
+     * doit differer du nom du club tel qu'affiche partout ailleurs dans
+     * l'application — l'intitule officiel exact de l'ASBL, par exemple. Se
+     * modifie directement depuis l'ecran Comptes, pas ici : contrairement au
+     * numero d'entreprise, ce n'est pas une donnee d'identification du club
+     * mais un reglage de mise en forme d'un document en particulier.
+     */
+    @Column(name = "comptes_intitule", length = 150)
+    private String comptesIntitule;
+
+    /** Une ligne d'adresse ou de coordonnees, sous l'intitule. Facultative. */
+    @Column(name = "comptes_adresse", length = 200)
+    private String comptesAdresse;
+
+    /**
+     * Le titre du document, avant l'annee — « Comptes » par defaut. Un club
+     * peut preferer « Comptes de l'exercice » ou toute autre formule.
+     */
+    @Column(name = "comptes_titre", length = 60)
+    private String comptesTitre;
+
+    /** Une mention libre affichee en bas de la page de garde. Facultative. */
+    @Column(name = "comptes_mention_libre", length = 500)
+    private String comptesMentionLibre;
+
+    /** L'intitule effectivement affiche : le sien, ou a defaut le nom du club. */
+    public String getComptesIntituleEffectif() {
+        return comptesIntitule == null || comptesIntitule.isBlank() ? getDisplayName() : comptesIntitule;
+    }
+
+    /** Le titre effectivement affiche : le sien, ou a defaut « Comptes ». */
+    public String getComptesTitreEffectif() {
+        return comptesTitre == null || comptesTitre.isBlank() ? "Comptes" : comptesTitre;
+    }
+
     @Column(nullable = false)
     private boolean active = true;
 

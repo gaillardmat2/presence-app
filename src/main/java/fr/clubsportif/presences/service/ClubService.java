@@ -7,6 +7,7 @@ import fr.clubsportif.presences.domain.TrainingGroup;
 import fr.clubsportif.presences.repository.*;
 import fr.clubsportif.presences.security.AccessGuard;
 import fr.clubsportif.presences.web.form.ClubForm;
+import fr.clubsportif.presences.web.form.ComptesPageGardeForm;
 import fr.clubsportif.presences.web.form.GroupForm;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -119,6 +120,23 @@ public class ClubService {
                     "Ce club a des sondages. Supprimez-les d'abord ou desactivez le club.");
         }
         clubRepository.delete(club);
+    }
+
+    /**
+     * Enregistre la personnalisation de la page de garde des comptes —
+     * intitule, adresse, titre et mention libre. Le numero d'entreprise n'y
+     * figure pas : il reste une donnee d'identification de la fiche du club,
+     * jamais un reglage de mise en forme de ce document.
+     */
+    @Transactional
+    public Club updateComptesPageGarde(ComptesPageGardeForm form) {
+        Club club = requireClub(form.getClubId());
+        guard.requireClubAccess(club.getId());
+        club.setComptesIntitule(blankToNull(form.getIntitule()));
+        club.setComptesAdresse(blankToNull(form.getAdresse()));
+        club.setComptesTitre(blankToNull(form.getTitre()));
+        club.setComptesMentionLibre(blankToNull(form.getMentionLibre()));
+        return clubRepository.save(club);
     }
 
     // ---------------------------------------------------------------- groupe
