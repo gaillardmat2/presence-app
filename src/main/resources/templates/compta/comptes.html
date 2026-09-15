@@ -23,6 +23,8 @@
         <div class="page-actions">
             <button class="btn btn-accent" type="button" onclick="window.print()">Imprimer</button>
             <a class="btn btn-outline"
+               th:href="@{/compta/comptes.xlsx(club=${club.id}, annee=${annee})}">Exporter (.xlsx)</a>
+            <a class="btn btn-outline"
                th:href="@{/compta/exercice/imprimer(club=${club.id}, annee=${annee})}">État légal</a>
         </div>
     </div>
@@ -38,6 +40,23 @@
             0 mouvement encore à classer.</strong>
         Leur libellé est celui de l'extrait bancaire : ouvrez le livre et donnez-leur
         leur rubrique et leur libellé avant d'éditer cette feuille.
+    </div>
+
+    <!--
+      Page de garde : invisible à l'écran (voir .page-garde dans app.css),
+      elle ne s'affiche qu'à l'impression et au PDF qui en sort, une page à
+      part avant le tableau — c'est elle que reprend aussi la première partie
+      du classeur exporté. Le numéro d'entreprise vient de la fiche du club
+      (Administration → Clubs) : une variable, jamais un texte écrit en dur
+      ici. Un club qui ne l'a pas encore renseigné voit la ligne disparaître
+      plutôt qu'un champ vide.
+    -->
+    <div class="page-garde">
+        <h2 th:text="${club.displayName}">Club</h2>
+        <p th:if="${!#strings.isEmpty(club.numeroEntreprise)}">
+            Numéro d'entreprise : <span th:text="${club.numeroEntreprise}">0000000000</span>
+        </p>
+        <p class="page-garde-titre">Comptes <span th:text="${annee}">2025</span></p>
     </div>
 
     <div class="feuille">

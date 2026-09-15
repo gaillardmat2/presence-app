@@ -129,6 +129,83 @@ public class ExerciceExportService {
                         + "non ce que le club possede."));
     }
 
+    // -------------------------------------------------------------- comptes
+
+    public String nomDeFichierComptes(Club club, int annee) {
+        String nom = club == null || club.getName() == null ? "club" : club.getName();
+        return "comptes-" + XlsxWriter.nettoyerNom(nom).toLowerCase(java.util.Locale.ROOT)
+                .replace(' ', '-') + "-" + annee + ".xlsx";
+    }
+
+    /**
+     * Les comptes de l'annee, cote a cote comme sur l'ecran et sur le PDF
+     * imprime — pas l'etat legal par rubrique, qui a son propre classeur (voir
+     * {@link #classeur}). La page de garde (nom du club, numero d'entreprise,
+     * annee) vient en tete de la meme feuille : un classeur n'a pas de pages,
+     * mais le classeur doit tout de meme dire de quoi il parle avant le
+     * tableau.
+     */
+    public byte[] classeurComptes(Club club,
+                                  int annee,
+                                  List<CashBookService.Ligne> recettes,
+                                  List<CashBookService.Ligne> depenses,
+                                  CashBookService.Totaux totaux,
+                                  OpeningBalanceService.Soldes soldes) {
+
+        XlsxWriter classeur = new XlsxWriter();
+        XlsxWriter.Feuille feuille = classeur.feuille("Comptes " + annee)
+                .sansEnteteEnPremiereLigne()
+                .largeurs(30, 14, 4, 30, 14);
+
+        feuille.ligne(XlsxWriter.Cell.gras(club == null ? "" : club.getDisplayName()));
+        if (club != null && club.getNumeroEntreprise() != null && !club.getNumeroEntreprise().isBlank()) {
+            feuille.ligne(XlsxWriter.Cell.texte("Numéro d'entreprise : " + club.getNumeroEntreprise()));
+        }
+        feuille.ligne(XlsxWriter.Cell.gras("Comptes " + annee));
+        feuille.ligneVide();
+
+        feuille.ligne(XlsxWriter.Cell.entete("Recettes"), XlsxWriter.Cell.entete(""),
+                XlsxWriter.Cell.vide(),
+                XlsxWriter.Cell.entete("Dépenses"), XlsxWriter.Cell.entete(""));
+
+        // Cote a cote sur les memes lignes, comme sur la feuille papier : la
+        // colonne C reste vide, elle joue le role du filet entre les deux
+        // colonnes a l'ecran.
+        int lignes = Math.max(recettes.size(), depenses.size());
+        for (int i = 0; i < lignes; i++) {
+            CashBookService.Ligne recette = i < recettes.size() ? recettes.get(i) : null;
+            CashBookService.Ligne depense = i < depenses.size() ? depenses.get(i) : null;
+            feuille.ligne(
+                    recette == null ? XlsxWriter.Cell.vide() : XlsxWriter.Cell.texte(recette.libelle()),
+                    recette == null ? XlsxWriter.Cell.vide() : XlsxWriter.Cell.decimal(euros(recette.cents())),
+                    XlsxWriter.Cell.vide(),
+                    depense == null ? XlsxWriter.Cell.vide() : XlsxWriter.Cell.texte(depense.libelle()),
+                    // Negatif comme a l'ecran : c'est le sens qui porte le signe pour
+                    // chaque ligne, le total en dessous reste une grandeur positive.
+                    depense == null ? XlsxWriter.Cell.vide() : XlsxWriter.Cell.decimal(-euros(depense.cents())));
+        }
+        feuille.ligneVide();
+
+        // Le meme total general des deux cotes, calcule une seule fois : voir
+        // le commentaire du controleur sur pourquoi il n'y en a qu'un calcul.
+        long totalGeneral = totaux.recettes() + soldes.ouvertureTotal();
+
+        feuille.ligne(XlsxWriter.Cell.gras("Total recettes"), XlsxWriter.Cell.decimal(euros(totaux.recettes())),
+                XlsxWriter.Cell.vide(),
+                XlsxWriter.Cell.gras("Total dépenses"), XlsxWriter.Cell.decimal(euros(totaux.depenses())));
+        feuille.ligne(
+                XlsxWriter.Cell.texte("Disponible au 01/01/" + annee),
+                XlsxWriter.Cell.decimal(euros(soldes.ouvertureTotal())),
+                XlsxWriter.Cell.vide(),
+                XlsxWriter.Cell.texte("Disponible au 31/12/" + annee),
+                XlsxWriter.Cell.decimal(euros(soldes.clotureTotal())));
+        feuille.ligne(XlsxWriter.Cell.gras("Total général"), XlsxWriter.Cell.decimal(euros(totalGeneral)),
+                XlsxWriter.Cell.vide(),
+                XlsxWriter.Cell.gras("Total général"), XlsxWriter.Cell.decimal(euros(totalGeneral)));
+
+        return classeur.enOctets();
+    }
+
     // --------------------------------------------------------------- livre
 
     private void livre(XlsxWriter classeur, List<CashEntry> mouvements) {

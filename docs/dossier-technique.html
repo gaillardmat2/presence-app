@@ -1628,6 +1628,35 @@
           écrans lisent la même donnée ; ils n'en montrent pas la même image.
         </p>
 
+        <h4>Une page de garde, à l'impression comme à l'export</h4>
+        <p>
+          Le club voulait retrouver, à l'impression comme dans le classeur, la présentation exacte
+          d'un ancien PDF de comptes&nbsp;: une page de garde — nom de l'association, numéro
+          d'entreprise, année — suivie du tableau. <code>Club.numeroEntreprise</code>
+          (<code>V34</code>) porte ce numéro comme une variable de la fiche du club, jamais écrite en
+          dur dans un gabarit&nbsp;; absent, la ligne correspondante disparaît plutôt que d'afficher un
+          champ vide.
+        </p>
+        <p>
+          Sur <code>/compta/comptes</code>, ce bloc existe dans le HTML sous <code>.page-garde</code>
+          mais reste <code>display:none</code> à l'écran&nbsp;: rien ne change pour qui consulte la
+          page au quotidien. Une règle <code>@media print</code> le rend visible, centré, et lui donne
+          un <code>break-after: page</code> — la même mécanique de saut de page que la feuille
+          <code>/compta/exercice/imprimer</code> utilise déjà entre l'état légal et le livre, appliquée
+          ici entre la garde et le tableau. <code>window.print()</code> reste le seul déclencheur,
+          comme partout ailleurs dans la comptabilité&nbsp;: pas de génération PDF côté serveur.
+        </p>
+        <p>
+          Un classeur n'a pas de page de garde puisqu'il n'a pas de page&nbsp;: la nouvelle route
+          <code>/compta/comptes.xlsx</code>
+          (<code>ComptaBankController.comptesClasseur</code>, <code>ExerciceExportService.classeurComptes</code>)
+          écrit donc le même bloc — nom du club, numéro d'entreprise, année — en tête de l'unique
+          feuille, puis les deux colonnes recettes/dépenses <strong>côte à côte sur les mêmes
+          lignes</strong>, une colonne C vide séparant les deux comme le fait le filet CSS à l'écran.
+          C'est la même lecture que l'onglet « État annuel » de <code>classeur()</code>, avec un
+          regroupement différent — jamais une seconde comptabilité.
+        </p>
+
         <p>
           Prochaine étape : les <strong>cotisations</strong>, rattachées à une
           <code>Person</code> — donc valables qu'elle soit élève, monitrice ou les deux — et

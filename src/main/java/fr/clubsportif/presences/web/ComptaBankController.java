@@ -566,6 +566,37 @@ public class ComptaBankController {
                 .body(fichier);
     }
 
+    /**
+     * Les comptes de l'annee en classeur : la meme feuille que /comptes, cote
+     * a cote — pas l'etat legal par rubrique, qui a son propre bouton et son
+     * propre classeur juste au-dessus.
+     */
+    @GetMapping("/comptes.xlsx")
+    public ResponseEntity<byte[]> comptesClasseur(@RequestParam(value = "club", required = false) Long clubId,
+                                                  @RequestParam(value = "annee", required = false) Integer annee) {
+        List<Club> clubs = clubsVisibles();
+        if (clubs.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Aucun club accessible");
+        }
+        Club club = clubChoisi(clubs, clubId);
+        int exercice = exerciceOuvert(club.getId(), annee);
+
+        var mouvements = comptabilite.livre(club.getId(), exercice);
+        var recettes = comptabilite.parLibelle(mouvements, fr.clubsportif.presences.domain.CashDirection.RECETTE);
+        var depenses = comptabilite.parLibelle(mouvements, fr.clubsportif.presences.domain.CashDirection.DEPENSE);
+        var totaux = comptabilite.totaux(mouvements);
+        var soldes = ouvertures.soldes(club.getId(), exercice);
+
+        byte[] fichier = export.classeurComptes(club, exercice, recettes, depenses, totaux, soldes);
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"" + export.nomDeFichierComptes(club, exercice) + "\"")
+                .body(fichier);
+    }
+
     /** La meme chose a l'ecran, mise en page pour l'impression. */
     @GetMapping("/exercice/imprimer")
     public String imprimer(@RequestParam(value = "club", required = false) Long clubId,

@@ -44,6 +44,14 @@ public class Club {
     @Column(name = "contact_email", length = 180)
     private String contactEmail;
 
+    /**
+     * Le numero d'entreprise (BCE) de l'association. Une variable de la fiche
+     * du club, reprise telle quelle sur la page de garde des comptes imprimes
+     * et exportes — jamais ecrite en dur dans un gabarit.
+     */
+    @Column(name = "numero_entreprise", length = 20)
+    private String numeroEntreprise;
+
     @Column(nullable = false)
     private boolean active = true;
 

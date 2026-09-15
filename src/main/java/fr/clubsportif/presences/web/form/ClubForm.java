@@ -21,6 +21,9 @@ public class ClubForm {
     @Email(message = "Adresse e-mail invalide")
     private String contactEmail;
 
+    /** Le numero d'entreprise (BCE) de l'association, repris sur les comptes. */
+    private String numeroEntreprise;
+
     /** Laisser vide pour utiliser le seuil systeme. */
     @Min(value = 1, message = "Le seuil doit valoir au moins 1")
     private Integer absenceThresholdWeeks;
@@ -107,6 +110,7 @@ public class ClubForm {
         form.setName(club.getName());
         form.setCity(club.getCity());
         form.setContactEmail(club.getContactEmail());
+        form.setNumeroEntreprise(club.getNumeroEntreprise());
         form.setIban(club.getIban());
         form.setBankName(club.getBankName());
         form.setMutuelles(club.getMutuelles());

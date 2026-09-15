@@ -37,6 +37,19 @@
                               th:errors="*{contactEmail}"></span>
                     </div>
                     <!--
+                      Repris tel quel sur la page de garde des comptes imprimés
+                      et exportés : ni le code ni un gabarit ne l'écrivent en dur.
+                    -->
+                    <div class="field">
+                        <label for="numeroEntreprise">Numéro d'entreprise</label>
+                        <input type="text" id="numeroEntreprise" th:field="*{numeroEntreprise}" maxlength="20"
+                               placeholder="0471.637.061">
+                        <span class="hint">
+                            Affiché sur la page de garde des comptes imprimés et du classeur exporté.
+                            Laisser vide tant qu'il n'est pas connu.
+                        </span>
+                    </div>
+                    <!--
                       Le compte du club. Il sert à la comptabilité : c'est lui
                       qui dit à quel club appartient un extrait importé.
                     -->

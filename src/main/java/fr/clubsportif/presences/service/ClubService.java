@@ -197,6 +197,7 @@ public class ClubService {
         club.setName(form.getName().trim());
         club.setCity(blankToNull(form.getCity()));
         club.setContactEmail(blankToNull(form.getContactEmail()));
+        club.setNumeroEntreprise(blankToNull(form.getNumeroEntreprise()));
         // L'IBAN est range sans espaces ni points : c'est sous cette forme
         // qu'il sera compare a celui d'un extrait, et normaliser a la lecture
         // reviendrait a le refaire a chaque comparaison.
