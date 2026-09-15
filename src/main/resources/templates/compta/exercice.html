@@ -175,44 +175,6 @@
             possède.
         </p>
 
-        <h3 class="saut-de-page">Livre des recettes et dépenses</h3>
-        <div class="empty" th:if="${mouvements.isEmpty()}">
-            Aucun mouvement inscrit pour cet exercice.
-        </div>
-        <div class="table-wrap" th:unless="${mouvements.isEmpty()}">
-            <table>
-                <thead>
-                <tr>
-                    <th>Date</th>
-                    <th>Libellé</th>
-                    <th>Rubrique</th>
-                    <th>Pièce</th>
-                    <th style="text-align: right">Recette</th>
-                    <th style="text-align: right">Dépense</th>
-                </tr>
-                </thead>
-                <tbody>
-                <tr th:each="m : ${mouvements}">
-                    <td th:text="${#temporals.format(m.entryDate, 'dd/MM/yyyy')}">01/01/2026</td>
-                    <td th:text="${m.label}">Libellé</td>
-                    <td th:text="${m.category.label}">Rubrique</td>
-                    <td th:text="${m.documentRef != null} ? ${m.documentRef} : '—'">—</td>
-                    <td class="num" style="text-align: right"
-                        th:text="${m.direction.name() == 'RECETTE'} ? ${m.amountLabel} : ''"></td>
-                    <td class="num" style="text-align: right"
-                        th:text="${m.direction.name() == 'DEPENSE'} ? ${m.amountLabel} : ''"></td>
-                </tr>
-                </tbody>
-                <tfoot>
-                <tr>
-                    <td colspan="4" style="text-align: right"><strong>Totaux</strong></td>
-                    <td class="num" style="text-align: right" th:text="${totaux.recettes}">0,00</td>
-                    <td class="num" style="text-align: right" th:text="${totaux.depenses}">0,00</td>
-                </tr>
-                </tfoot>
-            </table>
-        </div>
-
     </div>
 
 </main>

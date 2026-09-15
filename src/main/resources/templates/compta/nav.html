@@ -38,7 +38,13 @@
   Exercice et club. Les deux se lisent ensemble : un livre n'existe que pour un
   club et une année, et changer l'un sans voir l'autre mène à lire le mauvais.
 -->
-<form th:fragment="filtres(action)" method="get" th:action="${action}" class="stats-filters">
+<!--
+  Ce formulaire ne sert qu'à choisir club et exercice à l'écran : sur les
+  feuilles qui s'impriment (Comptes, Exercice), il n'a rien à faire dans le
+  papier. « no-print » le retire du tirage sans toucher à son affichage
+  à l'écran.
+-->
+<form th:fragment="filtres(action)" method="get" th:action="${action}" class="stats-filters no-print">
     <div class="field" th:if="${plusieursClubs}">
         <label for="filtre-club">Club</label>
         <select id="filtre-club" name="club" onchange="this.form.submit()">

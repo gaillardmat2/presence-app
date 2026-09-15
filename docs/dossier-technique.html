@@ -1627,11 +1627,26 @@
           <strong>nombre</strong> et non un texte : un classeur dont les montants sont des chaînes
           ne s'additionne pas, et le premier geste du destinataire est justement d'additionner.
           L'écran <code>/compta/exercice/imprimer</code> donne la même chose en HTML, avec une
-          feuille de style d'impression qui retire la navigation, repasse en noir sur blanc et pose
-          un saut de page avant le livre. Cet écran affiche désormais chaque rubrique <strong>et</strong>
-          ses sous-catégories l'une sous l'autre, plan comptable en main : c'est le tableau que
-          <code>parRubriqueDetaillee()</code> construit.
+          feuille de style d'impression qui retire la navigation et repasse en noir sur blanc. Cet
+          écran affiche chaque rubrique <strong>et</strong> ses sous-catégories l'une sous l'autre,
+          plan comptable en main : c'est le tableau que <code>parRubriqueDetaillee()</code>
+          construit — et lui seul. Le club a demandé une feuille qui s'arrête à ce tableau, sans le
+          livre ligne à ligne qui le suivait auparavant&nbsp;: ce dernier reste disponible, mais
+          uniquement dans l'export <code>.xlsx</code> (onglet « Livre »), jamais à l'écran ni à
+          l'impression.
         </p>
+
+        <div class="callout">
+          <span class="label">Le formulaire de filtres ne s'imprime plus</span>
+          <p><code>compta/nav.html :: filtres(action)</code> est le formulaire club/exercice partagé
+          par tous les écrans de la comptabilité qui en ont besoin, Exercice et Comptes compris. Il
+          lui manquait la classe <code>no-print</code> que la règle globale d'<code>app.css</code>
+          exige explicitement (rien n'est masqué à l'impression par défaut) : le sélecteur club et
+          la liste déroulante d'année apparaissaient donc dans la feuille imprimée des deux écrans.
+          La classe est désormais posée une fois, sur la définition du fragment plutôt que sur
+          chacun de ses usages&nbsp;: elle vaut pour tous les écrans qui l'appellent, présents et à
+          venir, sans rien changer à son affichage à l'écran.</p>
+        </div>
         <p>
           <code>/compta/comptes</code> donne une seconde présentation, à côté de l'état légal&nbsp;:
           deux colonnes, recettes à gauche et dépenses à droite, dans la forme des comptes papier que
