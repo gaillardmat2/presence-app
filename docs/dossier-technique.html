@@ -1663,6 +1663,68 @@
           calculée côté contrôleur et affichée deux fois : en calculer deux inviterait à se
           demander pourquoi elles diffèrent le jour où un arrondi s'y glisserait.</p>
         </div>
+        <h4>Faire tenir la feuille sur sa page</h4>
+        <p>
+          Le premier tirage réel a montré une feuille <strong>coupée net à droite</strong>, les
+          montants de la colonne des dépenses tronqués, et le résumé repoussé sur une troisième
+          page. Trois causes distinctes, toutes invisibles à l'écran.
+        </p>
+        <p>
+          La première est un piège classique de la grille CSS : un élément de grille vaut par
+          défaut <code>min-width: auto</code>, c'est-à-dire qu'il <em>refuse</em> de descendre sous
+          la largeur minimale de son contenu. Une colonne de montants un peu large poussait donc la
+          grille hors du papier. À l'écran rien ne se voyait — la fenêtre défile ;
+          <code>min-width: 0</code> sur <code>.comptes-colonne</code> corrige les deux.
+          La deuxième est l'absence de toute règle <code>@page</code> et de toute taille
+          d'impression : la feuille sortait avec ses dimensions d'écran, en pixels, et des marges
+          laissées au bon vouloir de chaque navigateur. Le format est désormais déclaré
+          (<code>A4 portrait</code>, marges de 12 mm) et les tailles du document sont exprimées en
+          points. La troisième tenait aux 120 px fixes de la colonne des montants, remplacés à
+          l'impression par <code>width: 1%</code> avec <code>white-space: nowrap</code> — la façon
+          canonique de dire « aussi étroit que le permettent ces chiffres-là », le libellé
+          récupérant le reste.
+        </p>
+        <div class="callout attention">
+          <span class="label">Deux bordures qui n'existaient pas, et un fond noir qui attendait son heure</span>
+          <p>Vérifier le résultat dans un vrai Chromium en média <code>print</code>, plutôt que de
+          raisonner sur le CSS, a fait tomber deux défauts que personne n'avait vus. Plusieurs
+          règles écrivaient <code>border: 1px solid var(--line)</code> — or
+          <code>--line</code> n'existe pas dans cette feuille de style, la variable s'appelle
+          <code>--border</code>. Une déclaration abrégée contenant un <code>var()</code> non résolu
+          est <em>invalide au calcul</em> : toutes ses sous-propriétés retombent à leur valeur
+          initiale, et <code>border-style</code> vaut <code>none</code>. Ces filets n'existaient
+          donc nulle part à l'écran, depuis toujours ; ils n'apparaissaient à l'impression que là
+          où une règle <code>@media print</code> réécrivait l'abrégé complet en noir. D'où la règle
+          retenue : dans le bloc d'impression, on écrit <code>border: 2px solid #000</code>, jamais
+          <code>border-color</code> seul.</p>
+          <p>Et le fond de la toile imprimée vient de <code>html</code>, pas de <code>body</code>.
+          La règle d'impression n'éclaircissait que <code>body</code> : dès que le navigateur
+          imprime les arrière-plans — ce que fait tout export PDF — le fond sombre de
+          l'application réapparaissait sous le contenu, en grand aplat noir. L'aperçu, qui les
+          ignore par défaut, ne montrait rien. <code>html, body</code> passent désormais en blanc
+          ensemble.</p>
+        </div>
+        <p>
+          Restait la hauteur. Une année à quinze lignes et une année à soixante ne tiennent pas
+          dans la même typographie, et le club voulait que cela tienne sans avoir à y penser.
+          <code>ComptaBankController.densiteDeLaFeuille()</code> compte les lignes réellement
+          rendues — rubriques et sous-lignes — dans la colonne <strong>la plus chargée</strong>,
+          les deux étant côte à côte, et pose sur la feuille <code>feuille-dense</code> au-delà de
+          28 lignes, <code>feuille-tres-dense</code> au-delà de 36. Le reste se joue en CSS
+          d'impression. Les seuils ont été calibrés en rendant la page dans Chromium avec des
+          libellés longs et des montants à huit chiffres, et non estimés.
+        </p>
+        <div class="callout">
+          <span class="label">Compter côté serveur plutôt que mesurer côté client</span>
+          <p>Mesurer la hauteur réelle puis réduire jusqu'à ce que cela tienne serait plus précis,
+          et bien plus fragile : la mise en page d'impression n'est pas celle de l'écran, la mesure
+          devrait donc se faire pendant l'impression, or l'aperçu du navigateur ne déclenche pas
+          toujours les événements sur lesquels on s'appuierait — et le rendu d'un document
+          comptable se mettrait à dépendre de JavaScript. Compter les lignes donne le même
+          résultat à chaque tirage, sur n'importe quel poste. Au-delà du second seuil la feuille
+          passera sur une seconde page plutôt que de devenir illisible : réduire encore ne rendrait
+          service à personne.</p>
+        </div>
         <p>
           Conséquence sur <code>/compta/comptes</code> : il perd ses boutons <em>Imprimer</em> et
           <em>Exporter</em>. Deux écrans produisant chacun un document papier de la même année,

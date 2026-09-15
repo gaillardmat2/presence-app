@@ -56,7 +56,11 @@
       application — mais nourrie des rubriques légales et de leur détail, et
       non de simples libellés : c'est cette feuille-là qui se dépose.
     -->
-    <div class="feuille">
+    <!-- La classe de densité vient du contrôleur, qui a compté les lignes de la
+         colonne la plus chargée : elle resserre la typographie d'impression
+         pour que la feuille tienne sur sa page, quel que soit le volume de
+         l'exercice. Vide sur une année courte. -->
+    <div class="feuille" th:classappend="${densite}">
 
         <header class="feuille-tete feuille-tete-centre">
             <h2 th:text="${club.comptesIntituleEffectif}">Club</h2>

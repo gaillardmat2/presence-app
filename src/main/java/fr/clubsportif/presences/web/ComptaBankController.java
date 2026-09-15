@@ -635,10 +635,13 @@ public class ComptaBankController {
         model.addAttribute("totaux", comptabilite.totaux(mouvements));
         // Rubriques legales AVEC leur detail : la rubrique porte le total qu'on
         // depose, les sous-lignes disent de quoi il est fait.
-        model.addAttribute("recettes", comptabilite.parRubriqueDetaillee(mouvements,
-                fr.clubsportif.presences.domain.CashDirection.RECETTE));
-        model.addAttribute("depenses", comptabilite.parRubriqueDetaillee(mouvements,
-                fr.clubsportif.presences.domain.CashDirection.DEPENSE));
+        var recettes = comptabilite.parRubriqueDetaillee(mouvements,
+                fr.clubsportif.presences.domain.CashDirection.RECETTE);
+        var depenses = comptabilite.parRubriqueDetaillee(mouvements,
+                fr.clubsportif.presences.domain.CashDirection.DEPENSE);
+        model.addAttribute("recettes", recettes);
+        model.addAttribute("depenses", depenses);
+        model.addAttribute("densite", densiteDeLaFeuille(recettes, depenses));
         var soldes = ouvertures.soldes(club.getId(), exercice);
         model.addAttribute("soldes", soldes);
 
@@ -801,6 +804,51 @@ public class ComptaBankController {
             redirect.addFlashAttribute("error", e.getReason());
         }
         return "redirect:/compta/parametres?club=" + clubId + "&annee=" + exercice;
+    }
+
+    /**
+     * La classe de densite de la feuille imprimee, selon le volume de
+     * l'exercice.
+     *
+     * <h2>Pourquoi compter ici plutot que mesurer dans le navigateur</h2>
+     * Une annee a quinze lignes et une annee a soixante ne tiennent pas dans
+     * la meme typographie, et le club voulait que « tout rentre » sans avoir a
+     * y penser. Mesurer la hauteur reelle cote client puis reduire jusqu'a ce
+     * que cela tienne serait plus precis — et bien plus fragile : la mise en
+     * page d'impression n'est pas celle de l'ecran, la mesure devrait donc se
+     * faire pendant l'impression, or l'apercu du navigateur ne declenche pas
+     * toujours les evenements sur lesquels on s'appuierait, et le resultat
+     * dependrait de JavaScript pour un document comptable.
+     *
+     * <p>Compter les lignes rendues donne le meme resultat a chaque tirage,
+     * sur n'importe quel poste. C'est la colonne <strong>la plus
+     * chargee</strong> qui decide : les deux sont cote a cote, c'est la plus
+     * longue qui fixe la hauteur de la feuille.</p>
+     *
+     * <p>Les seuils sont regles pour une A4 a marges de 12 mm, resume et
+     * cadre du resultat compris. Au-dela du second, la feuille passera sur une
+     * seconde page plutot que de devenir illisible : reduire encore ne
+     * rendrait service a personne.</p>
+     */
+    private String densiteDeLaFeuille(List<CashBookService.Rubrique> recettes,
+                                      List<CashBookService.Rubrique> depenses) {
+        int lignes = Math.max(compterLesLignes(recettes), compterLesLignes(depenses));
+        if (lignes > 36) {
+            return "feuille-tres-dense";
+        }
+        if (lignes > 28) {
+            return "feuille-dense";
+        }
+        return "";
+    }
+
+    /** Une ligne par rubrique, plus une par sous-ligne : ce qui sera imprime. */
+    private int compterLesLignes(List<CashBookService.Rubrique> rubriques) {
+        int lignes = rubriques.size();
+        for (CashBookService.Rubrique rubrique : rubriques) {
+            lignes += rubrique.details().size();
+        }
+        return lignes;
     }
 
     // -------------------------------------------------------------- outils

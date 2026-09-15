@@ -1109,8 +1109,14 @@ td.actions { text-align: right; white-space: nowrap; }
     display: grid; grid-template-columns: 1fr 1fr; gap: 0 34px;
     align-items: start;
 }
+/* min-width: 0 est indispensable, pas cosmetique : un element de grille vaut
+   par defaut min-width: auto, c'est-a-dire qu'il refuse de descendre sous la
+   largeur minimale de son contenu. Une colonne de montants un peu large
+   poussait donc la grille hors de la page — a l'ecran on ne le voyait pas,
+   la fenetre defile ; sur papier la feuille etait coupee net a droite. */
+.comptes-colonne { min-width: 0; }
 .comptes-colonne + .comptes-colonne {
-    border-left: 1px solid var(--line); padding-left: 34px;
+    border-left: 1px solid var(--border); padding-left: 34px;
 }
 
 .comptes-titre {
@@ -1129,7 +1135,7 @@ td.actions { text-align: right; white-space: nowrap; }
 .comptes-table tfoot td { padding-top: 6px; }
 .comptes-table tfoot .comptes-total td {
     font-style: italic; padding-top: 20px;
-    border-top: 1px solid var(--line);
+    border-top: 1px solid var(--border);
 }
 .comptes-table tfoot .comptes-general td { font-weight: 700; padding-top: 14px; }
 
@@ -1161,14 +1167,14 @@ td.actions { text-align: right; white-space: nowrap; }
    cloture EST l'ouverture augmentee des mouvements : les deux colonnes se
    rejoignent sans rien ajuster, et ajouter le resultat a l'une des deux le
    compterait une seconde fois. */
-.etat-resume { margin-top: 34px; border-top: 1px solid var(--line); padding-top: 20px; }
+.etat-resume { margin-top: 34px; border-top: 1px solid var(--border); padding-top: 20px; }
 .etat-resume .comptes-titre { margin-bottom: 14px; }
 
 .etat-resultat {
     display: flex; justify-content: space-between; align-items: baseline;
     gap: 20px; flex-wrap: wrap;
     margin-top: 22px; padding: 12px 16px;
-    border: 2px solid var(--line); border-radius: 8px;
+    border: 2px solid var(--border); border-radius: 8px;
 }
 .etat-resultat-libelle { font-weight: 700; font-size: 15px; }
 .etat-resultat-montant {
@@ -1186,7 +1192,7 @@ td.actions { text-align: right; white-space: nowrap; }
    rien : la feuille reste consultable, elle porte seulement des libelles bruts. */
 .comptes-avis {
     margin: 0 0 18px; padding: 12px 14px; border-radius: 10px;
-    border: 1px solid var(--line); border-left: 3px solid var(--warn, var(--accent));
+    border: 1px solid var(--border); border-left: 3px solid var(--warn, var(--accent));
     background: var(--surface-input); font-size: 14px; line-height: 1.6;
 }
 
@@ -1202,7 +1208,12 @@ td.actions { text-align: right; white-space: nowrap; }
     .comptes-table td { color: #000 !important; border: 0 !important; }
     .comptes-colonne + .comptes-colonne { border-left: 1px solid #000 !important; }
     .comptes-table tfoot .comptes-total td { border-top: 1px solid #000 !important; }
-    body { background: #fff !important; color: #000 !important; }
+    /* html ET body : le fond de la toile imprimée vient de html, pas de body.
+       N'éclaircir que body laissait le fond sombre de l'application réapparaître
+       sous le contenu dès que le navigateur imprime les arrière-plans — une
+       page à moitié noire à l'export PDF, alors que l'aperçu, qui les ignore
+       par défaut, ne montrait rien. */
+    html, body { background: #fff !important; color: #000 !important; }
     .topbar, .context-bar, .admin-nav, .bottomnav, .flash-zone,
     .no-print, .account-notice, .modal-backdrop { display: none !important; }
     .container { padding: 0 !important; max-width: none !important; }
@@ -1219,9 +1230,13 @@ td.actions { text-align: right; white-space: nowrap; }
     /* Le résumé de l'exercice, sur papier : des filets noirs, et le bloc du
        résultat jamais coupé en deux par un saut de page — c'est le chiffre
        qu'on cherche en premier, il ne se lit pas à cheval sur deux feuilles. */
-    .etat-resume { border-top-color: #000 !important; }
+    /* Bordures écrites en entier, jamais en simple « border-color » : si la
+       déclaration de base venait à redevenir invalide, ne repeindre que la
+       couleur laisserait un trait d'épaisseur nulle — c'est exactement ce qui
+       faisait disparaître ces deux filets. */
+    .etat-resume { border-top: 1px solid #000 !important; }
     .etat-resultat {
-        border-color: #000 !important;
+        border: 2px solid #000 !important;
         break-inside: avoid; page-break-inside: avoid;
     }
     .etat-resultat-libelle, .etat-resultat-montant { color: #000 !important; }
@@ -1231,6 +1246,86 @@ td.actions { text-align: right; white-space: nowrap; }
 
     /* Utilitaire de saut de page, pour un bloc qui doit commencer une feuille. */
     .saut-de-page { break-before: page; }
+
+    /* ---------------------------------------------------------------------
+       LA FEUILLE DE L'EXERCICE SUR PAPIER
+
+       Le format de page est déclaré, pas laissé au navigateur : sans @page,
+       chaque navigateur applique ses propres marges, et la feuille ne rendait
+       pas la même chose d'un poste à l'autre.
+       --------------------------------------------------------------------- */
+    @page { size: A4 portrait; margin: 12mm; }
+
+    /* Les montants prennent la largeur de leurs chiffres, et pas un pixel de
+       plus : « width: 1% » sur une cellule de tableau est la façon canonique
+       de dire « aussi étroit que possible », le libellé récupérant le reste.
+       Les 120 px fixes de l'écran ne s'adaptaient ni au nombre de chiffres ni
+       à la largeur de la page. */
+    .comptes-table td.num {
+        width: 1%; white-space: nowrap; padding-left: 10px;
+    }
+
+    /* L'espace entre les deux colonnes : 68 px à l'écran (34 de gouttière,
+       34 de retrait) sont du confort de lecture sur large écran, et de la
+       largeur perdue sur A4. */
+    .comptes-duo { gap: 0 16px; }
+    .comptes-colonne + .comptes-colonne { padding-left: 16px; }
+
+    /* Les tailles d'écran sont en px et pensées pour un écran. Sur papier on
+       raisonne en points, et plus serré : un document se lit de près. */
+    .feuille-tete-centre h2 { font-size: 15pt; }
+    .feuille-tete-centre p { font-size: 10.5pt; }
+    .comptes-titre { font-size: 11pt; margin-bottom: 8px; }
+
+    .etat-duo .comptes-table td { font-size: 9.5pt; padding: 1.5px 0; }
+    .etat-duo .comptes-table .etat-rubrique td { padding-top: 8px; }
+    .etat-duo .comptes-table .etat-detail td:first-child { font-size: 9pt; padding-left: 12px; }
+    .etat-duo .comptes-table .etat-detail td.num { font-size: 9pt; }
+    .comptes-table tfoot .comptes-total td { padding-top: 12px; font-size: 9.5pt; }
+
+    .etat-resume { margin-top: 20px; padding-top: 14px; }
+    .etat-resume .comptes-table td { font-size: 9.5pt; padding: 1.5px 0; }
+    .etat-resultat { margin-top: 14px; padding: 8px 12px; }
+    .etat-resultat-libelle { font-size: 11pt; }
+    .etat-resultat-montant { font-size: 14pt; }
+    .feuille-note { font-size: 8.5pt; margin-top: 10px; }
+
+    /* ---------------------------------------------------------------------
+       DEUX CRANS PLUS SERRÉS, SELON LE VOLUME DE L'EXERCICE
+
+       Une année à quinze lignes et une année à soixante ne tiennent pas dans
+       la même typographie. Le contrôleur compte les lignes de la colonne la
+       plus chargée et pose « feuille-dense » ou « feuille-tres-dense » ; le
+       reste se joue ici. Compter côté serveur plutôt que mesurer côté client
+       donne un résultat identique à chaque tirage, et qui ne dépend pas de
+       JavaScript — l'aperçu avant impression du navigateur ne déclenche pas
+       toujours les événements sur lesquels une mesure s'appuierait.
+       --------------------------------------------------------------------- */
+    .feuille-dense .etat-duo .comptes-table td { font-size: 8.5pt; padding: 0.5px 0; }
+    .feuille-dense .etat-duo .comptes-table .etat-rubrique td { padding-top: 6px; }
+    .feuille-dense .etat-duo .comptes-table .etat-detail td:first-child { font-size: 8pt; }
+    .feuille-dense .etat-duo .comptes-table .etat-detail td.num { font-size: 8pt; }
+    .feuille-dense .comptes-table tfoot .comptes-total td { padding-top: 9px; font-size: 8.5pt; }
+    .feuille-dense .feuille-tete-centre h2 { font-size: 13pt; }
+    .feuille-dense .comptes-titre { font-size: 10pt; }
+    .feuille-dense .etat-resume { margin-top: 14px; padding-top: 10px; }
+    .feuille-dense .etat-resume .comptes-table td { font-size: 8.5pt; padding: 0.5px 0; }
+    .feuille-dense .etat-resultat-montant { font-size: 12.5pt; }
+
+    .feuille-tres-dense .etat-duo .comptes-table td { font-size: 7.5pt; padding: 0 0; }
+    .feuille-tres-dense .etat-duo .comptes-table .etat-rubrique td { padding-top: 4px; }
+    .feuille-tres-dense .etat-duo .comptes-table .etat-detail td:first-child { font-size: 7pt; padding-left: 9px; }
+    .feuille-tres-dense .etat-duo .comptes-table .etat-detail td.num { font-size: 7pt; }
+    .feuille-tres-dense .comptes-table tfoot .comptes-total td { padding-top: 7px; font-size: 7.5pt; }
+    .feuille-tres-dense .feuille-tete-centre h2 { font-size: 12pt; }
+    .feuille-tres-dense .feuille-tete-centre p { font-size: 9.5pt; }
+    .feuille-tres-dense .comptes-titre { font-size: 9pt; margin-bottom: 6px; }
+    .feuille-tres-dense .etat-resume { margin-top: 10px; padding-top: 8px; }
+    .feuille-tres-dense .etat-resume .comptes-table td { font-size: 7.5pt; padding: 0 0; }
+    .feuille-tres-dense .etat-resultat { margin-top: 10px; padding: 6px 10px; }
+    .feuille-tres-dense .etat-resultat-libelle { font-size: 9.5pt; }
+    .feuille-tres-dense .etat-resultat-montant { font-size: 11pt; }
+    .feuille-tres-dense .feuille-note { font-size: 7.5pt; }
 }
 
 /* La page de garde de la feuille imprimée depuis l'onglet Exercice :
