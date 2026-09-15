@@ -32,6 +32,16 @@
        th:classappend="${active == 'comptes'} ? 'active' : ''">Comptes</a>
     <a th:href="@{/compta/exercice/imprimer(club=${club.id}, annee=${annee})}"
        th:classappend="${active == 'exercice'} ? 'active' : ''">Exercice</a>
+    <!--
+      Les reglages de la comptabilite, rassembles : la page de garde des
+      documents imprimes, le solde d'ouverture, le compte du club et les
+      colonnes CSV de la banque. Ils vivaient chacun sur l'ecran ou ils
+      servaient — la page de garde sur Comptes, l'ouverture sur son propre
+      ecran, les colonnes au milieu de l'import. On les cherchait donc a
+      l'endroit ou l'on se souvenait de les avoir vus, pas a un endroit.
+    -->
+    <a th:href="@{/compta/parametres(club=${club.id}, annee=${annee})}"
+       th:classappend="${active == 'parametres'} ? 'active' : ''">Paramètre</a>
 </nav>
 
 <!--

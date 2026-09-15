@@ -280,6 +280,7 @@ public class ComptaBankController {
     @PostMapping("/banque/colonnes/oublier")
     public String oublierColonnes(@RequestParam(value = "club", required = false) Long clubId,
                                   @RequestParam(value = "banque", required = false) String origine,
+                                  @RequestParam(value = "retour", required = false) String retour,
                                   RedirectAttributes redirect) {
         List<Club> clubs = clubsVisibles();
         if (clubs.isEmpty()) {
@@ -292,7 +293,11 @@ public class ComptaBankController {
         redirect.addFlashAttribute("info",
                 "Réglage " + declaree.getLabel() + " oublié : les colonnes de cette banque "
                         + "seront de nouveau reconnues automatiquement.");
-        return "redirect:/compta/banque?club=" + club.getId();
+        // Ce geste part de deux endroits : la liste des reglages sur l'onglet
+        // Parametre, et l'ecran Banque. On revient d'ou l'on vient.
+        return "parametres".equals(retour)
+                ? "redirect:/compta/parametres?club=" + club.getId()
+                : "redirect:/compta/banque?club=" + club.getId();
     }
 
     /**
@@ -597,7 +602,21 @@ public class ComptaBankController {
                 .body(fichier);
     }
 
-    /** La meme chose a l'ecran, mise en page pour l'impression. */
+    /**
+     * La feuille de l'exercice : ce qui s'imprime, et ce qui se depose.
+     *
+     * <h2>Deux pages, et rien de plus</h2>
+     * Une page de garde, puis le tableau. Le tableau reprend la disposition du
+     * cahier que le club tenait a la main — recettes a gauche, depenses a
+     * droite, les deux colonnes tombant sur le meme total general — mais il
+     * est nourri des <strong>rubriques legales</strong> et de leur detail, et
+     * non de simples libelles : c'est cette feuille-la qui se depose.
+     *
+     * <p>Le livre ligne a ligne suivait autrefois le tableau sur une nouvelle
+     * page. Il n'y est plus : il reste dans l'onglet Livre et dans l'export
+     * {@code .xlsx}. Une feuille de comptes annuels n'a pas a porter les
+     * quelques centaines de mouvements dont elle est faite.</p>
+     */
     @GetMapping("/exercice/imprimer")
     public String imprimer(@RequestParam(value = "club", required = false) Long clubId,
                            @RequestParam(value = "annee", required = false) Integer annee,
@@ -613,7 +632,6 @@ public class ComptaBankController {
         var mouvements = comptabilite.livre(club.getId(), exercice);
 
         contexte(model, club, clubs, exercice);
-        model.addAttribute("mouvements", mouvements);
         model.addAttribute("totaux", comptabilite.totaux(mouvements));
         // Rubriques legales AVEC leur detail : la rubrique porte le total qu'on
         // depose, les sous-lignes disent de quoi il est fait.
@@ -622,24 +640,36 @@ public class ComptaBankController {
         model.addAttribute("depenses", comptabilite.parRubriqueDetaillee(mouvements,
                 fr.clubsportif.presences.domain.CashDirection.DEPENSE));
         model.addAttribute("editeLe", LocalDate.now());
-        model.addAttribute("soldes", ouvertures.soldes(club.getId(), exercice));
+        var soldes = ouvertures.soldes(club.getId(), exercice);
+        model.addAttribute("soldes", soldes);
+
+        // Le total general, identique des deux cotes du resume — et ce n'est
+        // pas une coincidence heureuse : a gauche recettes + disponible au 1er
+        // janvier, a droite depenses + disponible au 31 decembre, et la cloture
+        // vaut l'ouverture augmentee des mouvements. Les deux colonnes tombent
+        // donc sur le meme nombre par construction. Une seule valeur est
+        // calculee : en calculer deux inviterait a se demander pourquoi elles
+        // different le jour ou un arrondi s'y glisserait.
+        long totalGeneral = comptabilite.totaux(mouvements).recettes() + soldes.ouvertureTotal();
+        model.addAttribute("totalGeneral",
+                fr.clubsportif.presences.domain.CashEntry.format(totalGeneral));
         return "compta/exercice";
     }
 
     /**
      * Les comptes de l'annee, dans la presentation du club.
      *
-     * <h2>Deux feuilles, un seul livre</h2>
-     * « Exercice » rend l'etat legal : les huit rubriques du modele belge, dans
-     * l'ordre impose, pour le greffe. Cette feuille-ci rend les comptes tels
-     * que l'ASBL les presente a son assemblee depuis des annees : recettes a
-     * gauche, depenses a droite, une ligne par libelle, et les deux colonnes
-     * qui tombent sur le meme total general.
+     * <h2>Une lecture, pas un document</h2>
+     * « Exercice » porte le document : page de garde, rubriques legales,
+     * resume — c'est lui qui s'imprime et qui s'exporte. Cet ecran-ci ne rend
+     * que la <em>lecture par libelle</em> : une ligne par libelle plutot que
+     * par rubrique, ce qui repond a « combien le souper club a-t-il rapporte
+     * cette annee » sans passer par le livre entier.
      *
      * <p>Les deux additionnent le meme livre et ne peuvent pas diverger : la
-     * seule difference est le regroupement. Ce qui rend cette feuille utile,
-     * c'est justement qu'elle ne demande aucun travail supplementaire — il
-     * suffit que chaque mouvement porte son libelle et sa rubrique.</p>
+     * seule difference est le regroupement. Cet ecran n'a donc plus de bouton
+     * d'impression ni d'export — deux documents pour la meme annee, c'est un
+     * de trop, et c'est celui qui ne se depose pas qui part.</p>
      */
     @GetMapping("/comptes")
     public String comptes(@RequestParam(value = "club", required = false) Long clubId,
@@ -664,8 +694,6 @@ public class ComptaBankController {
         model.addAttribute("soldes", ouvertures.soldes(club.getId(), exercice));
         model.addAttribute("aClasser", comptabilite.aClasser(club.getId(), exercice));
         model.addAttribute("editeLe", LocalDate.now());
-        model.addAttribute("pageGardeForm",
-                fr.clubsportif.presences.web.form.ComptesPageGardeForm.of(club, exercice));
 
         // Le total general, identique des deux cotes — et ce n'est pas une
         // coincidence heureuse : a gauche recettes + disponible au 1er janvier,
@@ -681,24 +709,99 @@ public class ComptaBankController {
         return "compta/comptes";
     }
 
+    // ---------------------------------------------------------- parametres
+
     /**
-     * Enregistre la personnalisation de la page de garde des comptes,
-     * saisie directement depuis le panneau ouvert sur cet ecran.
+     * Les reglages de la comptabilite, rassembles sur un ecran.
+     *
+     * <h2>Pourquoi un onglet plutot que des panneaux disperses</h2>
+     * La page de garde s'editait depuis l'ecran Comptes, le solde d'ouverture
+     * avait son ecran propre atteint depuis le tableau de bord, le compte du
+     * club se saisissait dans l'administration et les colonnes CSV au milieu
+     * du formulaire d'import. Chacun etait pose la ou il servait, ce qui est
+     * defendable un par un et intenable a quatre : on cherchait un reglage a
+     * l'endroit ou l'on se souvenait de l'avoir vu.
+     *
+     * <p>Les ecrans d'origine restent en place quand ils portent autre chose
+     * que le reglage — {@code /compta/ouverture} garde son detail banque /
+     * caisse et sa comparaison avec l'exercice precedent, l'ecran Banque garde
+     * le depot de fichier sans lequel aucune colonne ne peut etre designee.
+     * Cet onglet ne les remplace pas, il rassemble ce qui se regle.</p>
+     */
+    @GetMapping("/parametres")
+    public String parametres(@RequestParam(value = "club", required = false) Long clubId,
+                             @RequestParam(value = "annee", required = false) Integer annee,
+                             Model model) {
+
+        List<Club> clubs = clubsVisibles();
+        if (clubs.isEmpty()) {
+            return "compta/sans-club";
+        }
+        Club club = clubChoisi(clubs, clubId);
+        int exercice = exerciceOuvert(club.getId(), annee);
+
+        contexte(model, club, clubs, exercice);
+        model.addAttribute("pageGardeForm",
+                fr.clubsportif.presences.web.form.ComptesPageGardeForm.of(club, exercice));
+        model.addAttribute("ouverture", ouvertures.pour(club.getId(), exercice));
+        model.addAttribute("soldes", ouvertures.soldes(club.getId(), exercice));
+
+        // L'ecart avec la cloture precedente : toujours pose, meme null, parce
+        // que le gabarit le compare dans une operation et qu'un attribut absent
+        // n'y vaut pas « null » mais une erreur 500.
+        Long ecart = ouvertures.ecartAvecLExercicePrecedent(club.getId(), exercice);
+        model.addAttribute("ecartOuverture", ecart);
+        model.addAttribute("ecartOuvertureLabel", ecart == null
+                ? null : fr.clubsportif.presences.domain.Montants.format(Math.abs(ecart)));
+
+        model.addAttribute("reglages", banque.reglages(club.getId()));
+        return "compta/parametres";
+    }
+
+    /**
+     * Enregistre la personnalisation de la page de garde.
      *
      * <h2>Le numero d'entreprise n'y est pas</h2>
      * Il reste une donnee d'identification tenue sur la fiche du club — le
-     * formulaire de ce panneau ne fait que la relire pour l'afficher, avec un
-     * lien vers la fiche pour la modifier. {@link ClubService} verifie
-     * l'acces au club vise, exactement comme pour une modification depuis
-     * l'administration.
+     * formulaire ne fait que la relire pour l'afficher, avec un lien vers la
+     * fiche pour la modifier. {@link ClubService} verifie l'acces au club
+     * vise, exactement comme pour une modification depuis l'administration.
      */
-    @PostMapping("/comptes/page-garde")
+    @PostMapping("/parametres/page-garde")
     public String enregistrerPageGarde(
             @ModelAttribute("pageGardeForm") fr.clubsportif.presences.web.form.ComptesPageGardeForm form,
             RedirectAttributes redirect) {
         clubService.updateComptesPageGarde(form);
         redirect.addFlashAttribute("info", "Page de garde mise à jour.");
-        return "redirect:/compta/comptes?club=" + form.getClubId() + "&annee=" + form.getAnnee();
+        return "redirect:/compta/parametres?club=" + form.getClubId() + "&annee=" + form.getAnnee();
+    }
+
+    /**
+     * Le compte du club — celui qui dit, sur un extrait, quelle ligne est le
+     * club. Il se saisit aussi depuis la fiche du club ; les deux chemins
+     * passent par la meme verification de forme, pour qu'un IBAN accepte d'un
+     * cote ne soit pas refuse de l'autre.
+     */
+    @PostMapping("/parametres/banque")
+    public String enregistrerBanqueDuClub(@RequestParam("club") Long clubId,
+                                          @RequestParam("annee") Integer annee,
+                                          @RequestParam(value = "iban", required = false) String iban,
+                                          @RequestParam(value = "bankName", required = false) String bankName,
+                                          RedirectAttributes redirect) {
+        int exercice = exercice(annee);
+        try {
+            clubService.updateComptaBanque(clubId, iban, bankName);
+            redirect.addFlashAttribute("info", "Compte bancaire du club enregistré.");
+        } catch (ResponseStatusException e) {
+            // Un IBAN mal forme se dit sur l'ecran, avec le champ encore sous
+            // les yeux. Un refus d'acces, lui, reste un refus d'acces : le
+            // transformer en message rouge ferait croire a une faute de frappe.
+            if (e.getStatusCode().value() != HttpStatus.BAD_REQUEST.value()) {
+                throw e;
+            }
+            redirect.addFlashAttribute("error", e.getReason());
+        }
+        return "redirect:/compta/parametres?club=" + clubId + "&annee=" + exercice;
     }
 
     // -------------------------------------------------------------- outils

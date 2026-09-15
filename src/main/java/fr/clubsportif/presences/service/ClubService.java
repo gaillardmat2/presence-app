@@ -139,6 +139,28 @@ public class ClubService {
         return clubRepository.save(club);
     }
 
+    /**
+     * Le compte du club, saisi depuis l'onglet Parametre de la comptabilite.
+     *
+     * <h2>Pourquoi celui-ci se modifie la, et pas le numero d'entreprise</h2>
+     * L'IBAN sert a la comptabilite elle-meme : c'est lui qui dit, sur un
+     * extrait, quelle ligne est le club et quelle ligne est la contrepartie.
+     * Le numero d'entreprise, lui, n'est qu'imprime — il reste donc sur la
+     * fiche du club, ou vivent les donnees d'identification.
+     *
+     * <p>La forme de l'IBAN est verifiee par {@link #ibanPropre(String)},
+     * exactement comme depuis la fiche du club : un compte accepte ici et
+     * refuse la-bas serait une difference que rien n'expliquerait.</p>
+     */
+    @Transactional
+    public Club updateComptaBanque(Long clubId, String iban, String bankName) {
+        Club club = requireClub(clubId);
+        guard.requireClubAccess(club.getId());
+        club.setIban(ibanPropre(iban));
+        club.setBankName(blankToNull(bankName));
+        return clubRepository.save(club);
+    }
+
     // ---------------------------------------------------------------- groupe
 
     @Transactional(readOnly = true)

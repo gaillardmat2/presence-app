@@ -221,6 +221,7 @@ public class ComptaController {
                                        @RequestParam("banque") String montantBanque,
                                        @RequestParam("caisse") String montantCaisse,
                                        @RequestParam(value = "note", required = false) String note,
+                                       @RequestParam(value = "retour", required = false) String retour,
                                        RedirectAttributes redirect) {
         int exercice = exercice(annee);
         try {
@@ -233,12 +234,13 @@ public class ComptaController {
         } catch (IllegalArgumentException e) {
             redirect.addFlashAttribute("error", e.getMessage());
         }
-        return "redirect:/compta/ouverture?club=" + clubId + "&annee=" + exercice;
+        return retourOuverture(retour, clubId, exercice);
     }
 
     @PostMapping("/ouverture/reprendre")
     public String reprendreCloture(@RequestParam("club") Long clubId,
                                    @RequestParam("annee") Integer annee,
+                                   @RequestParam(value = "retour", required = false) String retour,
                                    RedirectAttributes redirect) {
         int exercice = exercice(annee);
         try {
@@ -249,18 +251,33 @@ public class ComptaController {
         } catch (IllegalArgumentException e) {
             redirect.addFlashAttribute("error", e.getMessage());
         }
-        return "redirect:/compta/ouverture?club=" + clubId + "&annee=" + exercice;
+        return retourOuverture(retour, clubId, exercice);
     }
 
     @PostMapping("/ouverture/supprimer")
     public String supprimerOuverture(@RequestParam("club") Long clubId,
                                      @RequestParam("annee") Integer annee,
+                                     @RequestParam(value = "retour", required = false) String retour,
                                      RedirectAttributes redirect) {
         int exercice = exercice(annee);
         ouvertures.supprimer(clubId, exercice);
         redirect.addFlashAttribute("info",
                 "Solde d'ouverture supprimé. Les soldes affichés redeviennent des mouvements.");
-        return "redirect:/compta/ouverture?club=" + clubId + "&annee=" + exercice;
+        return retourOuverture(retour, clubId, exercice);
+    }
+
+    /**
+     * Ou revenir apres avoir touche au solde d'ouverture.
+     *
+     * <p>Le meme formulaire vit a deux endroits : sur son ecran dedie, qui
+     * porte en plus le detail banque / caisse et l'exercice precedent, et dans
+     * l'onglet Parametre, qui rassemble les reglages. Renvoyer toujours sur
+     * l'ecran dedie ferait sortir de l'onglet sans que personne ne l'ait
+     * demande — et l'on croirait avoir perdu les autres reglages.</p>
+     */
+    private String retourOuverture(String retour, Long clubId, int exercice) {
+        String ecran = "parametres".equals(retour) ? "parametres" : "ouverture";
+        return "redirect:/compta/" + ecran + "?club=" + clubId + "&annee=" + exercice;
     }
 
     // ------------------------------------------------------------ saisie

@@ -1135,6 +1135,53 @@ td.actions { text-align: right; white-space: nowrap; }
 
 .comptes-pied { margin-top: 24px; }
 
+/* ------------------------------- l'etat legal de l'exercice, en deux colonnes
+
+   La meme grille que les comptes du club — recettes a gauche, depenses a
+   droite, un filet entre les deux — mais nourrie des rubriques legales et de
+   leur detail plutot que de simples libelles. C'est la feuille que le club
+   tenait a la main, avec dedans ce que le greffe attend.
+
+   Ces regles viennent APRES .comptes-table td.num a dessein : a specificite
+   egale, c'est la derniere qui gagne, et un total de rubrique doit ressortir
+   davantage que le montant d'une sous-ligne. */
+
+.etat-duo .comptes-table .etat-rubrique td { font-weight: 700; padding-top: 12px; }
+.etat-duo .comptes-table .etat-rubrique td.num { font-weight: 700; }
+.etat-duo .comptes-table .etat-detail td:first-child { padding-left: 16px; font-size: 13px; }
+.etat-duo .comptes-table .etat-detail td.num { font-weight: 400; font-size: 13px; }
+
+/* Le resume de l'annee. Les deux colonnes tombent sur le meme total general —
+   a gauche ce qui est entre et ce qu'il y avait, a droite ce qui est sorti et
+   ce qu'il reste.
+
+   Le resultat est donne A PART, et non dans une colonne. La feuille papier de
+   2022 l'additionnait a gauche parce qu'il y servait de variable d'ajustement
+   entre un solde bancaire releve sur un extrait et un total calcule. Ici la
+   cloture EST l'ouverture augmentee des mouvements : les deux colonnes se
+   rejoignent sans rien ajuster, et ajouter le resultat a l'une des deux le
+   compterait une seconde fois. */
+.etat-resume { margin-top: 34px; border-top: 1px solid var(--line); padding-top: 20px; }
+.etat-resume .comptes-titre { margin-bottom: 14px; }
+
+.etat-resultat {
+    display: flex; justify-content: space-between; align-items: baseline;
+    gap: 20px; flex-wrap: wrap;
+    margin-top: 22px; padding: 12px 16px;
+    border: 2px solid var(--line); border-radius: 8px;
+}
+.etat-resultat-libelle { font-weight: 700; font-size: 15px; }
+.etat-resultat-montant {
+    font-weight: 700; font-size: 20px; white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+/* L'en-tete de la feuille imprimee, centre comme sur le document de
+   reference : le nom de l'association, puis le titre et l'annee. */
+.feuille-tete-centre { text-align: center; }
+.feuille-tete-centre h2 { font-size: 24px; }
+.feuille-tete-centre p { font-size: 16px; }
+
 /* L'avertissement « il reste des lignes a classer ». Il informe et ne bloque
    rien : la feuille reste consultable, elle porte seulement des libelles bruts. */
 .comptes-avis {
@@ -1169,18 +1216,30 @@ td.actions { text-align: right; white-space: nowrap; }
     tbody td { border-top: 1px solid #ccc !important; color: #000 !important; }
     .montant-recette, .montant-depense { color: #000 !important; }
 
-    /* Le livre commence sur une nouvelle page : l'état annuel se lit seul, et
-       c'est lui qu'on dépose. */
+    /* Le résumé de l'exercice, sur papier : des filets noirs, et le bloc du
+       résultat jamais coupé en deux par un saut de page — c'est le chiffre
+       qu'on cherche en premier, il ne se lit pas à cheval sur deux feuilles. */
+    .etat-resume { border-top-color: #000 !important; }
+    .etat-resultat {
+        border-color: #000 !important;
+        break-inside: avoid; page-break-inside: avoid;
+    }
+    .etat-resultat-libelle, .etat-resultat-montant { color: #000 !important; }
+
+    /* Une rubrique ne se sépare pas de ses sous-lignes. */
+    .etat-duo .comptes-table tr { break-inside: avoid; page-break-inside: avoid; }
+
+    /* Utilitaire de saut de page, pour un bloc qui doit commencer une feuille. */
     .saut-de-page { break-before: page; }
 }
 
-/* La page de garde des comptes imprimés : l'intitulé de l'association (le
-   nom du club par défaut, ou l'intitulé personnalisé depuis l'écran
-   Comptes), une adresse facultative, le numéro d'entreprise s'il est
-   renseigné, le titre et l'année, puis une mention libre facultative — avant
-   le tableau, sur sa propre page. Invisible à l'écran : la page à l'écran ne
-   change pas, seul ce qui sort à l'impression ou au PDF en gagne une de
-   plus. */
+/* La page de garde de la feuille imprimée depuis l'onglet Exercice :
+   l'intitulé de l'association (le nom du club par défaut, ou l'intitulé
+   personnalisé depuis l'onglet Paramètre), une adresse facultative, le numéro
+   d'entreprise s'il est renseigné, le titre et l'année, puis une mention libre
+   facultative — avant le tableau, sur sa propre page. Invisible à l'écran :
+   la page à l'écran ne change pas, seul ce qui sort à l'impression ou au PDF
+   en gagne une de plus. */
 .page-garde { display: none; }
 
 @media print {

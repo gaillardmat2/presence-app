@@ -7,7 +7,9 @@
 <div th:replace="~{fragments/layout :: flash}"></div>
 
 <main class="container">
-    <nav th:replace="~{compta/nav :: nav('accueil')}"></nav>
+    <!-- Le détail du solde d'ouverture est une page de l'onglet Paramètre :
+         l'onglet reste allumé, sinon on croit en être sorti. -->
+    <nav th:replace="~{compta/nav :: nav('parametres')}"></nav>
 
     <div class="page-head">
         <div>

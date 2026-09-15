@@ -24,155 +24,199 @@
             <button class="btn btn-accent" type="button" onclick="window.print()">Imprimer</button>
             <a class="btn btn-outline"
                th:href="@{/compta/exercice.xlsx(club=${club.id}, annee=${annee})}">Exporter (.xlsx)</a>
+            <a class="btn btn-outline"
+               th:href="@{/compta/parametres(club=${club.id}, annee=${annee})}">Page de garde</a>
         </div>
     </div>
 
     <form th:replace="~{compta/nav :: filtres('/compta/exercice/imprimer')}"></form>
 
-    <!-- La feuille imprimée : elle porte son propre en-tête, puisque la barre
-         du haut et les onglets ne s'impriment pas. -->
+    <!--
+      PREMIÈRE PAGE : la page de garde. Invisible à l'écran (voir .page-garde
+      dans app.css), elle ne sort qu'à l'impression, sur sa propre page, avec
+      un break-after. Intitulé, adresse, titre et mention libre viennent de
+      l'onglet Paramètre ; le numéro d'entreprise vient de la fiche du club —
+      une donnée d'identification, pas une mise en forme. Chaque ligne
+      facultative absente disparaît, plutôt que de laisser un champ vide.
+    -->
+    <div class="page-garde">
+        <h2 th:text="${club.comptesIntituleEffectif}">Club</h2>
+        <p th:if="${!#strings.isEmpty(club.comptesAdresse)}" th:text="${club.comptesAdresse}">Adresse</p>
+        <p th:if="${!#strings.isEmpty(club.numeroEntreprise)}">
+            Numéro d'entreprise : <span th:text="${club.numeroEntreprise}">0000000000</span>
+        </p>
+        <p class="page-garde-titre" th:text="${club.comptesTitreEffectif} + ' ' + ${annee}">Comptes 2025</p>
+        <p class="page-garde-mention" th:if="${!#strings.isEmpty(club.comptesMentionLibre)}"
+           th:text="${club.comptesMentionLibre}">Mention</p>
+    </div>
+
+    <!--
+      DEUXIÈME PAGE : le tableau, et rien d'autre. Recettes à gauche, dépenses
+      à droite, comme la feuille que le club tenait à la main avant cette
+      application — mais nourrie des rubriques légales et de leur détail, et
+      non de simples libellés : c'est cette feuille-là qui se dépose.
+    -->
     <div class="feuille">
 
-        <header class="feuille-tete">
-            <h2 th:text="${club.displayName}">Club</h2>
-            <p>
-                État des recettes et dépenses — exercice <strong th:text="${annee}">2026</strong>
-                (année civile)
-            </p>
-            <p class="feuille-note">
-                Comptabilité simplifiée d'ASBL. Édité le
-                <span th:text="${#temporals.format(editeLe, 'dd/MM/yyyy')}">date</span>.
-            </p>
+        <header class="feuille-tete feuille-tete-centre">
+            <h2 th:text="${club.comptesIntituleEffectif}">Club</h2>
+            <p th:text="${club.comptesTitreEffectif} + ' Année ' + ${annee}">Comptes Année 2025</p>
         </header>
 
         <!--
-          Deux niveaux dans le même tableau : la rubrique légale, celle que le
-          greffe attend, puis le détail qui dit de quoi elle est faite. La somme
-          des sous-lignes EST le total de la rubrique — rien n'est recalculé
-          autrement, elles viennent du même parcours du livre.
+          Deux niveaux dans chaque colonne : la rubrique légale, celle que le
+          greffe attend, puis le détail qui dit de quoi elle est faite. La
+          somme des sous-lignes EST le total de la rubrique — rien n'est
+          recalculé autrement, elles viennent du même parcours du livre.
         -->
-        <h3>Recettes</h3>
-        <div class="table-wrap">
-            <table>
-                <tbody>
-                <th:block th:each="r : ${recettes}">
-                    <tr class="etat-rubrique">
-                        <td th:text="${r.libelle}">Rubrique</td>
-                        <td class="num" style="text-align: right; width: 140px" th:text="${r.montant}">0,00</td>
+        <div class="comptes-duo etat-duo">
+
+            <section class="comptes-colonne">
+                <h3 class="comptes-titre">Recettes</h3>
+                <table class="comptes-table">
+                    <tbody>
+                    <th:block th:each="r : ${recettes}">
+                        <tr class="etat-rubrique">
+                            <td th:text="${r.libelle}">Rubrique</td>
+                            <td class="num" th:text="${r.montant}">0,00</td>
+                        </tr>
+                        <!-- Les lignes du plan d'abord, dans l'ordre du plan ;
+                             puis celles qui n'y figurent pas, signalées par
+                             une puce. Une ligne restée à zéro sur l'exercice
+                             n'apparaît pas du tout. -->
+                        <tr th:each="d, i : ${r.details}"
+                            th:class="${i.index &lt; r.lignesDuPlan} ? 'etat-detail' : 'etat-detail etat-hors-plan'">
+                            <td>
+                                <span th:text="${d.libelle}">Libellé</span>
+                                <span class="etat-marque" th:if="${i.index &gt;= r.lignesDuPlan}"
+                                      title="Ce libellé ne figure dans aucune ligne du plan comptable">•</span>
+                            </td>
+                            <td class="num" th:text="${d.montant}">0,00</td>
+                        </tr>
+                    </th:block>
+                    <tr th:if="${recettes.isEmpty()}">
+                        <td colspan="2" class="comptes-vide">Aucune recette sur cet exercice.</td>
                     </tr>
-                    <!-- Les lignes du plan d'abord, dans l'ordre du plan ; puis
-                         celles qui n'y figurent pas, signalées par une puce. -->
-                    <tr th:each="d, i : ${r.details}"
-                        th:class="${i.index &lt; r.lignesDuPlan} ? 'etat-detail' : 'etat-detail etat-hors-plan'">
-                        <td>
-                            <span th:text="${d.libelle}">Libellé</span>
-                            <span class="etat-marque" th:if="${i.index &gt;= r.lignesDuPlan}"
-                                  title="Ce libellé ne figure dans aucune ligne du plan comptable">•</span>
-                        </td>
-                        <td class="num" style="text-align: right" th:text="${d.montant}">0,00</td>
+                    </tbody>
+                    <tfoot>
+                    <tr class="comptes-total">
+                        <td>Total des recettes</td>
+                        <td class="num" th:text="${totaux.recettes}">0,00</td>
                     </tr>
-                </th:block>
-                <tr class="etat-total">
-                    <td><strong>Total des recettes</strong></td>
-                    <td class="num montant-recette" style="text-align: right" th:text="${totaux.recettes}">0,00</td>
-                </tr>
-                </tbody>
-            </table>
+                    </tfoot>
+                </table>
+            </section>
+
+            <section class="comptes-colonne">
+                <h3 class="comptes-titre">Dépenses</h3>
+                <table class="comptes-table">
+                    <tbody>
+                    <th:block th:each="r : ${depenses}">
+                        <tr class="etat-rubrique">
+                            <td th:text="${r.libelle}">Rubrique</td>
+                            <td class="num" th:text="${r.montant}">0,00</td>
+                        </tr>
+                        <tr th:each="d, i : ${r.details}"
+                            th:class="${i.index &lt; r.lignesDuPlan} ? 'etat-detail' : 'etat-detail etat-hors-plan'">
+                            <td>
+                                <span th:text="${d.libelle}">Libellé</span>
+                                <span class="etat-marque" th:if="${i.index &gt;= r.lignesDuPlan}"
+                                      title="Ce libellé ne figure dans aucune ligne du plan comptable">•</span>
+                            </td>
+                            <td class="num" th:text="${d.montant}">0,00</td>
+                        </tr>
+                    </th:block>
+                    <tr th:if="${depenses.isEmpty()}">
+                        <td colspan="2" class="comptes-vide">Aucune dépense sur cet exercice.</td>
+                    </tr>
+                    </tbody>
+                    <tfoot>
+                    <tr class="comptes-total">
+                        <td>Total des dépenses</td>
+                        <td class="num" th:text="${totaux.depenses}">0,00</td>
+                    </tr>
+                    </tfoot>
+                </table>
+            </section>
         </div>
 
-        <h3>Dépenses</h3>
-        <div class="table-wrap">
-            <table>
-                <tbody>
-                <th:block th:each="r : ${depenses}">
-                    <tr class="etat-rubrique">
-                        <td th:text="${r.libelle}">Rubrique</td>
-                        <td class="num" style="text-align: right; width: 140px" th:text="${r.montant}">0,00</td>
-                    </tr>
-                    <!-- Les lignes du plan d'abord, dans l'ordre du plan ; puis
-                         celles qui n'y figurent pas, signalées par une puce. -->
-                    <tr th:each="d, i : ${r.details}"
-                        th:class="${i.index &lt; r.lignesDuPlan} ? 'etat-detail' : 'etat-detail etat-hors-plan'">
-                        <td>
-                            <span th:text="${d.libelle}">Libellé</span>
-                            <span class="etat-marque" th:if="${i.index &gt;= r.lignesDuPlan}"
-                                  title="Ce libellé ne figure dans aucune ligne du plan comptable">•</span>
-                        </td>
-                        <td class="num" style="text-align: right" th:text="${d.montant}">0,00</td>
-                    </tr>
-                </th:block>
-                <tr class="etat-total">
-                    <td><strong>Total des dépenses</strong></td>
-                    <td class="num montant-depense" style="text-align: right" th:text="${totaux.depenses}">0,00</td>
-                </tr>
-                </tbody>
-            </table>
+        <!--
+          Le résumé de l'année. Les deux colonnes tombent sur le même total
+          général, et ce n'est pas une coïncidence : à gauche ce qui est entré
+          et ce qu'il y avait, à droite ce qui est sorti et ce qu'il reste. Le
+          résultat, lui, est donné à part et mis en évidence — c'est le chiffre
+          que l'assemblée cherche, et le noyer dans une colonne le ferait
+          compter deux fois.
+        -->
+        <div class="etat-resume">
+            <h3 class="comptes-titre">Résumé de l'exercice <span th:text="${annee}">2025</span></h3>
+
+            <div class="comptes-duo">
+                <section class="comptes-colonne">
+                    <table class="comptes-table">
+                        <tbody>
+                        <tr>
+                            <td>Disponible au 01/01/<span th:text="${annee}">2025</span></td>
+                            <td class="num" th:text="${soldes.ouvertureTotal}">0,00</td>
+                        </tr>
+                        <tr>
+                            <td>Total des recettes</td>
+                            <td class="num" th:text="${totaux.recettes}">0,00</td>
+                        </tr>
+                        </tbody>
+                        <tfoot>
+                        <tr class="comptes-general">
+                            <td>Total général</td>
+                            <td class="num" th:text="${totalGeneral}">0,00</td>
+                        </tr>
+                        </tfoot>
+                    </table>
+                </section>
+
+                <section class="comptes-colonne">
+                    <table class="comptes-table">
+                        <tbody>
+                        <tr>
+                            <td>Disponible au 31/12/<span th:text="${annee}">2025</span></td>
+                            <td class="num" th:text="${soldes.clotureTotal}">0,00</td>
+                        </tr>
+                        <tr>
+                            <td>Total des dépenses</td>
+                            <td class="num" th:text="${totaux.depenses}">0,00</td>
+                        </tr>
+                        </tbody>
+                        <tfoot>
+                        <tr class="comptes-general">
+                            <td>Total général</td>
+                            <td class="num" th:text="${totalGeneral}">0,00</td>
+                        </tr>
+                        </tfoot>
+                    </table>
+                </section>
+            </div>
+
+            <div class="etat-resultat">
+                <span class="etat-resultat-libelle"
+                      th:text="(${totaux.deficit} ? 'Déficit de l’exercice ' : 'Bénéfice de l’exercice ') + ${annee}">
+                    Bénéfice de l'exercice 2025</span>
+                <span class="etat-resultat-montant"
+                      th:classappend="${totaux.deficit} ? 'montant-depense' : 'montant-recette'"
+                      th:text="${totaux.solde}">0,00</span>
+            </div>
         </div>
 
         <p class="feuille-note">
             Chaque rubrique légale est suivie des lignes du plan comptable du club qui ont
             <strong>effectivement bougé</strong> cette année-là : une ligne restée à zéro sur
             l'exercice n'apparaît pas. Une ligne marquée d'un
-            <span class="etat-marque">•</span> ne figure dans aucune ligne du plan — soit le
-            mouvement mérite une ligne existante, soit le plan mérite cette ligne-là.
+            <span class="etat-marque">•</span> ne figure dans aucune ligne du plan.
+            Édité le <span th:text="${#temporals.format(editeLe, 'dd/MM/yyyy')}">date</span>.
         </p>
 
-        <h3>Résultat</h3>
-        <div class="table-wrap">
-            <table>
-                <tbody>
-                <tr>
-                    <td><strong th:text="${totaux.deficit} ? 'Déficit de l’exercice' : 'Boni de l’exercice'">Résultat</strong></td>
-                    <td class="num" style="text-align: right; width: 140px"
-                        th:classappend="${totaux.deficit} ? 'montant-depense' : 'montant-recette'"
-                        th:text="${totaux.solde}">0,00</td>
-                </tr>
-                </tbody>
-            </table>
-        </div>
-
-        <h3>Trésorerie</h3>
-        <div class="table-wrap">
-            <table>
-                <thead>
-                <tr>
-                    <th></th>
-                    <th style="text-align: right">1<sup>er</sup> janvier</th>
-                    <th style="text-align: right">Mouvements</th>
-                    <th style="text-align: right">Solde</th>
-                </tr>
-                </thead>
-                <tbody>
-                <tr>
-                    <td>Compte bancaire</td>
-                    <td class="num" style="text-align: right" th:text="${soldes.ouvertureBanque}">0,00</td>
-                    <td class="num" style="text-align: right" th:text="${soldes.mouvementsBanque}">0,00</td>
-                    <td class="num" style="text-align: right" th:text="${soldes.clotureBanque}">0,00</td>
-                </tr>
-                <tr>
-                    <td>Caisse</td>
-                    <td class="num" style="text-align: right" th:text="${soldes.ouvertureCaisse}">0,00</td>
-                    <td class="num" style="text-align: right" th:text="${soldes.mouvementsCaisse}">0,00</td>
-                    <td class="num" style="text-align: right" th:text="${soldes.clotureCaisse}">0,00</td>
-                </tr>
-                <tr>
-                    <td><strong>Total</strong></td>
-                    <td class="num" style="text-align: right" th:text="${soldes.ouvertureTotal}">0,00</td>
-                    <td class="num" style="text-align: right" th:text="${soldes.mouvementsTotal}">0,00</td>
-                    <td class="num" style="text-align: right" th:text="${soldes.clotureTotal}">0,00</td>
-                </tr>
-                </tbody>
-            </table>
-        </div>
-
-        <p class="feuille-note" th:if="${soldes.ouvertureSaisie}">
-            Le solde d'ouverture au 1<sup>er</sup> janvier a été saisi : la colonne
-            <strong>Solde</strong> est donc un solde réel, arrêté au dernier mouvement inscrit.
-        </p>
         <p class="feuille-note" th:unless="${soldes.ouvertureSaisie}">
-            <strong>Aucun solde d'ouverture</strong> n'a été saisi pour cet exercice : la colonne
-            Solde ne vaut que les <strong>mouvements</strong> de l'année, et non ce que le club
-            possède.
+            <strong>Aucun solde d'ouverture</strong> n'a été saisi pour cet exercice : le
+            disponible au 31/12 ne vaut que les <strong>mouvements</strong> de l'année, et non ce
+            que le club possède. Il se saisit dans l'onglet Paramètre.
         </p>
 
     </div>

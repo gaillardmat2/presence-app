@@ -1628,12 +1628,50 @@
           ne s'additionne pas, et le premier geste du destinataire est justement d'additionner.
           L'écran <code>/compta/exercice/imprimer</code> donne la même chose en HTML, avec une
           feuille de style d'impression qui retire la navigation et repasse en noir sur blanc. Cet
-          écran affiche chaque rubrique <strong>et</strong> ses sous-catégories l'une sous l'autre,
-          plan comptable en main : c'est le tableau que <code>parRubriqueDetaillee()</code>
-          construit — et lui seul. Le club a demandé une feuille qui s'arrête à ce tableau, sans le
-          livre ligne à ligne qui le suivait auparavant&nbsp;: ce dernier reste disponible, mais
-          uniquement dans l'export <code>.xlsx</code> (onglet « Livre »), jamais à l'écran ni à
-          l'impression.
+          écran affiche chaque rubrique <strong>et</strong> ses sous-catégories, plan comptable en
+          main : c'est le tableau que <code>parRubriqueDetaillee()</code> construit — et lui seul.
+          Le club a demandé une feuille qui s'arrête à ce tableau, sans le livre ligne à ligne qui
+          le suivait auparavant&nbsp;: ce dernier reste disponible, mais uniquement dans l'export
+          <code>.xlsx</code> (onglet « Livre »), jamais à l'écran ni à l'impression.
+        </p>
+
+        <h4>Le document tient en deux pages, et n'existe qu'à un endroit</h4>
+        <p>
+          Le club a fourni le PDF de ses comptes 2022, sorti d'Excel, comme modèle à reproduire :
+          une page de garde, puis un tableau à deux colonnes — recettes à gauche, dépenses à
+          droite — avec sous chacune son total, le disponible bancaire d'ouverture et de clôture,
+          le bénéfice, et un <strong>total général identique des deux côtés</strong>.
+          <code>/compta/exercice/imprimer</code> rend désormais exactement cette forme, en
+          réutilisant la grille <code>.comptes-duo</code> écrite pour <code>/compta/comptes</code>,
+          mais remplie des rubriques légales et de leur détail plutôt que de simples libellés :
+          la disposition que le club reconnaît, avec dedans ce que le greffe attend.
+        </p>
+        <div class="callout attention">
+          <span class="label">Le résultat est hors des colonnes, et c'est de l'arithmétique</span>
+          <p>Sur la feuille Excel d'origine, « Bénéfice 2022 » était une ligne <strong>additionnée
+          dans la colonne de gauche</strong>. Elle y jouait un rôle précis : le disponible bancaire
+          au 31/12 y était un chiffre <em>relevé sur un extrait</em>, tandis que le reste était
+          calculé — le bénéfice absorbait l'écart entre les deux et faisait tomber les colonnes sur
+          le même total. C'était une variable d'ajustement, pas un résultat.</p>
+          <p>Ici, <code>clotureTotal()</code> <em>est</em> <code>ouvertureTotal()</code> augmenté
+          des mouvements : <code>dépenses + clôture</code> et <code>recettes + ouverture</code>
+          sont égaux par construction, et rien n'a besoin d'être absorbé. Reprendre la ligne telle
+          quelle aurait compté le résultat une seconde fois et déséquilibré la feuille. Le résumé
+          rend donc les deux colonnes comme sur le modèle, et donne le résultat
+          <strong>à part</strong>, dans son propre cadre — ce qui répond en plus à la demande
+          d'origine, « mettre en évidence les bénéfices ». Une seule valeur de total général est
+          calculée côté contrôleur et affichée deux fois : en calculer deux inviterait à se
+          demander pourquoi elles diffèrent le jour où un arrondi s'y glisserait.</p>
+        </div>
+        <p>
+          Conséquence sur <code>/compta/comptes</code> : il perd ses boutons <em>Imprimer</em> et
+          <em>Exporter</em>. Deux écrans produisant chacun un document papier de la même année,
+          c'était un de trop — et c'est celui qui ne se dépose pas qui part. L'écran reste, comme
+          lecture par libellé : « combien le souper club a-t-il rapporté cette année » se lit là
+          sans ouvrir le livre. Les routes <code>/compta/comptes.xlsx</code> et
+          <code>ExerciceExportService.classeurComptes</code> restent en place, simplement plus
+          référencées depuis l'interface : les supprimer ferait tomber en 404 le signet de
+          quiconque avait gardé le lien, pour ne gagner que quelques lignes.
         </p>
 
         <div class="callout">
@@ -1648,10 +1686,11 @@
           venir, sans rien changer à son affichage à l'écran.</p>
         </div>
         <p>
-          <code>/compta/comptes</code> donne une seconde présentation, à côté de l'état légal&nbsp;:
-          deux colonnes, recettes à gauche et dépenses à droite, dans la forme des comptes papier que
-          le club tenait avant cette application — celle que ses membres reconnaissent. Les deux
-          écrans lisent la même donnée ; ils n'en montrent pas la même image.
+          <code>/compta/comptes</code> donne une seconde <em>lecture</em> du même livre&nbsp;: une
+          ligne par libellé plutôt que par rubrique légale, ce qui répond à « combien le souper club
+          a-t-il rapporté cette année » sans dérouler le livre entier. Les deux écrans lisent la
+          même donnée ; ils n'en montrent pas le même regroupement. Depuis que le document papier
+          est passé sur Exercice, celui-ci ne produit plus de sortie — voir plus bas.
         </p>
 
         <h4>Une page de garde, à l'impression comme à l'export</h4>
@@ -1664,13 +1703,15 @@
           champ vide.
         </p>
         <p>
-          Sur <code>/compta/comptes</code>, ce bloc existe dans le HTML sous <code>.page-garde</code>
-          mais reste <code>display:none</code> à l'écran&nbsp;: rien ne change pour qui consulte la
-          page au quotidien. Une règle <code>@media print</code> le rend visible, centré, et lui donne
-          un <code>break-after: page</code> — la même mécanique de saut de page que la feuille
-          <code>/compta/exercice/imprimer</code> utilise déjà entre l'état légal et le livre, appliquée
-          ici entre la garde et le tableau. <code>window.print()</code> reste le seul déclencheur,
-          comme partout ailleurs dans la comptabilité&nbsp;: pas de génération PDF côté serveur.
+          Sur <code>/compta/exercice/imprimer</code>, ce bloc existe dans le HTML sous
+          <code>.page-garde</code> mais reste <code>display:none</code> à l'écran&nbsp;: rien ne
+          change pour qui consulte la page au quotidien. Une règle <code>@media print</code> le rend
+          visible, centré, et lui donne un <code>break-after: page</code> — c'est là, et nulle part
+          ailleurs, que se décide la coupure entre la garde et le tableau.
+          <code>window.print()</code> reste le seul déclencheur, comme partout ailleurs dans la
+          comptabilité&nbsp;: pas de génération PDF côté serveur. Le bloc vivait d'abord sur
+          <code>/compta/comptes</code>&nbsp;; il a suivi l'impression quand celle-ci est passée sur
+          Exercice.
         </p>
         <p>
           Un classeur n'a pas de page de garde puisqu'il n'a pas de page&nbsp;: la nouvelle route
@@ -1700,21 +1741,63 @@
           Ces quatre champs ne vivent délibérément <strong>pas</strong> sur la fiche du club
           (<code>admin/club-formulaire.html</code>), à la différence du numéro d'entreprise&nbsp;: ce
           sont des réglages de mise en forme d'un document précis, pas des données d'identification de
-          l'association. Le club a demandé de pouvoir les éditer <strong>directement depuis l'écran
-          Comptes</strong>, là où le document se voit&nbsp;: un bouton « Modifier la page de garde »
-          ouvre un panneau <code>no-print</code> (une <code>.card</code>, comme ailleurs dans
-          l'application) qui porte un formulaire vers <code>POST /compta/comptes/page-garde</code>
-          (<code>ComptaBankController.enregistrerPageGarde</code>,
-          <code>ClubService.updateComptesPageGarde</code>), puis revient sur le même écran. Le panneau
-          et la page de garde imprimée partagent le même <code>Club</code>&nbsp;: rien n'est dupliqué,
-          la page de garde change dès l'enregistrement.
+          l'association. Ils se saisissent dans l'onglet <strong>Paramètre</strong> de la
+          comptabilité (<code>POST /compta/parametres/page-garde</code>,
+          <code>ComptaBankController.enregistrerPageGarde</code>,
+          <code>ClubService.updateComptesPageGarde</code>). Le formulaire et la page de garde
+          imprimée partagent le même <code>Club</code>&nbsp;: rien n'est dupliqué, la page de garde
+          change dès l'enregistrement.
         </p>
         <p>
-          Le numéro d'entreprise, lui, <strong>n'apparaît dans ce panneau qu'en lecture seule</strong>,
-          avec un lien vers la fiche du club. La distinction est volontaire&nbsp;: une donnée
-          d'identification légale de l'association ne doit pas devenir modifiable depuis un écran
-          secondaire, au risque de la faire diverger d'un module à l'autre le jour où un second
-          document la reprendra à son tour.
+          Le numéro d'entreprise, lui, <strong>n'apparaît qu'en lecture seule</strong>, avec un lien
+          vers la fiche du club. La distinction est volontaire&nbsp;: une donnée d'identification
+          légale de l'association ne doit pas devenir modifiable depuis un écran secondaire, au
+          risque de la faire diverger d'un module à l'autre le jour où un second document la
+          reprendra à son tour.
+        </p>
+
+        <h4>Un onglet Paramètre, parce que quatre réglages à quatre endroits n'en font aucun</h4>
+        <p>
+          Le formulaire de la page de garde s'ouvrait d'abord sur l'écran Comptes, « là où le
+          document se voit ». Le raisonnement se tenait isolément, et c'est précisément ce qui l'a
+          rendu faux : le solde d'ouverture avait son écran propre atteint depuis le tableau de
+          bord, le compte du club se saisissait dans l'administration, les colonnes CSV au milieu du
+          formulaire d'import. Quatre réglages, quatre logiques de placement défendables une par
+          une, et aucun endroit où les chercher — on les retrouvait là où l'on se souvenait de les
+          avoir vus, ce qui est une autre façon de dire qu'on ne les retrouvait pas.
+        </p>
+        <p>
+          <code>/compta/parametres</code> (<code>ComptaBankController.parametres</code>,
+          <code>compta/parametres.html</code>) les rassemble en quatre cartes : page de garde,
+          solde d'ouverture, compte bancaire du club, colonnes CSV retenues. L'onglet s'ajoute en
+          dernier dans <code>compta/nav.html</code>.
+        </p>
+        <div class="callout">
+          <span class="label">Rassembler les réglages, sans dupliquer les écrans</span>
+          <p>Deux écrans portent <em>plus</em> que leur réglage, et ils restent donc en place.
+          <code>/compta/ouverture</code> garde le détail banque / caisse et la comparaison avec
+          l'exercice précédent&nbsp;; sa navigation est simplement marquée
+          <code>nav('parametres')</code>, pour que l'onglet reste allumé quand on y descend. Et
+          l'écran Banque garde le dépôt de fichier&nbsp;: désigner une colonne suppose de la voir,
+          donc le réglage <em>s'établit</em> là et se <em>consulte</em> ici.</p>
+          <p>Le formulaire d'ouverture, lui, est bien recopié dans l'onglet — c'est la seule
+          duplication assumée. Les trois routes <code>POST /compta/ouverture…</code> prennent un
+          paramètre <code>retour</code> et <code>ComptaController.retourOuverture()</code> décide
+          d'où l'on revient : renvoyer toujours sur l'écran dédié ferait sortir de l'onglet sans que
+          personne ne l'ait demandé, et l'on croirait avoir perdu les autres réglages. Même
+          mécanique sur <code>POST /compta/banque/colonnes/oublier</code>, appelable des deux
+          endroits.</p>
+        </div>
+        <p>
+          L'IBAN fait exception à la règle posée plus haut pour le numéro d'entreprise, et la raison
+          est fonctionnelle : il ne sert pas qu'à être imprimé, c'est lui qui dit, sur un extrait,
+          quelle ligne est le club et quelle ligne est la contrepartie —
+          <code>ClubService.updateComptaBanque()</code> le saisit donc depuis la comptabilité, en
+          passant par le même <code>ibanPropre()</code> que la fiche du club pour qu'un compte
+          accepté d'un côté ne soit pas refusé de l'autre. Le contrôleur ne rattrape que le
+          <code>400</code> de cette validation et laisse remonter un éventuel <code>403</code> :
+          transformer un refus d'accès en message rouge sous le champ ferait croire à une faute de
+          frappe.
         </p>
         <p>
           Le nouvel onglet exporté suit le même repli&nbsp;: <code>classeurComptes()</code> nomme sa

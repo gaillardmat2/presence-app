@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Paramètres de la comptabilité')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<!-- Cet écran se recharge au retour en arrière, comme les autres écrans de
+     comptabilité : un réglage modifié ailleurs doit se voir en revenant. -->
+<main class="container" data-rafraichir-au-retour>
+    <nav th:replace="~{compta/nav :: nav('parametres')}"></nav>
+
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${club.displayName}">Club</div>
+            <h1>Paramètre</h1>
+            <div class="subtitle">
+                Ce qui se règle une fois et vaut pour tous les documents de l'exercice.
+            </div>
+        </div>
+    </div>
+
+    <form th:replace="~{compta/nav :: filtres('/compta/parametres')}"></form>
+
+    <!--
+      1. LA PAGE DE GARDE
+      Elle s'imprime en première page de la feuille de l'exercice. Le panneau
+      vivait sur l'écran Comptes, là où le document se voyait ; il est ici
+      depuis que l'impression est passée sur Exercice — un réglage se cherche
+      dans les réglages, pas sur l'écran qu'il habille.
+    -->
+    <div class="card card-accent section">
+        <div class="card-head">Page de garde des documents imprimés</div>
+        <div class="card-body">
+            <p class="hint" style="margin: 0 0 16px">
+                C'est la <strong>première page</strong> de la feuille imprimée depuis l'onglet
+                <strong>Exercice</strong>. Elle ne s'affiche pas à l'écran : pour la voir, lancez
+                l'aperçu avant impression.
+            </p>
+
+            <form method="post" th:action="@{/compta/parametres/page-garde}" th:object="${pageGardeForm}">
+                <input type="hidden" th:field="*{clubId}">
+                <input type="hidden" th:field="*{annee}">
+
+                <div class="field">
+                    <label for="pg-intitule">Intitulé affiché</label>
+                    <input type="text" id="pg-intitule" th:field="*{intitule}" maxlength="150"
+                           th:placeholder="${club.displayName}">
+                    <span class="hint">Laissez vide pour reprendre le nom du club :
+                        <strong th:text="${club.displayName}">Club</strong>.</span>
+                </div>
+
+                <div class="field">
+                    <label for="pg-adresse">Adresse ou coordonnées (facultatif)</label>
+                    <input type="text" id="pg-adresse" th:field="*{adresse}" maxlength="200">
+                </div>
+
+                <div class="field">
+                    <label for="pg-titre">Titre du document</label>
+                    <input type="text" id="pg-titre" th:field="*{titre}" maxlength="60" placeholder="Comptes">
+                    <span class="hint">Suivi de l'année : par exemple «
+                        <span th:text="${club.comptesTitreEffectif}">Comptes</span>
+                        <span th:text="${annee}">2025</span> ».</span>
+                </div>
+
+                <div class="field">
+                    <label for="pg-mention">Mention libre (facultatif)</label>
+                    <textarea id="pg-mention" th:field="*{mentionLibre}" maxlength="500" rows="2"></textarea>
+                    <span class="hint">
+                        Par exemple « Approuvés par l'assemblée générale du … ». Les retours à la
+                        ligne sont conservés.
+                    </span>
+                </div>
+
+                <div class="field">
+                    <label>Numéro d'entreprise</label>
+                    <p class="hint">
+                        <span th:if="${!#strings.isEmpty(club.numeroEntreprise)}"
+                              th:text="${club.numeroEntreprise}">0000000000</span>
+                        <span th:if="${#strings.isEmpty(club.numeroEntreprise)}">Non renseigné.</span>
+                        Cette donnée se modifie sur
+                        <a th:href="@{/admin/clubs/{id}(id=${club.id})}">la fiche du club</a>, pas ici :
+                        c'est une identification légale de l'association, pas une mise en forme.
+                    </p>
+                </div>
+
+                <div class="form-actions">
+                    <button class="btn btn-accent" type="submit">Enregistrer la page de garde</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!--
+      2. LE SOLDE D'OUVERTURE
+      Le contrôle qui compte : l'ouverture d'un exercice doit égaler la clôture
+      du précédent. Quand les deux existent et diffèrent, un mouvement manque
+      quelque part — et c'est le genre d'erreur qu'on découvre sinon un an plus
+      tard, quand plus personne ne se rappelle pourquoi.
+    -->
+    <div class="card section">
+        <div class="card-head">
+            Solde d'ouverture au 1<sup>er</sup> janvier <span th:text="${annee}">2026</span>
+        </div>
+        <div class="card-body">
+
+            <div class="flash flash-error" th:if="${ecartOuverture != null and ecartOuverture != 0}">
+                <strong>Les deux exercices ne se tiennent pas.</strong>
+                La clôture de <span th:text="${annee - 1}">2025</span> et cette ouverture diffèrent de
+                <strong th:text="${ecartOuvertureLabel}">12,34</strong> EUR.
+                Soit un mouvement manque à l'exercice précédent, soit ce solde a été saisi de travers.
+            </div>
+            <div class="flash flash-ok" th:if="${ecartOuverture != null and ecartOuverture == 0}">
+                Cette ouverture correspond exactement à la clôture de
+                <span th:text="${annee - 1}">2025</span>. Les deux exercices se tiennent.
+            </div>
+
+            <form method="post" th:action="@{/compta/ouverture}" class="form-grid">
+                <input type="hidden" name="club" th:value="${club.id}">
+                <input type="hidden" name="annee" th:value="${annee}">
+                <!-- Ce formulaire est le même que celui de l'écran dédié : le
+                     retour dit seulement où revenir après l'enregistrement. -->
+                <input type="hidden" name="retour" value="parametres">
+
+                <div class="field">
+                    <label for="banque">Banque (EUR)</label>
+                    <input id="banque" name="banque" inputmode="decimal" required
+                           th:value="${ouverture != null} ? ${ouverture.bankLabel} : '0,00'"
+                           placeholder="3412,55">
+                    <span class="hint">Le solde lu sur le premier extrait de l'année.</span>
+                </div>
+                <div class="field">
+                    <label for="caisse">Caisse (EUR)</label>
+                    <input id="caisse" name="caisse" inputmode="decimal" required
+                           th:value="${ouverture != null} ? ${ouverture.cashLabel} : '0,00'"
+                           placeholder="50,00">
+                    <span class="hint">L'espèce réellement en boîte au 1<sup>er</sup> janvier.</span>
+                </div>
+                <div class="field full">
+                    <label for="note">D'où vient le chiffre</label>
+                    <input id="note" name="note" maxlength="500"
+                           th:value="${ouverture != null and ouverture.note != null} ? ${ouverture.note} : ''"
+                           placeholder="Extrait ING n° 1 du 02/01/2026, et comptage de la caisse">
+                    <span class="hint">
+                        Facultatif, mais c'est ce qui permettra de refaire le raisonnement dans
+                        deux ans.
+                    </span>
+                </div>
+
+                <div class="form-actions">
+                    <button class="btn btn-accent" type="submit">Enregistrer</button>
+                </div>
+            </form>
+
+            <div class="form-actions section">
+                <form method="post" th:action="@{/compta/ouverture/reprendre}" class="inline">
+                    <input type="hidden" name="club" th:value="${club.id}">
+                    <input type="hidden" name="annee" th:value="${annee}">
+                    <input type="hidden" name="retour" value="parametres">
+                    <button class="btn btn-outline" type="submit"
+                            th:text="|Reprendre la clôture de ${annee - 1}|">Reprendre la clôture</button>
+                </form>
+                <form method="post" th:action="@{/compta/ouverture/supprimer}" class="inline"
+                      th:if="${ouverture != null}"
+                      data-confirmer="Supprimer le solde d'ouverture de cet exercice ?">
+                    <input type="hidden" name="club" th:value="${club.id}">
+                    <input type="hidden" name="annee" th:value="${annee}">
+                    <input type="hidden" name="retour" value="parametres">
+                    <button class="btn btn-ghost" type="submit">Supprimer</button>
+                </form>
+            </div>
+
+            <p class="hint" th:if="${ouverture == null}" style="margin: 14px 0 0">
+                Aucun solde d'ouverture pour cet exercice : les montants affichés ailleurs sont
+                donc les <strong>mouvements</strong> de l'année, et non des soldes réels.
+            </p>
+
+            <div class="contact-box" style="margin-top: 16px">
+                <div class="contact-row">
+                    <span class="contact-label">Ouverture</span>
+                    <span th:text="${soldes.ouvertureTotal}">0,00</span>
+                </div>
+                <div class="contact-row">
+                    <span class="contact-label">Mouvements</span>
+                    <span th:text="${soldes.mouvementsTotal}">0,00</span>
+                </div>
+                <div class="contact-row">
+                    <span class="contact-label">Clôture</span>
+                    <span th:text="${soldes.clotureTotal}">0,00</span>
+                </div>
+            </div>
+
+            <a class="btn btn-outline btn-sm" style="margin-top: 14px"
+               th:href="@{/compta/ouverture(club=${club.id}, annee=${annee})}">
+                Voir le détail banque / caisse et l'exercice précédent
+            </a>
+        </div>
+    </div>
+
+    <!--
+      3. LE COMPTE DU CLUB
+      L'IBAN décide de quel côté d'un virement se trouve le club : sans lui,
+      l'import fonctionne mais rien ne vérifie qu'un fichier déposé concerne
+      bien ce club-là.
+    -->
+    <div class="card section">
+        <div class="card-head">Compte bancaire du club</div>
+        <div class="card-body">
+            <form method="post" th:action="@{/compta/parametres/banque}" class="form-grid">
+                <input type="hidden" name="club" th:value="${club.id}">
+                <input type="hidden" name="annee" th:value="${annee}">
+
+                <div class="field">
+                    <label for="iban">Numéro de compte (IBAN)</label>
+                    <input type="text" id="iban" name="iban" maxlength="40"
+                           th:value="${club.iban != null} ? ${club.iban} : ''"
+                           placeholder="BE68 5390 0754 7034">
+                    <span class="hint">
+                        C'est lui qui dit, sur un extrait, quelle ligne est le club et quelle
+                        ligne est la contrepartie. Les espaces sont sans importance.
+                    </span>
+                </div>
+                <div class="field">
+                    <label for="bankName">Nom de la banque (facultatif)</label>
+                    <input type="text" id="bankName" name="bankName" maxlength="80"
+                           th:value="${club.bankName != null} ? ${club.bankName} : ''"
+                           placeholder="ING">
+                </div>
+
+                <div class="form-actions">
+                    <button class="btn btn-accent" type="submit">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!--
+      4. LES COLONNES CSV
+      Le réglage lui-même se fait en déposant un fichier, sur l'écran Banque :
+      on ne peut désigner une colonne qu'en la voyant. Ce qui se règle ici,
+      c'est ce qui est retenu — et l'oubli d'un réglage devenu faux.
+    -->
+    <div class="card section">
+        <div class="card-head">Colonnes CSV retenues</div>
+        <div class="card-body">
+            <p class="hint" style="margin: 0 0 14px">
+                Un réglage par banque, retenu pour ce club. Il s'établit en déposant un fichier sur
+                l'écran <strong>Banque</strong> — désigner une colonne suppose de la voir — puis il
+                s'applique tout seul aux imports suivants.
+            </p>
+
+            <div th:if="${reglages.isEmpty()}" class="empty">
+                Aucun réglage enregistré : les colonnes sont reconnues automatiquement à chaque
+                import.
+            </div>
+
+            <div th:unless="${reglages.isEmpty()}">
+                <div th:each="r : ${reglages}" style="margin-bottom: 12px">
+                    <div class="contact-box">
+                        <div class="contact-row">
+                            <span class="contact-label">Réglage</span>
+                            <span th:text="${r.labelOuDefaut}">Belfius</span>
+                        </div>
+                        <div class="contact-row">
+                            <span class="contact-label">Banque</span>
+                            <span th:text="${r.bankLabel}">ING</span>
+                        </div>
+                        <div class="contact-row">
+                            <span class="contact-label">En-têtes ligne</span>
+                            <span th:text="${r.headerLine}">1</span>
+                        </div>
+                    </div>
+                    <form method="post" style="margin-top: 8px"
+                          th:action="@{/compta/banque/colonnes/oublier}"
+                          data-confirmer="Oublier ce réglage ? Les colonnes de cette banque seront de nouveau devinées.">
+                        <input type="hidden" name="club" th:value="${club.id}">
+                        <input type="hidden" name="banque" th:value="${r.bank?.name()}">
+                        <input type="hidden" name="retour" value="parametres">
+                        <button class="btn btn-ghost btn-sm" type="submit">Oublier ce réglage</button>
+                    </form>
+                </div>
+            </div>
+
+            <a class="btn btn-outline btn-sm" style="margin-top: 6px"
+               th:href="@{/compta/banque(club=${club.id}, annee=${annee})}">
+                Aller régler les colonnes sur l'écran Banque
+            </a>
+        </div>
+    </div>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>
