@@ -1188,6 +1188,28 @@ td.actions { text-align: right; white-space: nowrap; }
 .feuille-tete-centre h2 { font-size: 24px; }
 .feuille-tete-centre p { font-size: 16px; }
 
+/* La couleur des deux colonnes. Le document papier de 2022 ecrivait deja les
+   depenses en rouge ; on lui rend la pareille en vert du cote des recettes.
+   Elle porte du sens et pas seulement du decor : sur une feuille ou les deux
+   colonnes ont la meme forme, la couleur dit d'un coup d'oeil de quel cote on
+   lit. A l'ecran elle emprunte la palette de l'application ; sur papier, des
+   tons sombres choisis pour rester lisibles en noir et blanc (voir plus bas). */
+/* Les titres restent noirs : ce sont des reperes de structure, et les colorer
+   en meme temps que les chiffres faisait deux signaux pour une seule
+   information. La couleur ne porte que sur les montants — c'est la qu'elle
+   dit quelque chose. */
+.etat-colonne-recette .comptes-table td.num { color: var(--accent); }
+.etat-colonne-depense .comptes-table td.num { color: var(--danger-soft); }
+
+/* Sauf le total general : les deux colonnes du resume tombent dessus, et il
+   doit se lire comme UN seul nombre ecrit deux fois. Le teinter de deux
+   couleurs differentes de part et d'autre suggererait l'inverse. La regle est
+   plus specifique que celles ci-dessus, elle passe donc apres sans !important. */
+.comptes-table tfoot .comptes-general td.num { color: var(--text); }
+
+.etat-resultat-boni { border-color: var(--accent); }
+.etat-resultat-deficit { border-color: var(--danger-soft); }
+
 /* L'avertissement « il reste des lignes a classer ». Il informe et ne bloque
    rien : la feuille reste consultable, elle porte seulement des libelles bruts. */
 .comptes-avis {
@@ -1260,10 +1282,23 @@ td.actions { text-align: right; white-space: nowrap; }
        plus : « width: 1% » sur une cellule de tableau est la façon canonique
        de dire « aussi étroit que possible », le libellé récupérant le reste.
        Les 120 px fixes de l'écran ne s'adaptaient ni au nombre de chiffres ni
-       à la largeur de la page. */
+       à la largeur de la page.
+
+       Le padding de droite n'est pas de l'espacement : c'est ce qui empêche le
+       dernier chiffre du total d'être rogné. Ce total est en italique, et une
+       lettre penchée déborde de la largeur que la police lui déclare. Collée
+       au bord droit de la page, elle y perdait son dernier caractère — le
+       défaut ne se voyait que sur le total de la colonne de droite, la seule
+       à toucher ce bord. */
     .comptes-table td.num {
-        width: 1%; white-space: nowrap; padding-left: 10px;
+        width: 1%; white-space: nowrap; padding-left: 10px; padding-right: 1.5mm;
     }
+
+    /* Une gouttière propre à la feuille, en plus des marges de @page. Le
+       navigateur laisse régler les marges dans sa fenêtre d'impression, et
+       « aucune » colle le tableau au bord du papier — que peu d'imprimantes
+       savent atteindre. Ces 3 mm survivent à ce réglage. */
+    .feuille { padding: 0 3mm; }
 
     /* L'espace entre les deux colonnes : 68 px à l'écran (34 de gouttière,
        34 de retrait) sont du confort de lecture sur large écran, et de la
@@ -1289,6 +1324,38 @@ td.actions { text-align: right; white-space: nowrap; }
     .etat-resultat-libelle { font-size: 11pt; }
     .etat-resultat-montant { font-size: 14pt; }
     .feuille-note { font-size: 8.5pt; margin-top: 10px; }
+
+    /* ---------------------------------------------------------------------
+       LA COULEUR SUR PAPIER
+
+       Deux tons sombres, et non les couleurs vives de l'écran : un vert et un
+       rouge assez foncés pour rester lisibles, pour passer au photocopieur
+       sans devenir illisibles, et pour tomber sur deux gris distincts chez
+       qui imprime en noir et blanc.
+
+       Tout passe par la couleur du texte et des bordures, jamais par un fond :
+       les navigateurs n'impriment pas les arrière-plans par défaut, une
+       feuille qui compterait dessus serait blanche chez la moitié des gens.
+       --------------------------------------------------------------------- */
+    /* Les montants seuls prennent la couleur, dans le tableau comme dans le
+       résumé — les titres restent noirs. La règle n'est plus limitée à
+       « .etat-duo » : le résumé porte les mêmes classes de colonne, et la
+       couleur doit l'y suivre. */
+    .etat-colonne-recette .comptes-table td.num { color: #14603a !important; }
+    .etat-colonne-depense .comptes-table td.num { color: #9b2f26 !important; }
+
+    /* Le total général reste noir des deux côtés : c'est le contrôle
+       d'équilibre, un seul nombre écrit deux fois. */
+    .comptes-table tfoot .comptes-general td.num { color: #000 !important; }
+
+    /* Le résultat reprend la couleur de son sens — un boni se lit en vert, un
+       déficit en rouge — cadre compris. La règle générique d'impression
+       repasse .montant-recette en noir ; celle-ci est plus spécifique et la
+       reprend, ce qui est exactement l'endroit où la couleur porte le plus. */
+    .etat-resultat-boni { border-color: #14603a !important; }
+    .etat-resultat-deficit { border-color: #9b2f26 !important; }
+    .etat-resultat-montant.montant-recette { color: #14603a !important; }
+    .etat-resultat-montant.montant-depense { color: #9b2f26 !important; }
 
     /* ---------------------------------------------------------------------
        DEUX CRANS PLUS SERRÉS, SELON LE VOLUME DE L'EXERCICE

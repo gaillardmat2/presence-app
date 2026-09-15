@@ -75,7 +75,7 @@
         -->
         <div class="comptes-duo etat-duo">
 
-            <section class="comptes-colonne">
+            <section class="comptes-colonne etat-colonne-recette">
                 <h3 class="comptes-titre">Recettes</h3>
                 <table class="comptes-table">
                     <tbody>
@@ -111,7 +111,7 @@
                 </table>
             </section>
 
-            <section class="comptes-colonne">
+            <section class="comptes-colonne etat-colonne-depense">
                 <h3 class="comptes-titre">Dépenses</h3>
                 <table class="comptes-table">
                     <tbody>
@@ -156,7 +156,7 @@
             <h3 class="comptes-titre">Résumé de l'exercice <span th:text="${annee}">2025</span></h3>
 
             <div class="comptes-duo">
-                <section class="comptes-colonne">
+                <section class="comptes-colonne etat-colonne-recette">
                     <table class="comptes-table">
                         <tbody>
                         <tr>
@@ -177,7 +177,7 @@
                     </table>
                 </section>
 
-                <section class="comptes-colonne">
+                <section class="comptes-colonne etat-colonne-depense">
                     <table class="comptes-table">
                         <tbody>
                         <tr>
@@ -199,7 +199,8 @@
                 </section>
             </div>
 
-            <div class="etat-resultat">
+            <div class="etat-resultat"
+                 th:classappend="${totaux.deficit} ? 'etat-resultat-deficit' : 'etat-resultat-boni'">
                 <span class="etat-resultat-libelle"
                       th:text="(${totaux.deficit} ? 'Déficit de l’exercice ' : 'Bénéfice de l’exercice ') + ${annee}">
                     Bénéfice de l'exercice 2025</span>

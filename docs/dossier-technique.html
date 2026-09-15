@@ -1714,6 +1714,54 @@
           d'impression. Les seuils ont été calibrés en rendant la page dans Chromium avec des
           libellés longs et des montants à huit chiffres, et non estimés.
         </p>
+        <div class="callout attention">
+          <span class="label">Le dernier chiffre du total, rogné par une italique</span>
+          <p>Un tirage réel a montré, après tout cela, un défaut qui n'apparaissait
+          <strong>que sur le total de la colonne de droite</strong> : son dernier chiffre
+          manquait. Les totaux sont en italique, et une lettre penchée déborde de la largeur que
+          la police déclare pour elle. Avec <code>width: 1%</code>, la cellule fait exactement
+          cette largeur-là : le débordement de l'italique sortait donc du tableau — sans
+          conséquence pour la colonne de gauche, qui a le filet séparateur devant elle, mais fatal
+          pour celle de droite, seule à toucher le bord du papier.</p>
+          <p>Deux réponses, parce que deux causes se superposaient : un
+          <code>padding-right</code> sur les cellules de montant, qui donne à l'italique la place
+          de pencher, et une gouttière de 3 mm sur <code>.feuille</code>. Cette dernière existe
+          parce que la fenêtre d'impression du navigateur laisse choisir les marges, et que
+          « aucune » écrase celles de <code>@page</code> : la feuille se retrouve collée au bord
+          d'une page que peu d'imprimantes savent atteindre. Vérifié en rendant la page à marges
+          nulles, le pire cas.</p>
+        </div>
+        <h4>La couleur, et pourquoi elle ne passe pas par un fond</h4>
+        <p>
+          Le document papier de 2022 écrivait déjà les dépenses en rouge ; la feuille lui rend la
+          pareille en vert du côté des recettes. La couleur y porte du sens plutôt que du
+          décor : sur une feuille où les deux colonnes ont exactement la même forme, elle dit d'un
+          coup d'œil de quel côté on lit, et le cadre du résultat prend celle de son sens — vert
+          pour un boni, rouge pour un déficit.
+        </p>
+        <p>
+          Deux contraintes ont dicté les teintes et la technique. Les tons sont
+          <strong>sombres</strong> (<code>#14603a</code> et <code>#9b2f26</code>) et non les
+          couleurs vives de l'écran : ils restent lisibles, passent au photocopieur, et tombent sur
+          deux gris distincts chez qui imprime en noir et blanc. Et tout passe par la couleur du
+          <strong>texte et des bordures</strong>, jamais par un fond : les navigateurs n'impriment
+          pas les arrière-plans par défaut, et une feuille qui compterait dessus sortirait blanche
+          chez la moitié des gens — c'est la même mécanique qui avait fait apparaître un aplat noir
+          dès qu'ils étaient activés.
+        </p>
+        <p>
+          Deux endroits restent volontairement en noir. Les <strong>titres</strong> de colonne
+          d'abord : ce sont des repères de structure, et les colorer en même temps que les chiffres
+          faisait deux signaux pour une seule information. Le <strong>total général</strong>
+          ensuite, des deux côtés du résumé : les deux colonnes tombent dessus, et il doit se lire
+          comme un seul nombre écrit deux fois — le teinter de deux couleurs différentes de part et
+          d'autre suggérerait exactement l'inverse. Tout le reste des montants prend la couleur de
+          sa colonne, dans le tableau comme dans le résumé, ce qui a demandé de sortir la règle du
+          sélecteur <code>.etat-duo</code> auquel elle était d'abord limitée. La neutralité du total
+          général tient à une simple question de spécificité —
+          <code>.comptes-table tfoot .comptes-general td.num</code> passe après les règles de
+          colonne — et non à un <code>!important</code> de plus.
+        </p>
         <div class="callout">
           <span class="label">Compter côté serveur plutôt que mesurer côté client</span>
           <p>Mesurer la hauteur réelle puis réduire jusqu'à ce que cela tienne serait plus précis,
