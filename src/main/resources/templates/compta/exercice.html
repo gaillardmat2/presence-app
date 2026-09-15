@@ -205,14 +205,6 @@
             </div>
         </div>
 
-        <p class="feuille-note">
-            Chaque rubrique légale est suivie des lignes du plan comptable du club qui ont
-            <strong>effectivement bougé</strong> cette année-là : une ligne restée à zéro sur
-            l'exercice n'apparaît pas. Une ligne marquée d'un
-            <span class="etat-marque">•</span> ne figure dans aucune ligne du plan.
-            Édité le <span th:text="${#temporals.format(editeLe, 'dd/MM/yyyy')}">date</span>.
-        </p>
-
         <p class="feuille-note" th:unless="${soldes.ouvertureSaisie}">
             <strong>Aucun solde d'ouverture</strong> n'a été saisi pour cet exercice : le
             disponible au 31/12 ne vaut que les <strong>mouvements</strong> de l'année, et non ce

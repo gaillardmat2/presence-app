@@ -639,7 +639,6 @@ public class ComptaBankController {
                 fr.clubsportif.presences.domain.CashDirection.RECETTE));
         model.addAttribute("depenses", comptabilite.parRubriqueDetaillee(mouvements,
                 fr.clubsportif.presences.domain.CashDirection.DEPENSE));
-        model.addAttribute("editeLe", LocalDate.now());
         var soldes = ouvertures.soldes(club.getId(), exercice);
         model.addAttribute("soldes", soldes);
 
