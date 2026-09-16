@@ -148,6 +148,29 @@ public class Monitor {
     }
 
     /**
+     * L'adresse postale vient de la personne, comme le nom et le telephone :
+     * une adresse appartient a quelqu'un, pas a un compte. Elle n'est pas
+     * recopiee sur la fiche — aucun tri ne porte dessus, et la duplication de
+     * l'identite est une dette qu'on ne creuse pas davantage.
+     *
+     * <p>Sans personne rattachee — une fiche anterieure a {@code V12} — il n'y
+     * a nulle part ou l'ecrire : l'ecriture est alors <strong>refusee</strong>
+     * plutot que silencieusement perdue, car une adresse saisie qui disparait
+     * est pire que pas d'adresse du tout.</p>
+     */
+    public String getAddress() {
+        return person != null ? person.getAddress() : null;
+    }
+
+    public void setAddress(String valeur) {
+        if (person == null) {
+            throw new IllegalStateException(
+                    "Cette fiche n'est rattachee a aucune personne : son adresse ne peut pas etre enregistree.");
+        }
+        person.setAddress(valeur);
+    }
+
+    /**
      * Recopie l'identite de la personne dans les colonnes de la fiche. A appeler
      * apres avoir rattache une fiche a une personne existante : sans cela, les
      * listes triees continueraient d'afficher l'ancien nom.
@@ -180,6 +203,28 @@ public class Monitor {
 
     @Column(length = 40)
     private String phone;
+
+    /**
+     * L'indemnite horaire de volontariat, <strong>en centimes</strong>.
+     *
+     * <h2>Pourquoi en centimes, et pourquoi ici</h2>
+     * En centimes comme tout montant de cette base : 14,50 EUR ne se represente
+     * pas exactement en virgule flottante, et une indemnite se discute au
+     * centime. Sur le moniteur parce que le club a demande qu'elle se regle sur
+     * sa fiche, et parce qu'elle varie d'une personne a l'autre — de 5 a 14 EUR
+     * sur les conventions existantes.
+     *
+     * <p>Null vaut « pas de taux fixe » : la convention sort alors avec ses
+     * heures mais sans montant, ce qui se voit, plutot qu'avec un zero, qui se
+     * lirait comme une decision.</p>
+     *
+     * <p>Une limite assumee : une personne encadrant dans deux clubs n'a qu'un
+     * seul taux. Le porter sur l'appartenance serait plus juste, mais
+     * demanderait de le saisir club par club pour un cas qui ne s'est pas
+     * presente. Le jour ou il se presentera, la colonne demenage.</p>
+     */
+    @Column(name = "hourly_rate_cents")
+    private Integer hourlyRateCents;
 
     /** Null tant que le moniteur n'a pas suivi son lien d'inscription. */
     @Column(name = "password_hash", length = 100)

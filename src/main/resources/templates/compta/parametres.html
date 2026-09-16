@@ -236,7 +236,81 @@
     </div>
 
     <!--
-      4. LES COLONNES CSV
+      4. LA CONVENTION DE VOLONTARIAT
+      Ce que la convention dit de l'organisation. Le numéro d'entreprise et
+      l'IBAN n'y sont pas redemandés : ils vivent déjà plus haut, et les saisir
+      deux fois les ferait diverger.
+    -->
+    <div class="card section">
+        <div class="card-head">Convention de volontariat</div>
+        <div class="card-body">
+            <p class="hint" style="margin: 0 0 16px">
+                Ces données sont reprises en tête de <strong>chaque convention</strong> du classeur
+                mensuel des prestations. Le numéro d'entreprise et le compte bancaire viennent des
+                cartes ci-dessus. L'indemnité horaire, elle, se règle moniteur par moniteur sur sa
+                fiche.
+            </p>
+
+            <form method="post" th:action="@{/compta/parametres/convention}" class="form-grid">
+                <input type="hidden" name="club" th:value="${club.id}">
+                <input type="hidden" name="annee" th:value="${annee}">
+
+                <div class="field full">
+                    <label for="cv-siege">Siège social</label>
+                    <input type="text" id="cv-siege" name="siege" maxlength="200"
+                           th:value="${club.conventionSiege}"
+                           placeholder="rue Victor Barbeaux 8, 5590 Ciney">
+                </div>
+                <div class="field">
+                    <label for="cv-tel">Téléphone</label>
+                    <input type="text" id="cv-tel" name="telephone" maxlength="60"
+                           th:value="${club.conventionTelephone}">
+                </div>
+                <div class="field">
+                    <label for="cv-statut">Statut juridique</label>
+                    <input type="text" id="cv-statut" name="statut" maxlength="120"
+                           th:value="${club.conventionStatut}" placeholder="asbl">
+                </div>
+                <div class="field full">
+                    <label for="cv-but">But de l'organisation</label>
+                    <input type="text" id="cv-but" name="but" maxlength="300"
+                           th:value="${club.conventionBut}"
+                           placeholder="promotion des arts martiaux">
+                </div>
+                <div class="field">
+                    <label for="cv-activite">Nature de l'activité</label>
+                    <input type="text" id="cv-activite" name="activite" maxlength="200"
+                           th:value="${club.conventionActivite}" placeholder="Ju-Jutsu">
+                </div>
+                <div class="field">
+                    <label for="cv-lieu">Lieu d'exécution</label>
+                    <input type="text" id="cv-lieu" name="lieu" maxlength="200"
+                           th:value="${club.conventionLieu}" placeholder="Hall omnisport de Ciney">
+                </div>
+                <div class="field">
+                    <label for="cv-assureur">Nom de l'assureur</label>
+                    <input type="text" id="cv-assureur" name="assureur" maxlength="120"
+                           th:value="${club.conventionAssureur}" placeholder="Ethias">
+                    <span class="hint">
+                        La loi du 3 juillet 2005 impose au volontariat une assurance en
+                        responsabilité extracontractuelle : la convention la nomme.
+                    </span>
+                </div>
+                <div class="field">
+                    <label for="cv-police">N° de police</label>
+                    <input type="text" id="cv-police" name="police" maxlength="60"
+                           th:value="${club.conventionPolice}">
+                </div>
+
+                <div class="form-actions">
+                    <button class="btn btn-accent" type="submit">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!--
+      5. LES COLONNES CSV
       Le réglage lui-même se fait en déposant un fichier, sur l'écran Banque :
       on ne peut désigner une colonne qu'en la voyant. Ce qui se règle ici,
       c'est ce qui est retenu — et l'oubli d'un réglage devenu faux.

@@ -851,6 +851,30 @@ public class ComptaBankController {
         return lignes;
     }
 
+    /**
+     * Les donnees de l'organisation reprises en tete de chaque convention de
+     * volontariat. Huit champs, tous facultatifs : ce qui manque disparait de
+     * la convention plutot que d'y laisser une ligne vide.
+     */
+    @PostMapping("/parametres/convention")
+    public String enregistrerConvention(@RequestParam("club") Long clubId,
+                                        @RequestParam("annee") Integer annee,
+                                        @RequestParam(value = "siege", required = false) String siege,
+                                        @RequestParam(value = "telephone", required = false) String telephone,
+                                        @RequestParam(value = "statut", required = false) String statut,
+                                        @RequestParam(value = "but", required = false) String but,
+                                        @RequestParam(value = "activite", required = false) String activite,
+                                        @RequestParam(value = "lieu", required = false) String lieu,
+                                        @RequestParam(value = "assureur", required = false) String assureur,
+                                        @RequestParam(value = "police", required = false) String police,
+                                        RedirectAttributes redirect) {
+        int exercice = exercice(annee);
+        clubService.updateConvention(clubId, siege, telephone, statut, but, activite, lieu,
+                assureur, police);
+        redirect.addFlashAttribute("info", "Convention de volontariat mise à jour.");
+        return "redirect:/compta/parametres?club=" + clubId + "&annee=" + exercice;
+    }
+
     // -------------------------------------------------------------- outils
 
     private void contexte(Model model, Club club, List<Club> clubs, int annee) {

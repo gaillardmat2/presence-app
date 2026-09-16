@@ -494,6 +494,17 @@ public class MonitorService {
         monitor.setPhone(form.getPhone() == null || form.getPhone().isBlank() ? null : form.getPhone().trim());
         monitor.setEnabled(form.isEnabled());
 
+        // L'indemnite horaire engage de l'argent, et un moniteur ne fixe pas la
+        // sienne. Elle n'a pas besoin d'une garde propre : create() et update()
+        // passent tous deux par requireClubAccess(), qui n'admet qu'un gerant
+        // du club ou un administrateur systeme. Le champ masque dans le gabarit
+        // pour les autres est un confort d'affichage ; c'est cette garde-la qui
+        // decide, et elle tient meme si le formulaire est envoye a la main.
+        monitor.setHourlyRateCents(tauxEnCentimes(form.getHourlyRate()));
+
+        // L'adresse vit sur la personne, et la personne n'existe pas encore a
+        // la creation : on la pose donc APRES ensureFor(), plus bas.
+
         // La personne est creee ou mise a jour EN DERNIER, et l'ordre compte.
         // Creee avant, elle serait ecrite en base avec un nom nul — la colonne
         // est obligatoire — et la creation echouerait. Creee ici, elle reprend
@@ -501,7 +512,43 @@ public class MonitorService {
         // elle existait deja, ceux-ci l'ont deja mise a jour et l'appel ne fait
         // rien.
         personService.ensureFor(monitor);
+        // L'adresse n'a de place ou aller qu'une fois la personne creee : elle
+        // se pose donc ici, et jamais avant.
+        String adresse = form.getAddress();
+        monitor.setAddress(adresse == null || adresse.isBlank() ? null : adresse.trim());
         personService.propager(monitor.getPerson());
+    }
+
+    /**
+     * « 6,50 » ou « 6.50 » vers 650 centimes ; vide vers null.
+     *
+     * <p>Null n'est pas zero : il dit « pas de taux fixe », et la convention
+     * sort alors avec ses heures et sans montant — ce qui se voit et se
+     * corrige. Un zero, lui, se lirait comme une decision de ne rien verser.</p>
+     */
+    private static Integer tauxEnCentimes(String saisi) {
+        if (saisi == null || saisi.isBlank()) {
+            return null;
+        }
+        // Une saisie fautive doit RAMENER SUR LE FORMULAIRE, pas sur une page
+        // d'erreur : l'ecran d'enregistrement rattrape ResponseStatusException
+        // et reaffiche la fiche telle qu'elle etait, message en tete. Laisser
+        // filer l'IllegalArgumentException de Montants.centimes() sortait en
+        // 500 et jetait tout ce qui venait d'etre tape.
+        long centimes;
+        try {
+            centimes = fr.clubsportif.presences.domain.Montants.centimes(saisi);
+        } catch (IllegalArgumentException e) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "L'indemnité horaire se saisit en euros, par exemple 6,50.");
+        }
+        if (centimes < 0) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "L'indemnité horaire ne peut pas être négative.");
+        }
+        return (int) centimes;
     }
 
     /**

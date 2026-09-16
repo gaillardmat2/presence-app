@@ -78,6 +78,52 @@ public class Club {
     @Column(name = "comptes_mention_libre", length = 500)
     private String comptesMentionLibre;
 
+    /*
+     * ------------------------------------------------ convention de volontariat
+     *
+     * Ce que la convention dit de l'ORGANISATION. Le numero d'entreprise et
+     * l'IBAN n'y figurent pas : ils existent deja plus haut, et les redemander
+     * ici les ferait diverger le jour ou l'un des deux serait corrige.
+     *
+     * Tout est facultatif. Une donnee absente retire sa ligne de la convention
+     * plutot que d'y laisser un champ vide — meme regle que la page de garde.
+     */
+
+    /** Le siege social, tel qu'il doit apparaitre sur la convention. */
+    @Column(name = "convention_siege", length = 200)
+    private String conventionSiege;
+
+    /** Le telephone de contact de l'association. */
+    @Column(name = "convention_telephone", length = 60)
+    private String conventionTelephone;
+
+    /** « asbl », « association de fait »... Le statut juridique, en clair. */
+    @Column(name = "convention_statut", length = 120)
+    private String conventionStatut;
+
+    /** Le but de l'organisation — « promotion des arts martiaux ». */
+    @Column(name = "convention_but", length = 300)
+    private String conventionBut;
+
+    /** La nature de l'activite volontaire — « Ju-Jutsu ». */
+    @Column(name = "convention_activite", length = 200)
+    private String conventionActivite;
+
+    /** Le lieu ou l'activite s'exerce — « Hall omnisport de Ciney ». */
+    @Column(name = "convention_lieu", length = 200)
+    private String conventionLieu;
+
+    /**
+     * L'assureur en responsabilite extracontractuelle, et le numero de police.
+     * La loi du 3 juillet 2005 impose cette couverture au volontariat : la
+     * convention la nomme, c'est donc une donnee du club et non un texte fixe.
+     */
+    @Column(name = "convention_assureur", length = 120)
+    private String conventionAssureur;
+
+    @Column(name = "convention_police", length = 60)
+    private String conventionPolice;
+
     /** L'intitule effectivement affiche : le sien, ou a defaut le nom du club. */
     public String getComptesIntituleEffectif() {
         return comptesIntitule == null || comptesIntitule.isBlank() ? getDisplayName() : comptesIntitule;

@@ -152,6 +152,31 @@ public class ClubService {
      * exactement comme depuis la fiche du club : un compte accepte ici et
      * refuse la-bas serait une difference que rien n'expliquerait.</p>
      */
+    /**
+     * Ce que la convention de volontariat dit de l'organisation.
+     *
+     * <p>Le numero d'entreprise et l'IBAN n'y figurent pas : ils vivent deja
+     * ailleurs sur la fiche, et les ressaisir ici les ferait diverger le jour
+     * ou l'un des deux serait corrige. Tout est facultatif — une donnee absente
+     * retire sa ligne de la convention plutot que d'y laisser un champ vide.</p>
+     */
+    @Transactional
+    public Club updateConvention(Long clubId, String siege, String telephone, String statut,
+                                 String but, String activite, String lieu,
+                                 String assureur, String police) {
+        Club club = requireClub(clubId);
+        guard.requireClubAccess(club.getId());
+        club.setConventionSiege(blankToNull(siege));
+        club.setConventionTelephone(blankToNull(telephone));
+        club.setConventionStatut(blankToNull(statut));
+        club.setConventionBut(blankToNull(but));
+        club.setConventionActivite(blankToNull(activite));
+        club.setConventionLieu(blankToNull(lieu));
+        club.setConventionAssureur(blankToNull(assureur));
+        club.setConventionPolice(blankToNull(police));
+        return clubRepository.save(club);
+    }
+
     @Transactional
     public Club updateComptaBanque(Long clubId, String iban, String bankName) {
         Club club = requireClub(clubId);

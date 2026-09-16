@@ -810,6 +810,28 @@
         </div>
 
         <div class="callout attention">
+          <span class="label">Et il avalait aussi les exports</span>
+          <p>Même service worker, autre dégât, découvert quand un export
+          <code>.xlsx</code> a cessé de télécharger quoi que ce soit — sans message, sans erreur
+          dans la console. Cliquer un lien vers un fichier est, du point de vue du navigateur, une
+          <strong>navigation</strong> comme une autre : le service worker la traitait donc comme
+          une page. Il la servait via <code>respondWith()</code>, clonait le corps du classeur pour
+          le ranger dans le cache, et — au moindre échec réseau, ce qui arrive sur une instance
+          gratuite qui se rendort — rendait à la place la page « hors ligne ». L'export ne
+          descendait rien du tout.</p>
+          <p>La règle est désormais l'inverse de ce qu'elle était : le service worker ne prend la
+          main que sur les <strong>navigations vers du HTML</strong> et sur les ressources
+          statiques qu'il précharge. Tout le reste — un classeur, une photo, une pièce
+          justificative — suit le chemin normal du navigateur, sans <code>respondWith()</code>, ce
+          qui est de loin le plus sûr pour un téléchargement. Deux garde-fous s'y ajoutent : seul
+          un HTML abouti entre au cache (une 500 ou une redirection mise en cache se rejouerait
+          ensuite hors ligne <em>comme si elle était la page</em>), et chaque
+          <code>cache.put()</code> porte son <code>catch</code> — le cache est un confort, jamais
+          une condition pour rendre la réponse. Le nom du cache passe à <code>presences-v3</code>,
+          seule façon de purger d'un coup ce que l'ancienne stratégie y avait déjà déposé.</p>
+        </div>
+
+        <div class="callout attention">
           <span class="label">Plus aucune action ne dépend de <code>confirm()</code></span>
           <p>Douze formulaires destructeurs — suppressions, réouverture, restauration — étaient gardés par <code>onsubmit="return confirm(…)"</code>. Un navigateur peut refuser d'afficher ces boîtes : l'utilisateur a coché « empêcher cette page de créer des boîtes de dialogue », la page tourne en application installée, ou le moteur les ignore. <code>confirm()</code> renvoie alors <strong>false sans rien montrer</strong> : le formulaire n'est jamais envoyé, le bouton paraît mort, et rien n'explique pourquoi. C'est ainsi que la remise à zéro puis la restauration ont paru cassées alors que le serveur était intact.</p>
           <p>La confirmation vit désormais dans la page : le premier clic arme le bouton, qui devient <em>CONFIRMER</em> et affiche la question ; le second envoie ; huit secondes sans réponse désarment. Sans JavaScript, le premier clic envoie directement — le comportement d'avant <code>confirm()</code>, et il ne peut pas échouer en silence.</p>
@@ -2486,6 +2508,68 @@
           « compte comme » rappelle qu'un retard vaut présence et qu'une absence excusée vaut absence,
           plutôt que de laisser le lecteur le redécouvrir.
         </p>
+
+        <h3>Les conventions de volontariat</h3>
+        <p>
+          Le club éditait ses conventions dans un classeur tenu à la main : un onglet par
+          volontaire, l'identité de l'ASBL recopiée sur chacun, et les heures reportées à la main
+          depuis les feuilles d'appel. Ce report était le seul travail pénible du mois, et le seul
+          endroit où une erreur pouvait passer inaperçue — l'application connaissait déjà ces
+          heures. L'export mensuel rend donc désormais les <strong>conventions elles-mêmes</strong>
+          (<code>ConventionVolontariatService</code>) : une console récapitulative, puis un onglet
+          signable par volontaire. Le récapitulatif et le détail restent en fin de classeur, à la
+          demande du club : ils disent ce qu'une convention ne dit pas — le groupe encadré, qui a
+          encodé, un motif d'absence. L'export <strong>annuel</strong>, lui, ne change pas : une
+          convention se signe par mois, et douze mois empilés ne se signent pas.
+        </p>
+        <div class="callout">
+          <span class="label">Des formules, et non des résultats</span>
+          <p>Les totaux et les montants sont écrits comme des <strong>formules</strong>. C'est une
+          demande du club, et elle est fondée : une convention se relit à deux, et il arrive qu'on
+          corrige une heure au moment de signer. Avec des valeurs figées il faudrait refaire
+          l'addition à la main — précisément là où naissent les erreurs qu'on voulait supprimer. Le
+          taux vit dans <em>une</em> cellule que toutes les formules visent en absolu, et la phrase
+          qui engage l'association pointe sur le total du tableau plutôt que de le recopier.</p>
+          <p>Chaque formule porte tout de même son résultat <strong>en cache</strong>, pour qu'une
+          visionneuse qui ne calcule pas affiche quand même quelque chose, et le classeur demande un
+          recalcul complet à l'ouverture (<code>fullCalcOnLoad</code>) pour qu'un cache devenu faux
+          ne se lise jamais comme la vérité.</p>
+        </div>
+        <p>
+          <code>XlsxWriter</code> a dû grandir pour cela : le record <code>Cell</code> porte
+          désormais une formule en plus d'un texte ou d'un nombre, trois styles s'ajoutent (euro,
+          titre, italique) — <em>à la fin</em> de l'énumération, un index de style étant une
+          position dans <code>cellXfs</code> — et les noms d'onglets sont rendus uniques. Ce dernier
+          point n'est pas cosmétique : Excel <strong>refuse d'ouvrir</strong> un classeur portant
+          deux onglets de même nom, ce qui ne pouvait pas arriver tant qu'ils s'appelaient
+          « Détail », et devient certain le jour où ils portent le nom d'une personne.
+        </p>
+        <p>
+          <code>V36</code> apporte ce que la convention exige et que l'application ignorait, à trois
+          portées distinctes. Le <strong>club</strong> porte ce qui est vrai de l'organisation —
+          siège, téléphone, statut, but, lieu d'exécution, assureur, numéro de police — réglés dans
+          l'onglet Paramètre ; le numéro d'entreprise et l'IBAN n'y sont pas redemandés, ils
+          existent déjà et les ressaisir les ferait diverger. La <strong>personne</strong> gagne son
+          adresse postale : un contrat nomme ses parties par leur adresse. Le <strong>moniteur</strong>
+          porte son indemnité horaire, en centimes comme tout montant de cette base, et sur sa fiche
+          parce que le club l'a demandé — elle va de 5 à 14 EUR selon les conventions existantes.
+          Une limite assumée : une personne encadrant dans deux clubs n'a qu'un seul taux ; le jour
+          où le cas se présentera, la colonne déménagera sur l'appartenance.
+        </p>
+        <div class="callout attention">
+          <span class="label">Pas d'heures, pas d'onglet — et null n'est pas zéro</span>
+          <p>Un volontaire qui n'a rien presté ce mois-là n'a pas de convention à signer : son
+          onglet n'est pas écrit vide, il n'est pas écrit du tout. Une convention à zéro euro se
+          signerait aussi bien qu'une autre, et c'est exactement ce qu'on ne veut pas voir
+          circuler.</p>
+          <p>Même raisonnement sur le taux : <code>null</code> dit « pas de taux fixé » et la
+          convention sort alors avec ses heures et sans montant — ce qui se voit et se corrige —
+          alors qu'un zéro se lirait comme une décision de ne rien verser. Et les colonnes du
+          tableau sont l'<strong>union</strong> des jours de cours du club et des jours réellement
+          prestés : les seuls jours du club auraient suffi au cas courant et perdu en silence les
+          heures d'un stage tombant un mercredi. Une heure prestée qui n'apparaît pas sur la
+          convention est une heure non payée.</p>
+        </div>
 
         <h3>L'extrait de paie, en .xlsx</h3>
         <p>

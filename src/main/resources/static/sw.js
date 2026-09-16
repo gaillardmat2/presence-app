@@ -11,7 +11,19 @@
    parametre resteraient sinon indefiniment, la strategie etant « cache
    d'abord ». C'est ainsi qu'un correctif JavaScript peut n'atteindre jamais
    ceux qui ont deja installe l'application. */
-const CACHE = 'presences-v2';
+const CACHE = 'presences-v3';
+
+/* Ce qui se telecharge plutot que de s'afficher. Cliquer un lien vers un
+   classeur declenche une NAVIGATION du point de vue du navigateur : le service
+   worker la voyait donc passer comme une page, la servait via respondWith(),
+   en clonait le corps pour le mettre en cache, et — au moindre echec reseau —
+   rendait a la place la page « hors ligne ». Autrement dit, un export pouvait
+   ne rien telecharger du tout, sans le moindre message.
+
+   Un fichier binaire n'a rien a faire dans ce cache : il n'est jamais relu
+   hors ligne, il pese lourd, et il est produit a la demande — celui d'hier ne
+   vaut plus rien aujourd'hui. */
+const TELECHARGEMENTS = /\.(xlsx|csv|coda|pdf|zip)$/i;
 
 const PRECACHE = [
     '/css/app.css',
@@ -53,22 +65,23 @@ self.addEventListener('activate', function (event) {
 
 self.addEventListener('fetch', function (event) {
     const request = event.request;
+    const url = new URL(request.url);
 
     // On ne touche ni aux écritures ni aux autres origines.
-    if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) {
+    if (request.method !== 'GET' || url.origin !== self.location.origin) {
         return;
     }
 
-    const isStatic = /\/(css|js|icons)\//.test(request.url) || request.url.endsWith('.webmanifest');
+    const isStatic = /\/(css|js|icons)\//.test(url.pathname) || url.pathname.endsWith('.webmanifest');
 
     if (isStatic) {
         event.respondWith(
             caches.match(request).then(function (cached) {
                 return cached || fetch(request).then(function (response) {
                     const copy = response.clone();
-                    caches.open(CACHE).then(function (cache) {
-                        cache.put(request, copy);
-                    });
+                    caches.open(CACHE)
+                        .then(function (cache) { return cache.put(request, copy); })
+                        .catch(function () { /* le cache est un confort, pas une condition */ });
                     return response;
                 });
             })
@@ -76,13 +89,29 @@ self.addEventListener('fetch', function (event) {
         return;
     }
 
+    /* Tout ce qui n'est pas une page se passe de nous : un classeur exporté,
+       une photo, une pièce justificative. Ne pas appeler respondWith() les
+       laisse suivre le chemin normal du navigateur — c'est le plus sûr pour un
+       téléchargement, et cela évite de garder en cache des octets que personne
+       ne relira. */
+    if (request.mode !== 'navigate' || TELECHARGEMENTS.test(url.pathname)) {
+        return;
+    }
+
+    /* Restent les vraies pages : réseau d'abord, cache en secours, page « hors
+       ligne » en dernier recours. Seul le HTML abouti entre au cache : une
+       erreur 500 ou une redirection mise en cache se rejouerait ensuite hors
+       ligne comme si elle était la page. */
     event.respondWith(
         fetch(request)
             .then(function (response) {
-                const copy = response.clone();
-                caches.open(CACHE).then(function (cache) {
-                    cache.put(request, copy);
-                });
+                const type = response.headers.get('content-type') || '';
+                if (response.ok && type.indexOf('text/html') !== -1) {
+                    const copy = response.clone();
+                    caches.open(CACHE)
+                        .then(function (cache) { return cache.put(request, copy); })
+                        .catch(function () { /* idem : jamais bloquant */ });
+                }
                 return response;
             })
             .catch(function () {

@@ -40,13 +40,16 @@ import java.util.Map;
 public class PayrollExportService {
 
     private final JdbcTemplate jdbc;
+    private final ConventionVolontariatService conventions;
 
-    public PayrollExportService(JdbcTemplate jdbc) {
+    public PayrollExportService(JdbcTemplate jdbc, ConventionVolontariatService conventions) {
         this.jdbc = jdbc;
+        this.conventions = conventions;
     }
 
     /** Une ligne de presence, telle qu'elle sort de la base. */
-    private record Ligne(String club, String groupe, LocalDate date, String nom, String prenom,
+    private record Ligne(Long clubId, String club, String groupe, LocalDate date,
+                         Long moniteurId, String nom, String prenom, String adresse, Integer tauxCents,
                          String statut, Integer minutes, String encodePar, String motif) {
 
         String moniteur() {
@@ -66,25 +69,64 @@ public class PayrollExportService {
     // ------------------------------------------------------------- entree
 
     /**
-     * Comment le temps est ventile en colonnes. Un mois se lit seance par
-     * seance — c'est ainsi qu'on verifie une paie contre un calendrier ; une
-     * annee se lit mois par mois, trois cent soixante-cinq colonnes n'etant pas
-     * un tableau mais un mur.
+     * Un mois : les conventions de volontariat, et de quoi les justifier.
+     *
+     * <h2>Ce que ce classeur est devenu</h2>
+     * Il rendait un tableau de prestations, a charge du tresorier d'en tirer
+     * les conventions a la main dans un autre fichier. Ce report etait le seul
+     * travail penible du mois, et le seul endroit ou une erreur pouvait passer
+     * inapercue. Le classeur rend donc desormais les <strong>conventions
+     * elles-memes</strong> : une console recapitulative, puis un onglet
+     * signable par volontaire.
+     *
+     * <p>Le recapitulatif et le detail restent en fin de classeur, a la demande
+     * du club : ce sont eux qui justifient un chiffre conteste, et ils disent
+     * des choses qu'une convention ne dit pas — le groupe encadre, qui a
+     * encode, un motif d'absence.</p>
      */
-    private enum Ventilation { JOUR, MOIS }
-
-    /** Un mois, du premier au dernier jour. */
     @Transactional(readOnly = true)
     public byte[] mois(List<Club> clubs, YearMonth mois) {
-        return classeur(clubs, mois.atDay(1), mois.atEndOfMonth(),
-                "Prestations de " + libelle(mois), Ventilation.JOUR);
+        List<Ligne> lignes = lire(clubs, mois.atDay(1), mois.atEndOfMonth());
+        XlsxWriter classeur = new XlsxWriter();
+
+        // Une convention engage UNE organisation : elle se construit donc club
+        // par club, meme quand l'export en couvre plusieurs.
+        for (Club club : clubs) {
+            List<ConventionVolontariatService.Prestation> prestations = new ArrayList<>();
+            for (Ligne ligne : lignes) {
+                if (club.getId().equals(ligne.clubId()) && ligne.minutes() != null && ligne.minutes() > 0) {
+                    prestations.add(new ConventionVolontariatService.Prestation(
+                            ligne.moniteurId(), ligne.nom(), ligne.prenom(), ligne.adresse(),
+                            ligne.tauxCents(), ligne.date(), ligne.minutes()));
+                }
+            }
+            conventions.ecrire(classeur, club, mois, prestations);
+        }
+
+        recapitulatif(classeur, lignes, "Prestations de " + libelle(mois),
+                mois.atDay(1), mois.atEndOfMonth());
+        detail(classeur, lignes);
+        return classeur.enOctets();
     }
 
-    /** Une annee civile, du 1er janvier au 31 decembre. */
+    /**
+     * Une annee civile, du 1er janvier au 31 decembre.
+     *
+     * <p>Pas de conventions ici : une convention de volontariat se signe par
+     * mois, et douze mois empiles sur un seul onglet ne se signent pas. Cet
+     * export garde donc sa forme — recapitulatif, ventilation par mois,
+     * detail — et repond a une autre question : ou est passe le budget.</p>
+     */
     @Transactional(readOnly = true)
     public byte[] annee(List<Club> clubs, int annee) {
-        return classeur(clubs, LocalDate.of(annee, 1, 1), LocalDate.of(annee, 12, 31),
-                "Prestations " + annee, Ventilation.MOIS);
+        List<Ligne> lignes = lire(clubs, LocalDate.of(annee, 1, 1), LocalDate.of(annee, 12, 31));
+        XlsxWriter classeur = new XlsxWriter();
+
+        recapitulatif(classeur, lignes, "Prestations " + annee,
+                LocalDate.of(annee, 1, 1), LocalDate.of(annee, 12, 31));
+        parMois(classeur, lignes, annee);
+        detail(classeur, lignes);
+        return classeur.enOctets();
     }
 
     public String nomDeFichier(YearMonth mois) {
@@ -93,122 +135,6 @@ public class PayrollExportService {
 
     public String nomDeFichier(int annee) {
         return "prestations-" + annee + ".xlsx";
-    }
-
-    // ------------------------------------------------------------ classeur
-
-    private byte[] classeur(List<Club> clubs, LocalDate debut, LocalDate fin,
-                            String titre, Ventilation ventilation) {
-
-        List<Ligne> lignes = lire(clubs, debut, fin);
-        XlsxWriter classeur = new XlsxWriter();
-
-        recapitulatif(classeur, lignes, titre, debut, fin);
-        if (ventilation == Ventilation.MOIS) {
-            parMois(classeur, lignes, debut.getYear());
-        } else {
-            parJour(classeur, lignes);
-        }
-        detail(classeur, lignes);
-
-        return classeur.enOctets();
-    }
-
-    /**
-     * Une colonne par seance du mois, une ligne par moniteur.
-     *
-     * <p>C'est la feuille qu'on pose a cote d'un calendrier : « Matthys, le
-     * 22/10 deux heures trente, le 29/10 deux heures trente ». Les durees y sont
-     * ecrites <strong>en clair</strong> et non en nombre, parce qu'on les lit une
-     * a une plutot qu'on ne les additionne — le total de la ligne, lui, est un
-     * nombre, et c'est lui qu'on multiplie par un taux.</p>
-     *
-     * <p>Seules les dates ou quelque chose a ete saisi font une colonne. Etaler
-     * les trente et un jours du mois donnerait un tableau au quart plein pour un
-     * club qui s'entraine le dimanche.</p>
-     */
-    private void parJour(XlsxWriter classeur, List<Ligne> lignes) {
-        List<LocalDate> dates = lignes.stream()
-                .map(Ligne::date)
-                .distinct()
-                .sorted()
-                .toList();
-
-        int[] largeurs = new int[dates.size() + 4];
-        largeurs[0] = 24;
-        largeurs[1] = 24;
-        for (int i = 0; i < dates.size(); i++) {
-            largeurs[i + 2] = 11;
-        }
-        largeurs[largeurs.length - 2] = 14;
-        largeurs[largeurs.length - 1] = 12;
-
-        XlsxWriter.Feuille feuille = classeur.feuille("Par jour").largeurs(largeurs);
-
-        List<String> colonnes = new ArrayList<>(List.of("Club", "Moniteur"));
-        for (LocalDate date : dates) {
-            colonnes.add(jourCourt(date));
-        }
-        colonnes.add("Temps presté");
-        colonnes.add("En heures");
-        feuille.entete(colonnes.toArray(new String[0]));
-
-        Map<List<String>, Map<LocalDate, Integer>> parMoniteur = new LinkedHashMap<>();
-        Map<List<String>, Ligne> reperes = new LinkedHashMap<>();
-        for (Ligne ligne : lignes) {
-            List<String> cle = cle(ligne);
-            reperes.putIfAbsent(cle, ligne);
-            Map<LocalDate, Integer> jours = parMoniteur.computeIfAbsent(cle, c -> new LinkedHashMap<>());
-            if (ligne.minutes() != null) {
-                jours.merge(ligne.date(), ligne.minutes(), Integer::sum);
-            }
-        }
-
-        for (Map.Entry<List<String>, Map<LocalDate, Integer>> entree : parMoniteur.entrySet()) {
-            Ligne repere = reperes.get(entree.getKey());
-            List<Cell> cellules = new ArrayList<>();
-            cellules.add(Cell.texte(repere.club()));
-            cellules.add(Cell.texte(repere.moniteur()));
-            int total = 0;
-            for (LocalDate date : dates) {
-                Integer minutes = entree.getValue().get(date);
-                total += minutes == null ? 0 : minutes;
-                cellules.add(minutes == null ? Cell.vide() : Cell.texte(duree(minutes)));
-            }
-            cellules.add(Cell.texte(duree(total)));
-            cellules.add(Cell.decimal(enHeures(total)));
-            feuille.ligne(cellules.toArray(new Cell[0]));
-        }
-
-        if (parMoniteur.isEmpty()) {
-            feuille.ligne(Cell.texte("Aucune présence de moniteur sur cette période."));
-            return;
-        }
-
-        // Total par seance : ce que le club a payé ce jour-là, tous moniteurs
-        // confondus. C'est la lecture verticale, et elle vaut la ligne.
-        List<Cell> totaux = new ArrayList<>();
-        totaux.add(Cell.gras("Total"));
-        totaux.add(Cell.vide());
-        int general = 0;
-        for (LocalDate date : dates) {
-            int somme = 0;
-            for (Map<LocalDate, Integer> jours : parMoniteur.values()) {
-                Integer minutes = jours.get(date);
-                somme += minutes == null ? 0 : minutes;
-            }
-            general += somme;
-            totaux.add(somme == 0 ? Cell.vide() : Cell.gras(duree(somme)));
-        }
-        totaux.add(Cell.gras(duree(general)));
-        totaux.add(Cell.decimal(enHeures(general)));
-        feuille.ligne(totaux.toArray(new Cell[0]));
-    }
-
-    /** « dim. 22/10 » : le jour de la semaine évite de compter sur ses doigts. */
-    private static String jourCourt(LocalDate date) {
-        String jour = date.getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.FRENCH);
-        return jour + " " + String.format("%02d/%02d", date.getDayOfMonth(), date.getMonthValue());
     }
 
     /**
@@ -362,9 +288,15 @@ public class PayrollExportService {
             parametres.add(club.getId());
         }
 
+        // L'identite vient de la personne quand il y en a une, et des colonnes
+        // recopiees sur la fiche sinon : une fiche anterieure a V12 n'a pas de
+        // personne rattachee, et elle doit quand meme sortir sur la paie.
         return jdbc.query("""
-                select c.name as club, g.name as groupe, s.session_date as jour,
-                       m.last_name as nom, m.first_name as prenom,
+                select c.id as club_id, c.name as club, g.name as groupe, s.session_date as jour,
+                       m.id as moniteur_id,
+                       coalesce(p.last_name, m.last_name) as nom,
+                       coalesce(p.first_name, m.first_name) as prenom,
+                       p.address as adresse, m.hourly_rate_cents as taux,
                        a.status as statut, a.minutes as minutes, a.reason as motif,
                        r.last_name as par_nom, r.first_name as par_prenom
                   from monitor_attendance a
@@ -372,18 +304,23 @@ public class PayrollExportService {
                   join training_group g on g.id = s.group_id
                   join club c on c.id = g.club_id
                   join monitor m on m.id = a.monitor_id
+                  left join person p on p.id = m.person_id
                   left join monitor r on r.id = a.recorded_by_id
                  where s.session_date >= ? and s.session_date <= ?
                    and c.id in (""" + places + """
                 )
-                 order by c.name, m.last_name, m.first_name, s.session_date, g.name
+                 order by c.name, nom, prenom, s.session_date, g.name
                 """,
                 (rs, index) -> new Ligne(
+                        rs.getObject("club_id") == null ? null : rs.getLong("club_id"),
                         rs.getString("club"),
                         rs.getString("groupe"),
                         rs.getObject("jour", LocalDate.class),
+                        rs.getObject("moniteur_id") == null ? null : rs.getLong("moniteur_id"),
                         rs.getString("nom"),
                         rs.getString("prenom"),
+                        rs.getString("adresse"),
+                        rs.getObject("taux") == null ? null : rs.getInt("taux"),
                         rs.getString("statut"),
                         rs.getObject("minutes") == null ? null : rs.getInt("minutes"),
                         rs.getString("par_nom") == null ? ""

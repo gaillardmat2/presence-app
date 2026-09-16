@@ -56,6 +56,17 @@ public class Person {
     private String email;
 
     /**
+     * L'adresse postale, en une ligne. Elle ne sert pas a joindre quelqu'un —
+     * le telephone et le courriel s'en chargent — mais a le <strong>nommer dans
+     * un contrat</strong> : la convention de volontariat designe ses deux
+     * parties par leur adresse, et c'est la seule raison pour laquelle cette
+     * colonne existe. Facultative : sans elle, la ligne disparait de la
+     * convention plutot que d'y laisser un trou.
+     */
+    @Column(length = 250)
+    private String address;
+
+    /**
      * Cursus suivi et grade. Ils sont ici, sur la personne, et non sur
      * l'inscription : une ceinture appartient a quelqu'un, pas a un dossier. Ce
      * n'est pas une preference d'architecture — c'est ce qui rend verifiable la

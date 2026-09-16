@@ -38,9 +38,13 @@ public final class XlsxWriter {
     /** Le 30 decembre 1899 : l'origine du calendrier d'Excel. Voir en-tete. */
     private static final LocalDate ORIGINE = LocalDate.of(1899, 12, 30);
 
-    /** Index dans {@code cellXfs} de styles.xml. L'ordre y est le meme. */
+    /**
+     * Index dans {@code cellXfs} de styles.xml. L'ordre y est le meme, et les
+     * nouveaux styles s'ajoutent <strong>a la fin</strong> : un index est une
+     * position, et intercaler en decalerait silencieusement d'autres.
+     */
     public enum Style {
-        NORMAL(0), ENTETE(1), DATE(2), DECIMAL(3), GRAS(4);
+        NORMAL(0), ENTETE(1), DATE(2), DECIMAL(3), GRAS(4), EURO(5), TITRE(6), ITALIQUE(7);
 
         final int index;
 
@@ -49,27 +53,45 @@ public final class XlsxWriter {
         }
     }
 
-    /** Une cellule : du texte, ou un nombre, jamais les deux. */
-    public record Cell(String texte, Double nombre, Style style) {
+    /**
+     * Une cellule : du texte, un nombre, ou une formule — jamais deux a la fois.
+     *
+     * <h2>La formule porte aussi sa valeur</h2>
+     * Une cellule de formule s'ecrit avec son resultat en cache. Sans lui, un
+     * tableur qui ouvre le fichier sans recalculer — c'est le cas de plusieurs
+     * visionneuses, et d'un import automatise — n'afficherait que des cases
+     * vides. Le classeur demande par ailleurs un recalcul complet a l'ouverture
+     * (voir {@code fullCalcOnLoad}), de sorte que le cache ne survit jamais a
+     * une modification de la feuille.
+     */
+    public record Cell(String texte, Double nombre, String formule, Style style) {
 
         public static Cell texte(String valeur) {
-            return new Cell(valeur == null ? "" : valeur, null, Style.NORMAL);
+            return new Cell(valeur == null ? "" : valeur, null, null, Style.NORMAL);
+        }
+
+        public static Cell texte(String valeur, Style style) {
+            return new Cell(valeur == null ? "" : valeur, null, null, style);
         }
 
         public static Cell gras(String valeur) {
-            return new Cell(valeur == null ? "" : valeur, null, Style.GRAS);
+            return new Cell(valeur == null ? "" : valeur, null, null, Style.GRAS);
         }
 
         public static Cell entete(String valeur) {
-            return new Cell(valeur == null ? "" : valeur, null, Style.ENTETE);
+            return new Cell(valeur == null ? "" : valeur, null, null, Style.ENTETE);
         }
 
         public static Cell nombre(Number valeur) {
-            return valeur == null ? vide() : new Cell(null, valeur.doubleValue(), Style.NORMAL);
+            return valeur == null ? vide() : new Cell(null, valeur.doubleValue(), null, Style.NORMAL);
         }
 
         public static Cell decimal(Number valeur) {
-            return valeur == null ? vide() : new Cell(null, valeur.doubleValue(), Style.DECIMAL);
+            return valeur == null ? vide() : new Cell(null, valeur.doubleValue(), null, Style.DECIMAL);
+        }
+
+        public static Cell euros(Number valeur) {
+            return valeur == null ? vide() : new Cell(null, valeur.doubleValue(), null, Style.EURO);
         }
 
         public static Cell date(LocalDate valeur) {
@@ -77,11 +99,29 @@ public final class XlsxWriter {
                 return vide();
             }
             return new Cell(null,
-                    (double) java.time.temporal.ChronoUnit.DAYS.between(ORIGINE, valeur), Style.DATE);
+                    (double) java.time.temporal.ChronoUnit.DAYS.between(ORIGINE, valeur), null, Style.DATE);
+        }
+
+        /**
+         * Une formule, sans le signe egal : {@code formule("SUM(B2:B9)", 12.5)}.
+         *
+         * @param expression la formule telle qu'Excel l'attend
+         * @param resultat   ce qu'elle vaut au moment de l'ecriture, ou null
+         */
+        public static Cell formule(String expression, Number resultat, Style style) {
+            if (expression == null || expression.isBlank()) {
+                return vide();
+            }
+            String propre = expression.startsWith("=") ? expression.substring(1) : expression;
+            return new Cell(null, resultat == null ? null : resultat.doubleValue(), propre, style);
+        }
+
+        public static Cell formule(String expression, Number resultat) {
+            return formule(expression, resultat, Style.DECIMAL);
         }
 
         public static Cell vide() {
-            return new Cell("", null, Style.NORMAL);
+            return new Cell("", null, null, Style.NORMAL);
         }
     }
 
@@ -142,11 +182,40 @@ public final class XlsxWriter {
     /**
      * Le nom d'onglet est nettoye ici plutot que refuse : un classeur qui
      * s'ouvre avec un onglet renomme vaut mieux qu'un telechargement en erreur.
+     *
+     * <h2>Et il est rendu unique</h2>
+     * Excel <strong>refuse d'ouvrir</strong> un classeur portant deux onglets
+     * de meme nom. Tant que les feuilles s'appelaient « Detail » ou « Par
+     * jour », la question ne se posait pas ; depuis qu'un onglet porte le nom
+     * d'une personne, deux homonymes dans un meme club suffisent a produire un
+     * fichier illisible. Le second devient « Dupont 2 » — la troncature a
+     * trente et un caracteres est refaite apres coup, pour que le suffixe ne
+     * soit pas lui-meme coupe.
      */
     public Feuille feuille(String nom) {
-        Feuille feuille = new Feuille(nettoyerNom(nom));
+        Feuille feuille = new Feuille(nomDisponible(nettoyerNom(nom)));
         feuilles.add(feuille);
         return feuille;
+    }
+
+    private String nomDisponible(String souhaite) {
+        String candidat = souhaite;
+        int suffixe = 2;
+        while (dejaPris(candidat)) {
+            String marque = " " + suffixe++;
+            int place = Math.min(souhaite.length(), 31 - marque.length());
+            candidat = souhaite.substring(0, Math.max(0, place)).trim() + marque;
+        }
+        return candidat;
+    }
+
+    private boolean dejaPris(String nom) {
+        for (Feuille existante : feuilles) {
+            if (existante.nom.equalsIgnoreCase(nom)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public byte[] enOctets() {
@@ -202,7 +271,14 @@ public final class XlsxWriter {
                     .append("\" sheetId=\"").append(i + 1)
                     .append("\" r:id=\"rId").append(i + 1).append("\"/>");
         }
-        return xml.append("</sheets></workbook>").toString();
+        xml.append("</sheets>");
+        // Recalcul complet a l'ouverture. Les formules sont ecrites avec leur
+        // resultat en cache pour qu'une visionneuse qui ne calcule pas affiche
+        // quand meme quelque chose ; ce drapeau garantit qu'un tableur, lui,
+        // reprend tout a son compte — sans quoi une valeur en cache devenue
+        // fausse se lirait comme la verite.
+        xml.append("<calcPr calcId=\"0\" fullCalcOnLoad=\"1\"/>");
+        return xml.append("</workbook>").toString();
     }
 
     private String workbookRels() {
@@ -225,13 +301,16 @@ public final class XlsxWriter {
     private String styles() {
         return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
                 + "<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">"
-                + "<numFmts count=\"2\">"
+                + "<numFmts count=\"3\">"
                 + "<numFmt numFmtId=\"164\" formatCode=\"dd/mm/yyyy\"/>"
                 + "<numFmt numFmtId=\"165\" formatCode=\"0.00\"/>"
+                + "<numFmt numFmtId=\"166\" formatCode=\"#,##0.00\\ &quot;€&quot;\"/>"
                 + "</numFmts>"
-                + "<fonts count=\"2\">"
+                + "<fonts count=\"4\">"
                 + "<font><sz val=\"11\"/><color theme=\"1\"/><name val=\"Calibri\"/><family val=\"2\"/></font>"
                 + "<font><b/><sz val=\"11\"/><color theme=\"1\"/><name val=\"Calibri\"/><family val=\"2\"/></font>"
+                + "<font><b/><sz val=\"16\"/><color theme=\"1\"/><name val=\"Calibri\"/><family val=\"2\"/></font>"
+                + "<font><i/><sz val=\"11\"/><color theme=\"1\"/><name val=\"Calibri\"/><family val=\"2\"/></font>"
                 + "</fonts>"
                 + "<fills count=\"3\">"
                 + "<fill><patternFill patternType=\"none\"/></fill>"
@@ -240,12 +319,17 @@ public final class XlsxWriter {
                 + "</fills>"
                 + "<borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders>"
                 + "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>"
-                + "<cellXfs count=\"5\">"
+                // L'ordre EST l'enumeration Style : NORMAL, ENTETE, DATE,
+                // DECIMAL, GRAS, EURO, TITRE, ITALIQUE.
+                + "<cellXfs count=\"8\">"
                 + "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>"
                 + "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"2\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\"/>"
                 + "<xf numFmtId=\"164\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\"/>"
                 + "<xf numFmtId=\"165\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\"/>"
                 + "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\"/>"
+                + "<xf numFmtId=\"166\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\"/>"
+                + "<xf numFmtId=\"0\" fontId=\"2\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\"/>"
+                + "<xf numFmtId=\"0\" fontId=\"3\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\"/>"
                 + "</cellXfs>"
                 + "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles>"
                 + "</styleSheet>";
@@ -297,6 +381,15 @@ public final class XlsxWriter {
 
     private void cellule(StringBuilder xml, String reference, Cell cell) {
         int style = cell.style().index;
+        if (cell.formule() != null) {
+            xml.append("<c r=\"").append(reference).append("\" s=\"").append(style).append("\"><f>")
+                    .append(echapper(cell.formule())).append("</f>");
+            if (cell.nombre() != null) {
+                xml.append("<v>").append(nombre(cell.nombre())).append("</v>");
+            }
+            xml.append("</c>");
+            return;
+        }
         if (cell.nombre() != null) {
             xml.append("<c r=\"").append(reference).append("\" s=\"").append(style).append("\"><v>")
                     .append(nombre(cell.nombre())).append("</v></c>");

@@ -66,6 +66,31 @@
                         <label for="phone">Téléphone</label>
                         <input type="tel" id="phone" th:field="*{phone}">
                     </div>
+                    <!--
+                      L'adresse ne sert pas à joindre quelqu'un — le téléphone
+                      et le courriel s'en chargent — mais à le nommer dans sa
+                      convention de volontariat, où les deux parties sont
+                      désignées par leur adresse.
+                    -->
+                    <div class="field full">
+                        <label for="address">Adresse postale</label>
+                        <input type="text" id="address" th:field="*{address}" maxlength="250"
+                               placeholder="rue de l'Église 74, 5590 Ciney">
+                        <span class="hint">
+                            Reprise sur la convention de volontariat. Sans elle, la ligne
+                            disparaît de la convention plutôt que d'y rester vide.
+                        </span>
+                    </div>
+                    <div class="field">
+                        <label for="hourlyRate">Indemnité horaire (EUR)</label>
+                        <input type="text" id="hourlyRate" th:field="*{hourlyRate}"
+                               inputmode="decimal" placeholder="6,50">
+                        <span class="hint">
+                            Le taux de sa convention de volontariat. <strong>Laissé vide</strong>,
+                            la convention sort avec ses heures et sans montant — ce qui se voit,
+                            alors qu'un zéro se lirait comme une décision.
+                        </span>
+                    </div>
                 </div>
 
                 <!--

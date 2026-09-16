@@ -34,6 +34,21 @@ public class MonitorForm {
 
     private String phone;
 
+    /**
+     * L'adresse postale, reprise de la personne. Elle ne sert qu'a nommer le
+     * volontaire dans sa convention — d'ou sa presence sur cette fiche, et
+     * nulle part ailleurs.
+     */
+    private String address;
+
+    /**
+     * L'indemnite horaire de volontariat, saisie en EUROS dans le formulaire et
+     * convertie en centimes a l'enregistrement. Une chaine plutot qu'un nombre,
+     * pour accepter « 6,50 » comme « 6.50 » et pour distinguer un champ vide —
+     * pas de taux — d'un zero, qui serait une decision.
+     */
+    private String hourlyRate;
+
     @NotNull(message = "Le role est obligatoire")
     private Role role = Role.MONITOR;
 
@@ -102,6 +117,9 @@ public class MonitorForm {
         form.setLastName(monitor.getLastName());
         form.setEmail(monitor.getEmail());
         form.setPhone(monitor.getPhone());
+        form.setAddress(monitor.getAddress());
+        form.setHourlyRate(monitor.getHourlyRateCents() == null ? null
+                : fr.clubsportif.presences.domain.Montants.format(monitor.getHourlyRateCents()));
         form.setRole(membership == null ? Role.MONITOR : membership.getRole());
         form.setEnabled(monitor.isEnabled());
         form.setStatsAllGroups(membership != null && membership.isStatsAllGroups());
