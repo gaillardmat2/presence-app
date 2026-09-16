@@ -134,10 +134,30 @@ public class ProfileController {
             return "mon-profil";
         }
 
+        // L'IBAN est verifie AVANT de toucher a l'entite, et l'ordre est tout.
+        // Ce moniteur est une entite managee : la moindre ecriture dessus part
+        // en base au commit de la transaction, meme si l'on rend ensuite le
+        // formulaire en erreur. Valider apres les setters enregistrait donc le
+        // nom, le telephone et jusqu'a l'adresse e-mail — l'identifiant de
+        // connexion — tout en affichant a l'utilisateur que rien n'avait ete
+        // pris. Un enregistrement partiel silencieux, et le pire endroit pour
+        // en avoir un.
+        String compte;
+        try {
+            compte = fr.clubsportif.presences.domain.Iban.propre(form.getPayoutIban());
+        } catch (IllegalArgumentException e) {
+            binding.rejectValue("payoutIban", "format", e.getMessage());
+            model.addAttribute("monitor", monitor);
+            model.addAttribute("events", journal.recent(monitor));
+            model.addAttribute("cibles", monitorService.selfTargets(monitor));
+            return "mon-profil";
+        }
+
         monitor.setFirstName(form.getFirstName().trim());
         monitor.setLastName(form.getLastName().trim());
         monitor.setEmail(email);
         monitor.setPhone(blankToNull(form.getPhone()));
+        monitor.setPayoutIban(compte);
         monitorRepository.save(monitor);
         journal.recordOwn(monitor, "Vous avez modifie vos coordonnees.");
 
@@ -194,6 +214,7 @@ public class ProfileController {
         form.setLastName(monitor.getLastName());
         form.setEmail(monitor.getEmail());
         form.setPhone(monitor.getPhone());
+        form.setPayoutIban(monitor.getPayoutIban());
         return form;
     }
 

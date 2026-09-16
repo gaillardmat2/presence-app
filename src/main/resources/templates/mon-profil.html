@@ -109,6 +109,24 @@
                         <span class="field-error" th:if="${#fields.hasErrors('phone')}"
                               th:errors="*{phone}"></span>
                     </div>
+                    <!--
+                      Le compte de versement. C'est le seul champ de cette fiche
+                      que la personne est vraiment la mieux placée pour tenir à
+                      jour : c'est son compte, elle est la première à savoir
+                      qu'il change.
+                    -->
+                    <div class="field full">
+                        <label for="payoutIban">Compte pour mon indemnité de volontariat</label>
+                        <input type="text" id="payoutIban" th:field="*{payoutIban}"
+                               placeholder="BE68 5390 0754 7034">
+                        <span class="hint">
+                            C'est sur ce compte que le club verse l'indemnité de votre convention
+                            de volontariat. Il est <strong>chiffré</strong> dans la base de
+                            données. Un gérant de club peut aussi le corriger depuis votre fiche.
+                        </span>
+                        <span class="field-error" th:if="${#fields.hasErrors('payoutIban')}"
+                              th:errors="*{payoutIban}"></span>
+                    </div>
                 </div>
             </div>
         </div>

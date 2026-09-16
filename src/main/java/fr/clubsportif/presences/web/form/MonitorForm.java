@@ -49,6 +49,14 @@ public class MonitorForm {
      */
     private String hourlyRate;
 
+    /**
+     * Le compte sur lequel l'indemnite est versee. Contrairement a l'indemnite
+     * elle-meme, il n'est pas reserve aux gerants : la personne le modifie
+     * aussi depuis son profil. Ici, c'est pour celui qui ne s'y retrouve pas
+     * seul.
+     */
+    private String payoutIban;
+
     @NotNull(message = "Le role est obligatoire")
     private Role role = Role.MONITOR;
 
@@ -120,6 +128,7 @@ public class MonitorForm {
         form.setAddress(monitor.getAddress());
         form.setHourlyRate(monitor.getHourlyRateCents() == null ? null
                 : fr.clubsportif.presences.domain.Montants.format(monitor.getHourlyRateCents()));
+        form.setPayoutIban(monitor.getPayoutIban());
         form.setRole(membership == null ? Role.MONITOR : membership.getRole());
         form.setEnabled(monitor.isEnabled());
         form.setStatsAllGroups(membership != null && membership.isStatsAllGroups());

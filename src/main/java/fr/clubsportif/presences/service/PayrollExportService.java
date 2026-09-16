@@ -49,7 +49,8 @@ public class PayrollExportService {
 
     /** Une ligne de presence, telle qu'elle sort de la base. */
     private record Ligne(Long clubId, String club, String groupe, LocalDate date,
-                         Long moniteurId, String nom, String prenom, String adresse, Integer tauxCents,
+                         Long moniteurId, String nom, String prenom, String adresse,
+                         Integer tauxCents, String compteVersement,
                          String statut, Integer minutes, String encodePar, String motif) {
 
         String moniteur() {
@@ -97,7 +98,7 @@ public class PayrollExportService {
                 if (club.getId().equals(ligne.clubId()) && ligne.minutes() != null && ligne.minutes() > 0) {
                     prestations.add(new ConventionVolontariatService.Prestation(
                             ligne.moniteurId(), ligne.nom(), ligne.prenom(), ligne.adresse(),
-                            ligne.tauxCents(), ligne.date(), ligne.minutes()));
+                            ligne.tauxCents(), ligne.compteVersement(), ligne.date(), ligne.minutes()));
                 }
             }
             conventions.ecrire(classeur, club, mois, prestations);
@@ -296,7 +297,8 @@ public class PayrollExportService {
                        m.id as moniteur_id,
                        coalesce(p.last_name, m.last_name) as nom,
                        coalesce(p.first_name, m.first_name) as prenom,
-                       p.address as adresse, m.hourly_rate_cents as taux,
+                       p.address as adresse,
+                       m.hourly_rate_enc as taux, m.payout_iban_enc as compte,
                        a.status as statut, a.minutes as minutes, a.reason as motif,
                        r.last_name as par_nom, r.first_name as par_prenom
                   from monitor_attendance a
@@ -320,7 +322,12 @@ public class PayrollExportService {
                         rs.getString("nom"),
                         rs.getString("prenom"),
                         rs.getString("adresse"),
-                        rs.getObject("taux") == null ? null : rs.getInt("taux"),
+                        // Ces deux colonnes sont chiffrees : la requete les lit
+                        // brutes, et on les ouvre ici. Une valeur ecrite avant
+                        // le chiffrement traverse Coffre.dechiffrer() telle
+                        // quelle, ce qui rend la reprise non bloquante.
+                        tauxEnCentimes(rs.getString("taux")),
+                        fr.clubsportif.presences.security.Coffre.dechiffrer(rs.getString("compte")),
                         rs.getString("statut"),
                         rs.getObject("minutes") == null ? null : rs.getInt("minutes"),
                         rs.getString("par_nom") == null ? ""
@@ -330,6 +337,23 @@ public class PayrollExportService {
     }
 
     // -------------------------------------------------------------- libelles
+
+    /**
+     * Le taux, tel qu'il sort d'une colonne chiffree. Une valeur illisible rend
+     * null plutot que de faire tomber tout l'export : une convention sans
+     * montant se voit et se corrige, un telechargement en erreur ne dit rien.
+     */
+    private static Integer tauxEnCentimes(String stocke) {
+        if (stocke == null || stocke.isBlank()) {
+            return null;
+        }
+        try {
+            return Integer.valueOf(
+                    fr.clubsportif.presences.security.Coffre.dechiffrer(stocke).trim());
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
 
     /** « 1 h 30 », « 45 min », vide si rien. Le meme rendu que dans l'appel. */
     static String duree(int minutes) {

@@ -89,6 +89,18 @@
                             Le taux de sa convention de volontariat. <strong>Laissé vide</strong>,
                             la convention sort avec ses heures et sans montant — ce qui se voit,
                             alors qu'un zéro se lirait comme une décision.
+                            <strong>Chiffrée</strong> dans la base.
+                        </span>
+                    </div>
+                    <div class="field">
+                        <label for="payoutIban">Compte pour son indemnité</label>
+                        <input type="text" id="payoutIban" th:field="*{payoutIban}"
+                               placeholder="BE68 5390 0754 7034">
+                        <span class="hint">
+                            Le compte du <strong>volontaire</strong>, où le club verse son
+                            indemnité — à ne pas confondre avec celui de l'association. Il le
+                            modifie lui-même depuis son profil ; ce champ est là pour celui qui
+                            ne s'y retrouve pas seul. <strong>Chiffré</strong> dans la base.
                         </span>
                     </div>
                 </div>

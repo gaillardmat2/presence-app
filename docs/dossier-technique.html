@@ -1947,6 +1947,87 @@
         </p>
       </section>
 
+      <section>
+        <h2 class="section">Le chiffrement des données sensibles</h2>
+        <p class="section-note">Deux colonnes chiffrées, et une distinction qu'il faut tenir.</p>
+
+        <div class="callout attention">
+          <span class="label">Chiffrer n'est pas hacher, et les mots de passe restent hachés</span>
+          <p>La demande initiale incluait les mots de passe. Ils ne sont pas chiffrés, et ne le
+          seront pas : ils sont <strong>hachés en BCrypt</strong>, ce qui est une garantie plus
+          forte et non plus faible. Un hachage ne se défait pas — même avec le code, la base et
+          toutes les clés, personne ne remonte au mot de passe ; on peut seulement vérifier qu'une
+          proposition y correspond. Un chiffrement, lui, se défait par construction, puisqu'il faut
+          bien relire la donnée. Chiffrer les mots de passe reviendrait donc à rendre récupérable ce
+          qui ne l'est pas aujourd'hui, et à faire de la clé le point unique de rupture de tous les
+          comptes — dont beaucoup réutilisent le même mot de passe ailleurs.</p>
+          <p>La réciproque vaut aussi, et c'est ce qui a écarté BCrypt pour le reste : un IBAN doit
+          être réaffiché sur une fiche et imprimé sur une convention, une indemnité doit être
+          multipliée par des heures. Ces valeurs-là <em>doivent</em> se relire, donc un hachage est
+          techniquement impossible. Les deux mécanismes ne s'opposent pas : ils ne répondent pas à
+          la même question, et le choix se fait sur « ai-je besoin de relire ».</p>
+        </div>
+
+        <p>
+          Deux colonnes sont chiffrées (<code>V37</code>) : l'<strong>IBAN de versement</strong> du
+          moniteur et son <strong>indemnité horaire</strong>. Le périmètre s'arrête là, et c'est
+          délibéré. Les e-mails ont été écartés parce que l'adresse est l'identifiant de connexion,
+          cherché par <code>findByEmailIgnoreCase</code> : la chiffrer imposerait une colonne
+          d'index aveugle et une intervention sur le chemin d'authentification, pour un gain
+          discutable — une adresse se retrouve de toute façon dans les journaux d'envoi.
+        </p>
+        <p>
+          <code>Coffre</code> fait de l'<strong>AES-256-GCM</strong>. Le mode GCM est
+          <em>authentifié</em> : il chiffre et signe en même temps, si bien qu'une valeur altérée en
+          base ne se déchiffre pas en un autre IBAN plausible — elle lève. Sur un numéro de compte,
+          c'est exactement le scénario à empêcher. Chaque chiffrement tire un vecteur
+          d'initialisation neuf, sans quoi deux moniteurs au même taux porteraient la même valeur en
+          base et il suffirait de comparer les lignes pour savoir qui gagne autant que qui. Le
+          format stocké est <code>v1:&lt;base64(iv + chiffré)&gt;</code> : la marque permet de
+          reconnaître une valeur restée en clair, et de faire évoluer le format un jour sans deviner
+          ce qu'on lit.
+        </p>
+        <p>
+          Deux <code>AttributeConverter</code> JPA rendent le chiffrement invisible : le code lit et
+          écrit un IBAN ou des centimes, la colonne contient <code>v1:…</code>. Aucun appelant n'a à
+          y penser, donc aucun ne peut l'oublier. Conséquence à connaître : la colonne de
+          l'indemnité est du <strong>texte</strong>, on ne peut donc plus trier ni filtrer dessus en
+          SQL. C'est acceptable ici — aucune requête ne le faisait, tous les totaux sont calculés en
+          Java — et ce serait rédhibitoire sur une colonne qu'on agrège.
+        </p>
+        <div class="callout attention">
+          <span class="label">Perdre la clé, c'est perdre les données</span>
+          <p>Il n'y a pas de récupération : ni par l'application, ni par une sauvegarde, ni par
+          personne. La clé vit dans <code>APP_CRYPTO_KEY</code> (<code>sync: false</code> dans
+          <code>render.yaml</code>, donc jamais dans le dépôt) et doit être conservée ailleurs qu'à
+          ce seul endroit. En production, son absence <strong>empêche le démarrage</strong> : le
+          repli tentant — « pas de clé, on écrit en clair » — laisserait tout fonctionner pendant
+          que des IBAN s'accumuleraient en clair dans une base qu'on croit chiffrée. Un démarrage
+          qui échoue se corrige en deux minutes ; une base à moitié chiffrée se découvre des mois
+          plus tard.</p>
+        </div>
+
+        <h3>Une reprise à usage unique, et pourquoi ce n'est pas une migration</h3>
+        <p>
+          Les indemnités déjà saisies étaient en clair. Les chiffrer demande la clé, qui vit dans
+          l'application et non dans la base : aucun SQL ne sait produire un AES-GCM à partir d'une
+          variable d'environnement. Et une migration Flyway ne pouvait pas convenir pour une autre
+          raison — <strong>une migration supprimée du projet fait échouer la validation</strong> au
+          démarrage suivant, Flyway comparant ce qu'il a appliqué à ce qu'il trouve. Une reprise
+          qu'on veut pouvoir effacer ne peut donc pas en être une.
+        </p>
+        <p>
+          <code>RepriseChiffrement</code> est donc un <code>ApplicationRunner</code>, protégé par
+          deux verrous qui ne font pas double emploi. Un <strong>drapeau en base</strong>
+          (<code>system_setting</code>), écrit <em>dans la même transaction</em> que les mises à
+          jour : si l'application redémarre au milieu, soit tout a été écrit et le drapeau avec,
+          soit rien ne l'a été — jamais un demi-chiffrement. Et la <strong>suppression du
+          fichier</strong> au commit suivant, le drapeau survivant à cette suppression de sorte
+          qu'un retour en arrière malencontreux ne rejouerait rien. La reprise vide au passage la
+          colonne d'origine : la laisser pleine annulerait tout le bénéfice de l'opération.
+        </p>
+      </section>
+
       <section id="securite">
         <h2 class="section">Le module Sondages</h2>
         <p class="section-note">Un formulaire, un lien, des réponses. Trois décisions le structurent.</p>

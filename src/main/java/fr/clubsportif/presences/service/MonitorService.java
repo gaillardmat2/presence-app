@@ -502,6 +502,17 @@ public class MonitorService {
         // decide, et elle tient meme si le formulaire est envoye a la main.
         monitor.setHourlyRateCents(tauxEnCentimes(form.getHourlyRate()));
 
+        // Le compte de versement, lui, n'est pas reserve aux gerants : la
+        // personne le modifie aussi depuis son profil. Il passe par le meme
+        // controle de forme partout — un compte accepte sur un ecran et refuse
+        // sur l'autre serait une difference que rien n'expliquerait.
+        try {
+            monitor.setPayoutIban(fr.clubsportif.presences.domain.Iban.propre(form.getPayoutIban()));
+        } catch (IllegalArgumentException e) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, e.getMessage());
+        }
+
         // L'adresse vit sur la personne, et la personne n'existe pas encore a
         // la creation : on la pose donc APRES ensureFor(), plus bas.
 

@@ -240,16 +240,18 @@ public class ClubService {
     }
 
     /** Un IBAN sans separateurs, en majuscules ; null s'il n'en a pas la forme. */
+    /**
+     * La forme de l'IBAN est verifiee par {@link fr.clubsportif.presences.domain.Iban},
+     * partage avec les deux autres ecrans qui en saisissent un. Le refus est
+     * traduit ici en 400 : c'est la couche web qui sait quoi faire d'un refus,
+     * le domaine se contente de dire non.
+     */
     private String ibanPropre(String valeur) {
-        if (valeur == null || valeur.isBlank()) {
-            return null;
+        try {
+            return fr.clubsportif.presences.domain.Iban.propre(valeur);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
         }
-        String propre = valeur.replaceAll("[^A-Za-z0-9]", "").toUpperCase(java.util.Locale.ROOT);
-        if (!propre.matches("[A-Z]{2}\\d{2}[A-Z0-9]{10,30}")) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Ce numero de compte n'a pas la forme d'un IBAN. Exemple : BE68 5390 0754 7034.");
-        }
-        return propre;
     }
 
     /** Les lignes non vides, telles quelles, ou null si le champ ne dit rien. */

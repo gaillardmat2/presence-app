@@ -48,7 +48,7 @@ public class ConventionVolontariatService {
 
     /** Une prestation, telle que le classeur en a besoin. */
     public record Prestation(Long moniteurId, String nom, String prenom, String adresse,
-                             Integer tauxCents, LocalDate date, int minutes) {
+                             Integer tauxCents, String compteVersement, LocalDate date, int minutes) {
 
         String nomComplet() {
             String n = nom == null ? "" : nom.trim();
@@ -59,7 +59,7 @@ public class ConventionVolontariatService {
 
     /** Ce qu'on retient d'un volontaire, une fois ses prestations regroupees. */
     private record Volontaire(Long id, String nom, String prenom, String adresse, Integer tauxCents,
-                              Map<LocalDate, Integer> minutesParJour) {
+                              String compteVersement, Map<LocalDate, Integer> minutesParJour) {
 
         int minutesTotales() {
             int total = 0;
@@ -112,7 +112,7 @@ public class ConventionVolontariatService {
         for (Prestation p : prestations) {
             Volontaire volontaire = parMoniteur.computeIfAbsent(p.moniteurId(), id ->
                     new Volontaire(id, p.nom(), p.prenom(), p.adresse(), p.tauxCents(),
-                            new LinkedHashMap<>()));
+                            p.compteVersement(), new LinkedHashMap<>()));
             if (p.minutes() > 0) {
                 volontaire.minutesParJour().merge(p.date(), p.minutes(), Integer::sum);
             }
@@ -481,10 +481,14 @@ public class ConventionVolontariatService {
         f.ligne(Cell.texte("et est conscient des conséquences pénales en cas d'infraction."));
         f.ligneVide();
 
-        if (nonVide(club.getIban())) {
+        // Les deux comptes, nommes. Celui de l'organisation dit d'ou part
+        // l'argent, celui du volontaire ou il arrive : les confondre sur un
+        // document qui engage les deux parties serait la pire des economies.
+        if (nonVide(club.getIban()) || nonVide(volontaire.compteVersement())) {
             f.ligne(Cell.gras("Divers"));
             f.ligneVide();
             champ(f, "Compte de l'organisation", club.getIban());
+            champ(f, "Compte du volontaire", volontaire.compteVersement());
             f.ligneVide();
         }
 

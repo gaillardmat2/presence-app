@@ -30,4 +30,12 @@ public class ProfileForm {
 
     @Size(max = 40, message = "Le numero de telephone est trop long")
     private String phone;
+
+    /**
+     * Le compte sur lequel son indemnite de volontariat est versee. Le seul
+     * champ de cette fiche que la personne est vraiment la mieux placee pour
+     * tenir a jour : c'est son compte, elle est la premiere a savoir qu'il
+     * change.
+     */
+    private String payoutIban;
 }

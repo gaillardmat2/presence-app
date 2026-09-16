@@ -20,6 +20,23 @@ services:
       - key: SPRING_PROFILES_ACTIVE
         value: prod
 
+      # La cle de chiffrement des donnees sensibles (IBAN de versement,
+      # indemnite horaire). AES-256 : 32 octets encodes en base64.
+      #
+      #   openssl rand -base64 32
+      #
+      # « sync: false » veut dire que Render ne la genere pas et ne la met pas
+      # dans ce fichier : elle se saisit UNE FOIS dans le tableau de bord, et
+      # n'apparait jamais dans le depot. Sans elle, l'application refuse de
+      # demarrer en production — c'est voulu : un repli silencieux ecrirait des
+      # IBAN en clair dans une base qu'on croirait chiffree.
+      #
+      # A CONSERVER AILLEURS QUE SUR RENDER. Perdue, les donnees chiffrees sont
+      # definitivement illisibles, y compris dans les sauvegardes. La changer
+      # rend illisible tout ce qui a ete ecrit avec l'ancienne.
+      - key: APP_CRYPTO_KEY
+        sync: false
+
       # Base PostgreSQL geree par Render (bloc databases ci-dessous).
       - key: DB_HOST
         fromDatabase:

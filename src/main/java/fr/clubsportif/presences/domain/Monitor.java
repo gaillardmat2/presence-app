@@ -222,9 +222,34 @@ public class Monitor {
      * seul taux. Le porter sur l'appartenance serait plus juste, mais
      * demanderait de le saisir club par club pour un cas qui ne s'est pas
      * presente. Le jour ou il se presentera, la colonne demenage.</p>
+     *
+     * <p><strong>Chiffree en base</strong> (<code>V37</code>) : la colonne est
+     * du texte et contient « v1:… ». Le type Java, lui, ne change pas — le
+     * reste du code manipule des centimes sans savoir que la valeur est
+     * chiffree. Consequence a connaitre : plus de tri ni de filtre SQL sur ce
+     * montant.</p>
      */
-    @Column(name = "hourly_rate_cents")
+    @Convert(converter = fr.clubsportif.presences.security.MontantChiffreConverter.class)
+    @Column(name = "hourly_rate_enc", length = 512)
     private Integer hourlyRateCents;
+
+    /**
+     * Le compte sur lequel l'indemnite de volontariat est versee.
+     *
+     * <h2>Celui du volontaire, pas celui du club</h2>
+     * A ne pas confondre avec {@code Club.iban}, qui est le compte de
+     * l'association. Celui-ci est la <strong>destination</strong> du virement,
+     * et il appartient a la personne : elle est donc la mieux placee pour le
+     * tenir a jour, et peut le faire elle-meme depuis son profil. Un gerant de
+     * club ou un administrateur systeme le peut aussi, depuis sa fiche — pour
+     * celui qui ne s'y retrouve pas seul.
+     *
+     * <p><strong>Chiffre en base</strong> : c'est la donnee dont la fuite
+     * ferait le plus de degats parmi celles que cette application detient.</p>
+     */
+    @Convert(converter = fr.clubsportif.presences.security.ChiffreConverter.class)
+    @Column(name = "payout_iban_enc", length = 512)
+    private String payoutIban;
 
     /** Null tant que le moniteur n'a pas suivi son lien d'inscription. */
     @Column(name = "password_hash", length = 100)
