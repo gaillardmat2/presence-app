@@ -9,6 +9,7 @@ python3 outils/verif-annotations.py   # sort en erreur si un problème est trouv
 python3 outils/verif-marqueurs.py     # un marqueur JS posé par th:attr
 python3 outils/verif-fragments.py     # th:replace + th:if sur la même balise
 python3 outils/verif-sauvegarde.py    # une table oubliée dans les sauvegardes
+python3 outils/verif-thymeleaf.py     # th:with lu par th:if sur la même balise
 python3 outils/verif-booleens.py      # liste, à relire
 python3 outils/verif-suppression.py <NomDeMethode>   # avant de supprimer
 ```
@@ -156,3 +157,40 @@ et le nom par défaut d'une entité qui n'en déclare pas — à celles que
 justificatives, sauvegardes elles-mêmes) sont écrites dans le script **avec leur
 raison** : une table absente de la liste et absente des exclusions est un oubli,
 pas un choix.
+
+
+## verif-thymeleaf.py
+
+```
+python3 outils/verif-thymeleaf.py   # sort en erreur si un cas est trouvé
+```
+
+Thymeleaf applique ses attributs par **précédence**, pas dans l'ordre où ils
+sont écrits. `th:if` vaut 300, `th:with` vaut 600 : sur une même balise, la
+condition s'évalue donc **avant** que la variable n'existe.
+
+```html
+<!-- faux : « horaire » vaut null au moment du th:if -->
+<span th:with="horaire=${groupe.horaireLabelDe(date.dayOfWeek)}"
+      th:if="${!horaire.isEmpty()}" th:text="${horaire}"></span>
+
+<!-- juste : th:with monte d'un cran -->
+<th:block th:with="horaire=${groupe.horaireLabelDe(date.dayOfWeek)}">
+  <span th:if="${!horaire.isEmpty()}" th:text="${horaire}"></span>
+</th:block>
+```
+
+Ce qui rend le défaut coûteux, c'est le moment où il se produit. L'erreur
+survient pendant l'**écriture** de la page, alors que l'en-tête `200 OK` est
+déjà parti au navigateur. Le serveur ne peut plus le corriger en 500 : il
+bascule sur la page d'erreur, qui lit un statut resté à 200. L'utilisateur voit
+« erreur 200 » — un code de succès sur un écran d'erreur — et rien dans ce
+message ne désigne la balise fautive.
+
+C'est arrivé le 17 septembre sur la feuille d'appel, et la même ligne avait été
+recopiée sur la fiche de cours : deux écrans morts, un message qui ne voulait
+rien dire. Le script lit chaque balise ouvrante des gabarits et signale une
+variable déclarée par `th:with` puis citée par `th:if`, `th:unless`, `th:each`,
+`th:switch`, `th:case` ou `th:object` — les six attributs dont la précédence est
+inférieure à 600. Les attributs de rendu (`th:text`, `th:href`, `th:value`…)
+s'appliquent après, eux ne posent pas de problème.

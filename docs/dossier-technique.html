@@ -2031,6 +2031,17 @@
           qu'un retour en arrière malencontreux ne rejouerait rien. La reprise vide au passage la
           colonne d'origine : la laisser pleine annulerait tout le bénéfice de l'opération.
         </p>
+        <div class="callout">
+          <span class="label">C'est fait, et le fichier n'est plus là</span>
+          <p>La reprise s'est exécutée au premier démarrage suivant la mise en service de
+          <code>APP_CRYPTO_KEY</code>, et <code>config/RepriseChiffrement.java</code> a été retiré du
+          projet. Le drapeau <code>reprise.chiffrement.v37</code> reste en base : c'est lui, et non
+          l'absence du fichier, qui garantit qu'un retour en arrière ne rejouerait rien.</p>
+          <p>Ce fichier <strong>ne doit pas être remis</strong> dans le projet, sauf demande
+          explicite. La colonne <code>monitor.hourly_rate_cents</code>, vidée par la reprise, est
+          conservée par <code>V37</code> pour que les sauvegardes antérieures se restaurent : elle
+          partira au nettoyage, pas avant.</p>
+        </div>
       </section>
 
       <section id="securite">
