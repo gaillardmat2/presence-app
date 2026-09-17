@@ -19,8 +19,19 @@
                 <!-- L'horaire complet, et celui de CE jour-là : un groupe peut
                      s'entraîner le mardi de 18h30 à 20h et le dimanche de 10h à
                      11h30. La feuille du dimanche annonçait 18h30. -->
-                <span th:with="horaire=${sheet.group.horaireLabelDe(date.dayOfWeek)}"
-                      th:if="${!horaire.isEmpty()}" th:text="| · ${horaire}|"></span>
+                <!--
+                  th:with sur le bloc englobant, th:if sur la balise interieure, et
+                  ce n'est pas une preference d'ecriture. Thymeleaf applique ses
+                  attributs par PRECEDENCE, pas dans l'ordre ou ils sont ecrits :
+                  th:if vaut 300, th:with vaut 600. Sur une meme balise, la
+                  condition s'evalue donc AVANT que la variable n'existe, et
+                  « horaire » y vaut null — l'appel de .isEmpty() partait en
+                  erreur au moment du rendu.
+                -->
+                <th:block th:with="horaire=${sheet.group.horaireLabelDe(date.dayOfWeek)}">
+                    <span th:if="${horaire != null and !horaire.isEmpty()}"
+                          th:text="| · ${horaire}|"></span>
+                </th:block>
                 <span th:if="${sheet.group.location != null}" th:text="| · ${sheet.group.location}|"></span>
             </div>
             <!--

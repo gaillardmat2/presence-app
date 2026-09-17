@@ -14,8 +14,12 @@
             <div class="overline" th:text="${seance.group.name}">Groupe</div>
             <h1 th:text="${dateLibelle}">Dimanche 4 octobre 2026</h1>
             <div class="subtitle">
-                <span th:with="horaire=${seance.group.horaireLabelDe(seance.date.dayOfWeek)}"
-                      th:if="${!horaire.isEmpty()}" th:text="|${horaire} · |"></span>
+                <!-- th:with (600) s'applique apres th:if (300) : la condition doit
+                     vivre sur une balise interieure. Voir appel.html. -->
+                <th:block th:with="horaire=${seance.group.horaireLabelDe(seance.date.dayOfWeek)}">
+                    <span th:if="${horaire != null and !horaire.isEmpty()}"
+                          th:text="|${horaire} · |"></span>
+                </th:block>
                 <span th:if="${seance.attaque != null}">Attaque du jour :
                     <strong th:text="${seance.attaque.nom}">Saisie de poignet</strong></span>
             </div>
