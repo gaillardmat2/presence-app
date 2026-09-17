@@ -89,6 +89,34 @@ public class SessionCalendar {
     }
 
     /**
+     * Toutes les dates de cours d'un groupe entre deux bornes, incluses.
+     *
+     * <h2>Pourquoi une methode de plus</h2>
+     * Les autres comptent des seances ; celle-ci couvre une periode. La
+     * difference n'est pas cosmetique : « generer les cours jusqu'a la fin de la
+     * saison » ne sait pas combien de seances cela represente, et le deviner par
+     * un {@code count} majore puis filtrer donnerait un resultat tronque le jour
+     * ou un groupe passe a trois jours par semaine.
+     *
+     * <p>La borne de securite reste {@link #HORIZON} jours parcourus : une
+     * periode absurde rend une liste courte plutot que de tourner longtemps.</p>
+     */
+    public List<LocalDate> entre(TrainingGroup group, LocalDate debut, LocalDate fin) {
+        List<LocalDate> dates = new ArrayList<>();
+        if (group == null || debut == null || fin == null || fin.isBefore(debut)) {
+            return dates;
+        }
+        LocalDate curseur = debut;
+        for (int i = 0; i < HORIZON && !curseur.isAfter(fin); i++) {
+            if (group.trainsOn(curseur.getDayOfWeek())) {
+                dates.add(curseur);
+            }
+            curseur = curseur.plusDays(1);
+        }
+        return dates;
+    }
+
+    /**
      * Les seances a venir sur les jours ou <em>ce moniteur</em> encadre. Un
      * moniteur du mardi n'a rien a declarer pour un dimanche : lui proposer la
      * date reviendrait a lui demander une reponse qui n'existe pas.

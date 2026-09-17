@@ -65,6 +65,9 @@ public class MonitorForm {
     /** Acces aux statistiques de tous les groupes, sans droits d'administration. */
     private boolean statsAllGroups = false;
 
+    /** Acces au module Cours : consulter le programme et ecrire un retour. */
+    private boolean moduleCours = false;
+
     /** Envoyer le lien d'inscription juste apres la creation. */
     private boolean sendInvitation = true;
 
@@ -132,6 +135,7 @@ public class MonitorForm {
         form.setRole(membership == null ? Role.MONITOR : membership.getRole());
         form.setEnabled(monitor.isEnabled());
         form.setStatsAllGroups(membership != null && membership.isStatsAllGroups());
+        form.setModuleCours(membership != null && membership.isModuleCours());
         form.setSendInvitation(false);
 
         // Les jours ou cette personne encadre dans ce club-ci. L'appartenance

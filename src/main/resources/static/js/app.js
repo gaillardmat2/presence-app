@@ -346,6 +346,45 @@
 
     equiperPlafondJours();
 
+    // ------------------------- les horaires propres a un jour
+    //
+    // La fiche groupe rend une ligne d'horaire par jour de la semaine, et le
+    // serveur ne retient que celles des jours coches. Sans JavaScript, les sept
+    // lignes restent visibles : c'est un peu long mais parfaitement utilisable,
+    // et rien ne s'ecrit de travers. Avec, on ne montre que les jours du groupe.
+    //
+    // Le marqueur est un attribut FIXE et les valeurs vivent ailleurs : un
+    // attribut qui sert de marqueur et porte en meme temps une valeur posee par
+    // Thymeleaf disparait des que cette valeur est nulle, et la fonction cesse
+    // de s'activer en silence. La lecon a deja coute une fonctionnalite entiere.
+    function equiperHorairesParJour() {
+        document.querySelectorAll('[data-horaires-jours]').forEach(function (bloc) {
+            var lignes = bloc.querySelectorAll('[data-jour-horaire]');
+            if (!lignes.length) {
+                return;
+            }
+            // Les cases a cocher vivent dans le bloc voisin, pas dans celui-ci.
+            var cases = document.querySelectorAll('.jours-choix input[type=checkbox][name=days]');
+            if (!cases.length) {
+                return;
+            }
+
+            var ajuster = function () {
+                var choisis = {};
+                cases.forEach(function (c) { if (c.checked) { choisis[c.value] = true; } });
+                lignes.forEach(function (ligne) {
+                    var visible = !!choisis[ligne.getAttribute('data-jour-nom')];
+                    ligne.classList.toggle('jour-horaire-masque', !visible);
+                });
+            };
+
+            cases.forEach(function (c) { c.addEventListener('change', ajuster); });
+            ajuster();
+        });
+    }
+
+    equiperHorairesParJour();
+
     // ------------------------------- la ligne du plan comptable
     //
     // Les huit rubriques du modele belge sont imposees, et trop larges pour

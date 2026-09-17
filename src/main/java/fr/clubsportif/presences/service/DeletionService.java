@@ -324,6 +324,16 @@ public class DeletionService {
                 // deux tiennent au club par leur cle etrangere.
                 "delete from opening_balance",
                 "delete from fee_rate",
+                // Le module Cours, enfants d'abord. Aucune de ces tables n'a de
+                // cascade vers club, training_group ou monitor : sans ces six
+                // lignes, la remise a zero tombait en 403 des qu'un seul cours
+                // avait ete genere, et le message n'expliquait rien.
+                "delete from cours_ligne",
+                "delete from cours_seance",
+                "delete from cours_technique_cle",
+                "delete from cours_technique",
+                "delete from cours_cle_finale",
+                "delete from cours_attaque",
                 "delete from training_session",
                 // Avant les eleves : la cascade suffirait, mais elle rendrait la
                 // liste incomplete a la lecture, et c'est cette liste qu'on
@@ -336,6 +346,9 @@ public class DeletionService {
                 // longue.
                 "delete from monitor_extra_group",
                 "delete from club_membership",
+                // La cascade de V39 suffirait, mais c'est cette liste qu'on relit
+                // pour savoir ce que la remise a zero efface.
+                "delete from training_group_horaire",
                 "delete from training_group",
                 "delete from invitation_token",
                 "delete from password_reset_token",

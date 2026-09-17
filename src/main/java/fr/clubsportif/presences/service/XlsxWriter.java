@@ -44,7 +44,9 @@ public final class XlsxWriter {
      * position, et intercaler en decalerait silencieusement d'autres.
      */
     public enum Style {
-        NORMAL(0), ENTETE(1), DATE(2), DECIMAL(3), GRAS(4), EURO(5), TITRE(6), ITALIQUE(7);
+        NORMAL(0), ENTETE(1), DATE(2), DECIMAL(3), GRAS(4), EURO(5), TITRE(6), ITALIQUE(7),
+        /** Gras <em>et</em> deux decimales : un total d'heures sous une colonne d'heures. */
+        DECIMAL_GRAS(8);
 
         final int index;
 
@@ -321,7 +323,7 @@ public final class XlsxWriter {
                 + "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>"
                 // L'ordre EST l'enumeration Style : NORMAL, ENTETE, DATE,
                 // DECIMAL, GRAS, EURO, TITRE, ITALIQUE.
-                + "<cellXfs count=\"8\">"
+                + "<cellXfs count=\"9\">"
                 + "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>"
                 + "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"2\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\"/>"
                 + "<xf numFmtId=\"164\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\"/>"
@@ -330,6 +332,8 @@ public final class XlsxWriter {
                 + "<xf numFmtId=\"166\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\"/>"
                 + "<xf numFmtId=\"0\" fontId=\"2\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\"/>"
                 + "<xf numFmtId=\"0\" fontId=\"3\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\"/>"
+                + "<xf numFmtId=\"165\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\""
+                + " applyNumberFormat=\"1\" applyFont=\"1\"/>"
                 + "</cellXfs>"
                 + "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles>"
                 + "</styleSheet>";

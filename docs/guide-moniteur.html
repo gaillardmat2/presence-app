@@ -647,6 +647,8 @@
         <li><a href="#admin">L'administration</a></li>
         <li><a href="#sondages">Les sondages</a></li>
         <li><a href="#comptabilite">La comptabilit&eacute;</a></li>
+        <li><a href="#horaires">Les horaires d&rsquo;un groupe</a></li>
+        <li><a href="#cours">Les cours</a></li>
         <li><a href="#limites">Limites du prototype</a></li>
       </ol>
     </nav>
@@ -1541,8 +1543,15 @@
         </p>
         <div class="callout">
           <span class="label">Trois choses à savoir avant de sortir le fichier</span>
-          <p><strong>Un moniteur qui n'a rien presté n'a pas d'onglet.</strong> C'est voulu : une
-          convention à zéro euro se signerait aussi bien qu'une autre.</p>
+          <p><strong>Toute séance prestée donne un onglet, même sans durée encodée.</strong> Le
+          moniteur n'a pas besoin d'avoir activé son compte, et personne n'a besoin d'avoir rempli
+          les cases <code>h</code> / <code>min</code> : marqué présent une fois dans le mois, il a
+          sa convention. Les séances dont la durée manque portent <strong>« à compléter »</strong>
+          à l'endroit exact où le chiffre doit aller, et une ligne sous le tableau en rappelle les
+          dates. Écrivez l'heure dans la case : le total et le montant se remettent d'aplomb tout
+          seuls. Tant qu'une case reste ainsi, la Console vous prévient en bas que le total du mois
+          est incomplet. Seul un moniteur qui n'a rien presté du tout ce mois-là n'a pas d'onglet —
+          une convention à zéro euro se signerait aussi bien qu'une autre.</p>
           <p><strong>Les totaux sont des formules, pas des nombres figés.</strong> Si vous corrigez
           une heure ou le taux au moment de signer, le total et le montant de la phrase d'indemnité
           suivent tout seuls.</p>
@@ -2170,6 +2179,114 @@
           de quoi filtrer et croiser dans un tableur. Sur un sondage anonyme, la colonne
           « R&eacute;pondant » n'existe pas&nbsp;: il n'y a rien &agrave; y &eacute;crire.
         </p>
+      </section>
+
+      <section id="horaires">
+        <h2 class="section">Les horaires d'un groupe</h2>
+        <p class="section-note">Fiche du groupe, dans l'administration.</p>
+
+        <p>
+          Un groupe a un <strong>créneau habituel</strong> — heure de début, heure de fin — et
+          jusqu'à deux jours d'entraînement. Quand les deux jours se tiennent aux mêmes heures, il
+          n'y a rien d'autre à faire.
+        </p>
+        <p>
+          Quand l'un des deux sort de l'ordinaire — mardi de 18h30 à 20h, dimanche de 10h à
+          11h30 — remplissez sa ligne dans <strong>Horaires particuliers</strong>, juste sous les
+          cases des jours. Seuls les jours cochés y apparaissent. Un jour laissé vide suit le
+          créneau habituel : c'est le cas le plus fréquent, et il ne demande aucune saisie.
+        </p>
+        <div class="callout">
+          <span class="label">Ce que ça change à l'écran</span>
+          <p>La feuille d'appel affiche désormais l'horaire <strong>du jour affiché</strong>, et non
+          plus celui du groupe en général — elle annonçait 18h30 sur la feuille du dimanche. Le
+          tableau de bord et la liste des groupes détaillent les deux créneaux quand ils diffèrent :
+          « Mardi 18h30 – 20h00 · Dimanche 10h – 11h30 ». La fiche d'un cours en fait autant.</p>
+        </div>
+      </section>
+
+      <section id="cours">
+        <h2 class="section">Les cours</h2>
+        <p class="section-note">L'application <code>Cours</code>. Elle ne s'ouvre que si un gérant de club ou un administrateur système vous y donne accès.</p>
+
+        <p>
+          Cette application tient le <strong>programme technique</strong> du club et en tire les
+          séances. Vous y encodez ce que le club sait faire — les attaques, les défenses, les clés
+          finales — et un bouton écrit les cours de tous les groupes jusqu'à la fin de la saison,
+          découpés par ceinture. Après chaque cours, vous écrivez ce qui s'est passé, et les cours
+          suivants en tiennent compte.
+        </p>
+
+        <div class="callout">
+          <span class="label">Comment on y accède</span>
+          <p>La case <strong>Accès à l'application Cours</strong> se trouve sur votre fiche moniteur,
+          dans l'administration. Un gérant de club ou un administrateur système la coche ; eux l'ont
+          d'office. Tant qu'elle n'est pas cochée, l'application n'apparaît ni dans la barre de
+          bascule ni sur la page de choix.</p>
+        </div>
+
+        <h3>D'abord le programme technique</h3>
+        <ol class="steps">
+          <li><p>Onglet <strong>Programme technique</strong>. Commencez par les <strong>attaques</strong> : elles sont peu nombreuses et reviennent sans cesse. Les choisir ensuite dans une liste évite d'en avoir trois orthographes — et un cours qui croit en travailler deux quand il n'en travaille qu'une.</p></li>
+          <li><p>Ajoutez les <strong>clés finales</strong> si le club en utilise. Ce n'est pas obligatoire : une défense peut très bien n'en proposer aucune.</p></li>
+          <li><p>Puis les <strong>défenses</strong>. Pour chacune : l'attaque à laquelle elle répond, son nom, sa famille (clé, projection, frappe…), <strong>la ceinture à partir de laquelle elle se voit</strong>, et les clés finales qu'elle admet — on peut en cocher plusieurs, le cours en piochera une.</p></li>
+        </ol>
+
+        <div class="callout attention">
+          <span class="label">La ceinture est un plancher, pas une case</span>
+          <p>Une technique encodée pour la <strong>blanche</strong> reste au programme de la jaune,
+          de l'orange, de la verte, de la bleue, de la marron et de la noire : toutes doivent la
+          connaître. C'est ce qui fait qu'une ceinture haute révise pendant qu'une débutante
+          découvre. Sur la feuille de cours, une technique venue d'un niveau inférieur porte la
+          mention <em>révision</em>.</p>
+          <p>Le programme suit le <strong>cursus adulte</strong> : blanche, jaune, orange, verte,
+          bleue, marron, noire. La jaune adulte manquait dans l'application, elle a été ajoutée.</p>
+        </div>
+
+        <h3>Générer les cours</h3>
+        <p>
+          Une seule défense encodée suffit pour que le bouton <strong>Générer jusqu'au 30 juin</strong>
+          s'active. Il écrit une séance <strong>par groupe et par jour de cours</strong> : deux
+          groupes qui ont cours le même soir ont chacun la leur, parce qu'ils n'ont ni le même niveau
+          ni la même histoire. Chaque cours porte <strong>une attaque</strong>, la même pour tout le
+          groupe, et <strong>quatre défenses par ceinture</strong>.
+        </p>
+        <div class="callout">
+          <span class="label">Générer deux fois ne casse rien</span>
+          <p>Le tirage est aléatoire mais reproductible : relancer la génération sans avoir rien
+          changé redonne exactement le même calendrier. Et elle ne touche jamais au passé, ni au
+          cours du jour une fois écrit, ni à un cours sur lequel un retour a été laissé. Vous pouvez
+          donc cliquer sans crainte après avoir ajouté une technique.</p>
+        </div>
+        <p>
+          Si une ceinture n'apparaît pas dans un cours, c'est qu'aucune défense n'a encore été
+          encodée pour elle sur l'attaque du jour. L'application le dit en clair au moment de
+          générer plutôt que de laisser un trou silencieux.
+        </p>
+
+        <h3>Le retour après le cours</h3>
+        <ol class="steps">
+          <li><p>Onglet <strong>Calendrier</strong>, mois par mois. Cliquez sur le cours de votre groupe.</p></li>
+          <li><p>Vous y lisez l'attaque du jour et, ceinture par ceinture, les quatre défenses avec leur clé finale.</p></li>
+          <li><p>En bas, <strong>Après le cours</strong> : écrivez ce qui n'a pas fonctionné, ce qui est passé trop vite, ce qu'il faut reprendre. Validez.</p></li>
+        </ol>
+        <p>
+          Les cours <strong>à venir</strong> de ce groupe sont alors régénérés en tenant compte de la
+          remarque, et la consigne retenue s'affiche en haut de chacun. <strong>Sans remarque, rien
+          ne change</strong> : ouvrir un cours et le refermer ne rebat pas le trimestre.
+        </p>
+        <div class="callout">
+          <span class="label">Trois précisions sur le retour</span>
+          <p><strong>Il s'écrit après la séance.</strong> Le champ ne s'ouvre pas sur un cours à
+          venir : une fois commenté, un cours n'est plus régénéré, et il resterait figé jusqu'en juin
+          sur un contenu décidé des mois plus tôt.</p>
+          <p><strong>Il porte sur un groupe que vous encadrez.</strong> Un retour régénère toute la
+          fin de saison de ce groupe-là — ce n'est pas une chose à faire sur le groupe d'un collègue.
+          Un gérant de club, lui, peut intervenir partout dans son club.</p>
+          <p><strong>Votre texte est conservé mot pour mot</strong>, à côté de la consigne qui en est
+          tirée. Si la consigne a mal compris la remarque, c'est la remarque qui fait foi, et elle
+          est toujours lisible.</p>
+        </div>
       </section>
 
       <section id="limites">

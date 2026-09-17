@@ -586,6 +586,7 @@ public class MonitorService {
         ClubMembership membership = monitor.join(club);
         membership.setRole(clubRole(form.getRole()));
         membership.setStatsAllGroups(form.isStatsAllGroups());
+        membership.setModuleCours(form.isModuleCours());
         assignGroup(membership, form.getGroupId(), club);
 
         // Les jours ou ce moniteur encadre dans ce club. Vide veut dire « tous
@@ -902,9 +903,15 @@ public class MonitorService {
     /**
      * Ce compte est-il reference ailleurs que dans ses propres presences ?
      *
-     * <p>Une seule requete, en SQL : les cinq colonnes concernees vivent dans
-     * cinq tables differentes, et cinq depots de plus dans ce service auraient
-     * coute plus cher a lire qu'a ecrire.</p>
+     * <p>Une seule requete, en SQL : les colonnes concernees vivent dans autant
+     * de tables differentes, et autant de depots de plus dans ce service
+     * auraient coute plus cher a lire qu'a ecrire.</p>
+     *
+     * <p><strong>Cette liste se complete a chaque nouvelle table qui reference
+     * un moniteur.</strong> L'oublier ne se voit pas ici : cela se voit le jour
+     * ou quelqu'un supprime un compte et recoit une violation de cle etrangere
+     * en pleine figure. {@code cours_seance.commentaire_by_id} est la derniere
+     * arrivee.</p>
      */
     private boolean aLaisseDesTraces(Monitor monitor) {
         Long id = monitor.getId();
@@ -913,7 +920,8 @@ public class MonitorService {
                      + (select count(*) from student_attendance where recorded_by_id = ?)
                      + (select count(*) from training_session where validated_by_id = ?)
                      + (select count(*) from alert where target_monitor_id = ? or monitor_id = ?)
-                """, Long.class, id, id, id, id, id);
+                     + (select count(*) from cours_seance where commentaire_by_id = ?)
+                """, Long.class, id, id, id, id, id, id);
         return compte != null && compte > 0;
     }
 

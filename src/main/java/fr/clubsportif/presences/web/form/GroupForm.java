@@ -56,6 +56,59 @@ public class GroupForm {
         return days.contains(nom);
     }
 
+    /**
+     * Les heures propres a un jour, indexees par nom de jour.
+     *
+     * <h2>Pourquoi des chaines et non des LocalTime</h2>
+     * Parce qu'un champ horaire laisse vide poste une chaine vide, et que Spring
+     * refuse de convertir « » en {@code LocalTime} : la fiche revenait en erreur
+     * de liaison sur un champ que l'utilisateur avait le droit de ne pas
+     * remplir. On recoit du texte, on le convertit ici, et ce qui est vide vaut
+     * « pas d'exception pour ce jour-la ».
+     */
+    private java.util.Map<String, String> debuts = new java.util.HashMap<>();
+
+    private java.util.Map<String, String> fins = new java.util.HashMap<>();
+
+    public java.util.Map<String, String> getDebuts() {
+        return debuts;
+    }
+
+    public void setDebuts(java.util.Map<String, String> debuts) {
+        this.debuts = debuts == null ? new java.util.HashMap<>() : debuts;
+    }
+
+    public java.util.Map<String, String> getFins() {
+        return fins;
+    }
+
+    public void setFins(java.util.Map<String, String> fins) {
+        this.fins = fins == null ? new java.util.HashMap<>() : fins;
+    }
+
+    /** L'heure saisie pour ce jour, ou null. Tolerante : « 18:30 » comme « 18:30:00 ». */
+    public LocalTime debutDe(java.time.DayOfWeek jour) {
+        return heure(debuts.get(jour.name()));
+    }
+
+    public LocalTime finDe(java.time.DayOfWeek jour) {
+        return heure(fins.get(jour.name()));
+    }
+
+    private static LocalTime heure(String saisie) {
+        if (saisie == null || saisie.isBlank()) {
+            return null;
+        }
+        try {
+            return LocalTime.parse(saisie.trim().length() == 5 ? saisie.trim() + ":00" : saisie.trim());
+        } catch (java.time.format.DateTimeParseException e) {
+            // Une heure illisible vaut « rien de particulier ce jour-la » : le
+            // groupe garde son creneau general, ce qui est toujours vrai, plutot
+            // que de renvoyer la fiche entiere en erreur sur un champ accessoire.
+            return null;
+        }
+    }
+
 
     public static GroupForm of(TrainingGroup group) {
         GroupForm form = new GroupForm();
@@ -70,6 +123,21 @@ public class GroupForm {
         form.setActive(group.isActive());
         form.setDays(new java.util.ArrayList<>(
                 group.getDays().stream().map(Enum::name).toList()));
+
+        // Seuls les jours qui ont une exception remplissent ces cases. Les
+        // autres restent vides a l'ecran, ce qui se lit « comme le creneau
+        // general » — et non « pas d'horaire ».
+        for (fr.clubsportif.presences.domain.GroupHoraire horaire : group.getHoraires()) {
+            if (horaire.getJour() == null) {
+                continue;
+            }
+            if (horaire.getDebut() != null) {
+                form.getDebuts().put(horaire.getJour().name(), horaire.getDebut().toString().substring(0, 5));
+            }
+            if (horaire.getFin() != null) {
+                form.getFins().put(horaire.getJour().name(), horaire.getFin().toString().substring(0, 5));
+            }
+        }
         return form;
     }
 }

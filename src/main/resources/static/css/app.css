@@ -1417,3 +1417,37 @@ td.actions { text-align: right; white-space: nowrap; }
         white-space: pre-line; max-width: 60ch;
     }
 }
+
+
+/* ---------- horaires propres a un jour (fiche groupe) ---------- */
+
+/*
+  Une ligne par jour : le nom, l'heure de debut, l'heure de fin. Les lignes des
+  jours non coches sont masquees par app.js ; sans JavaScript elles restent
+  toutes visibles, ce qui est utilisable et n'ecrit rien de travers.
+*/
+.jour-horaire {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.jour-horaire-nom {
+  flex: 0 0 90px;
+  font-size: 14px;
+  color: var(--muted, #666);
+}
+
+.jour-horaire input[type="time"] {
+  width: auto;
+  min-width: 7.5em;
+}
+
+.jour-horaire-sep {
+  color: var(--muted, #666);
+}
+
+.jour-horaire-masque {
+  display: none;
+}

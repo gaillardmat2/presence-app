@@ -16,12 +16,11 @@
             <h1 th:text="${sheet.group.name}">Groupe</h1>
             <div class="subtitle">
                 <span th:text="${#temporals.format(date, 'EEEE d MMMM yyyy')}">dimanche</span>
-                <!-- L'horaire complet : l'heure de début seule laissait croire
-                     que le groupe n'en avait pas d'autre. -->
-                <span th:if="${sheet.group.startTime != null}"
-                      th:text="| · ${#temporals.format(sheet.group.startTime, 'HH:mm')}|"></span>
-                <span th:if="${sheet.group.startTime != null and sheet.group.endTime != null}"
-                      th:text="| – ${#temporals.format(sheet.group.endTime, 'HH:mm')}|"></span>
+                <!-- L'horaire complet, et celui de CE jour-là : un groupe peut
+                     s'entraîner le mardi de 18h30 à 20h et le dimanche de 10h à
+                     11h30. La feuille du dimanche annonçait 18h30. -->
+                <span th:with="horaire=${sheet.group.horaireLabelDe(date.dayOfWeek)}"
+                      th:if="${!horaire.isEmpty()}" th:text="| · ${horaire}|"></span>
                 <span th:if="${sheet.group.location != null}" th:text="| · ${sheet.group.location}|"></span>
             </div>
             <!--

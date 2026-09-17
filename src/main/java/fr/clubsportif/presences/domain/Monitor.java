@@ -410,6 +410,12 @@ public class Monitor {
         return membership != null && membership.isStatsAllGroups();
     }
 
+    /** Acces au module Cours, dans le club en cours. */
+    public boolean isModuleCours() {
+        ClubMembership membership = activeMembership();
+        return membership != null && membership.isModuleCours();
+    }
+
     public boolean isAdmin() {
         Role role = getRole();
         return role != null && role.isAdmin();

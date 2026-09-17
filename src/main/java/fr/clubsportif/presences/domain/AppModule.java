@@ -18,7 +18,8 @@ public enum AppModule {
 
     PRESENCES("Présences", "Appels, élèves, moniteurs, statistiques", "/presences"),
     COMPTABILITE("Comptabilité", "Livre des recettes et dépenses, cotisations", "/compta"),
-    SONDAGES("Sondages", "Questionnaires aux membres, aux parents, à l'équipe", "/sondages");
+    SONDAGES("Sondages", "Questionnaires aux membres, aux parents, à l'équipe", "/sondages"),
+    COURS("Cours", "Techniques, séances générées, retours après le cours", "/cours");
 
     private final String label;
     private final String description;

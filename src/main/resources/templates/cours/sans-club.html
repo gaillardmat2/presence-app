@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Cours')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <div class="page-head">
+        <div>
+            <h1>Cours</h1>
+            <div class="subtitle">Cette application ne vous a pas encore été ouverte.</div>
+        </div>
+    </div>
+
+    <div class="card section">
+        <div class="card-body">
+            <p class="hint" style="margin: 0">
+                Le programme technique appartient à un club, et son accès s'accorde personne par
+                personne. Demandez-le au gérant de votre club ou à un administrateur système :
+                la case se trouve sur votre fiche moniteur.
+            </p>
+        </div>
+    </div>
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

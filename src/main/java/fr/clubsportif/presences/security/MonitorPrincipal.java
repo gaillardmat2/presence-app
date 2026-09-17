@@ -59,6 +59,7 @@ public class MonitorPrincipal implements UserDetails {
      */
     public record ClubAccess(Long id, String name, Role role, Long groupId,
                              boolean groupResponsible, boolean statsAllGroups,
+                             boolean moduleCours,
                              List<Long> groupIds, List<Long> responsibleGroupIds) {
 
         public Long getId() {
@@ -146,6 +147,7 @@ public class MonitorPrincipal implements UserDetails {
                         membership.getGroup() == null ? null : membership.getGroup().getId(),
                         membership.isGroupResponsible(),
                         membership.isStatsAllGroups(),
+                        membership.isModuleCours(),
                         List.copyOf(groupes),
                         List.copyOf(responsable)));
             }
@@ -396,7 +398,49 @@ public class MonitorPrincipal implements UserDetails {
         // n'est pas a l'entree du module mais sur ce qu'on y voit — voir
         // SurveyService.
         ouverts.add(AppModule.SONDAGES);
+        // Les cours ne s'ouvrent que sur decision : c'est la matiere pedagogique
+        // du club, et le gerant choisit qui la voit. Un administrateur systeme
+        // ou un gerant l'a d'office — exiger qu'il se donne la case a lui-meme
+        // aurait produit un module que personne ne peut ouvrir le jour ou il
+        // faut y donner acces.
+        if (isAdminSomewhere() || accedeAuxCours()) {
+            ouverts.add(AppModule.COURS);
+        }
         return ouverts;
+    }
+
+    /** Le droit « module Cours » dans l'un quelconque de ses clubs. */
+    public boolean accedeAuxCours() {
+        if (isSysadmin()) {
+            return true;
+        }
+        for (ClubAccess acces : clubs) {
+            if (acces.moduleCours() || acces.isAdmin()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Le droit « module Cours » dans ce club-la, et pas dans un autre. */
+    public boolean accedeAuxCoursDe(Long clubId) {
+        if (isSysadmin()) {
+            return true;
+        }
+        ClubAccess acces = accessIn(clubId);
+        return acces != null && (acces.moduleCours() || acces.isAdmin());
+    }
+
+    /**
+     * Ecrire le programme, et non seulement le lire.
+     *
+     * <p>Un moniteur a qui l'on a ouvert les cours consulte la seance du jour et
+     * ecrit son retour apres le cours — c'est tout l'interet. Mais le catalogue
+     * des techniques engage le club entier : il reste au gerant. Deux droits,
+     * donc, et non un seul avec un commentaire.</p>
+     */
+    public boolean redigeLesCoursDe(Long clubId) {
+        return isAdminIn(clubId);
     }
 
     /**

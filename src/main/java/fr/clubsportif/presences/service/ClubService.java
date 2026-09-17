@@ -29,6 +29,8 @@ public class ClubService {
     private final fr.clubsportif.presences.repository.FeeRateRepository feeRateRepository;
     private final fr.clubsportif.presences.repository.SurveyRepository surveyRepository;
     private final fr.clubsportif.presences.repository.OpeningBalanceRepository openingBalanceRepository;
+    private final fr.clubsportif.presences.repository.CoursAttaqueRepository coursAttaqueRepository;
+    private final fr.clubsportif.presences.repository.CoursSeanceRepository coursSeanceRepository;
     private final AccessGuard guard;
 
     public ClubService(ClubRepository clubRepository,
@@ -40,6 +42,8 @@ public class ClubService {
                        fr.clubsportif.presences.repository.FeeRateRepository feeRateRepository,
                        fr.clubsportif.presences.repository.SurveyRepository surveyRepository,
                        fr.clubsportif.presences.repository.OpeningBalanceRepository openingBalanceRepository,
+                       fr.clubsportif.presences.repository.CoursAttaqueRepository coursAttaqueRepository,
+                       fr.clubsportif.presences.repository.CoursSeanceRepository coursSeanceRepository,
                        AccessGuard guard) {
         this.clubRepository = clubRepository;
         this.groupRepository = groupRepository;
@@ -50,6 +54,8 @@ public class ClubService {
         this.feeRateRepository = feeRateRepository;
         this.surveyRepository = surveyRepository;
         this.openingBalanceRepository = openingBalanceRepository;
+        this.coursAttaqueRepository = coursAttaqueRepository;
+        this.coursSeanceRepository = coursSeanceRepository;
         this.guard = guard;
     }
 
@@ -118,6 +124,14 @@ public class ClubService {
         if (surveyRepository.countByClubId(club.getId()) > 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Ce club a des sondages. Supprimez-les d'abord ou desactivez le club.");
+        }
+        // Le programme technique du module Cours. Aucune de ses tables n'a de
+        // cascade vers le club : sans ce controle, la suppression partait en
+        // violation de cle etrangere, avec un message de PostgreSQL brut.
+        if (coursAttaqueRepository.countByClub(club) > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Ce club a un programme technique (module Cours). "
+                            + "Supprimez-le d'abord ou desactivez le club.");
         }
         clubRepository.delete(club);
     }
@@ -235,6 +249,14 @@ public class ClubService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Ce groupe contient encore des eleves ou des moniteurs, actifs ou non. "
                             + "Desactivez le groupe plutot que de le supprimer.");
+        }
+        // Les cours generes tiennent au groupe par une cle etrangere sans
+        // cascade. Un groupe peut n'avoir aucune seance d'appel et pourtant des
+        // cours jusqu'en juin : le controle precedent ne le voyait pas.
+        if (coursSeanceRepository.countByGroup(group) > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Ce groupe a des cours generes (module Cours). "
+                            + "Desactivez-le plutot que de le supprimer.");
         }
         groupRepository.delete(group);
     }
@@ -370,6 +392,24 @@ public class ClubService {
         }
 
         appliquerLesJours(form, group);
+        appliquerLesHoraires(form, group);
+    }
+
+    /**
+     * Les horaires propres a chaque jour.
+     *
+     * <h2>Apres les jours, et pas avant</h2>
+     * {@code nettoyerHoraires()} retire les lignes des jours que le groupe n'a
+     * plus. Appelee avant {@code appliquerLesJours}, elle aurait travaille sur
+     * l'ancienne liste : decocher le mardi aurait laisse derriere lui un horaire
+     * de mardi, invisible a l'ecran et pret a resurgir le jour ou l'on recoche
+     * ce jour-la avec un autre creneau en tete.
+     */
+    private void appliquerLesHoraires(GroupForm form, TrainingGroup group) {
+        for (java.time.DayOfWeek jour : group.getDays()) {
+            group.definirHoraire(jour, form.debutDe(jour), form.finDe(jour));
+        }
+        group.nettoyerHoraires();
     }
 
     /** Un groupe s'entraine au plus deux jours par semaine. */

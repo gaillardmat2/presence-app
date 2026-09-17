@@ -306,6 +306,41 @@ public class AccessGuard {
         return principal != null && principal.canSeeAllStatistics();
     }
 
+    // ------------------------------------------------------------- les cours
+
+    /**
+     * Ouvrir le module Cours dans ce club.
+     *
+     * <p>Le module n'a pas de regle d'URL dans {@code SecurityConfig}, comme les
+     * sondages et pour la meme raison : le club demande vient d'un parametre,
+     * pas du chemin, et une regle d'URL ne saurait pas lequel. Le tri se fait
+     * donc ici, a chaque entree de controleur.</p>
+     */
+    public boolean canUseCours(Long clubId) {
+        MonitorPrincipal principal = currentUser.principal().orElse(null);
+        return principal != null && principal.accedeAuxCoursDe(clubId);
+    }
+
+    public void requireCours(Long clubId) {
+        if (!canUseCours(clubId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Le module Cours ne vous a pas ete ouvert pour ce club");
+        }
+    }
+
+    /** Ecrire le catalogue et lancer une generation : reserve au gerant du club. */
+    public boolean canEditCours(Long clubId) {
+        MonitorPrincipal principal = currentUser.principal().orElse(null);
+        return principal != null && principal.redigeLesCoursDe(clubId);
+    }
+
+    public void requireEditCours(Long clubId) {
+        if (!canEditCours(clubId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Seul un gerant de ce club modifie le programme technique");
+        }
+    }
+
     /**
      * Statistiques d'un groupe : le sien, ou n'importe lequel de son club pour
      * qui en a recu l'acces. C'est de la lecture seule et agregee, la regle est

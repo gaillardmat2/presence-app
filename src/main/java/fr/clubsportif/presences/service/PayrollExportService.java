@@ -59,6 +59,30 @@ public class PayrollExportService {
     }
 
     /**
+     * A-t-il preste cette seance-la ?
+     *
+     * <h2>Pourquoi ce n'est plus « a-t-il des minutes »</h2>
+     * Le critere etait la duree encodee, et il ecartait sans bruit tous ceux
+     * dont personne n'avait rempli les cases : leur convention n'etait pas
+     * ecrite, et rien dans le classeur ne signalait qu'elle manquait. Or la
+     * duree se saisit sur la feuille d'appel par celui qui la tient — c'est
+     * pourquoi ceux qui n'ont jamais active leur compte, et ne tiennent donc
+     * jamais de feuille, etaient les premiers oublies.
+     *
+     * <p>Une presence declaree suffit desormais. Une duree encodee compte
+     * aussi, <strong>quel que soit le statut</strong> — y compris « absent » :
+     * certains clubs saisissent le temps sans toucher aux boutons, et un
+     * moniteur marque absent dont on a malgre tout encode une heure et demie a
+     * vraisemblablement preste cette heure et demie. Entre ne rien payer et
+     * payer un temps qui figure noir sur blanc dans la base, le second se
+     * corrige a la relecture ; le premier ne se voit jamais.</p>
+     */
+    private static boolean aPreste(Ligne ligne) {
+        return (ligne.minutes() != null && ligne.minutes() > 0)
+                || "PRESENT".equals(ligne.statut());
+    }
+
+    /**
      * Cle de regroupement : le club et la personne. Une liste plutot qu'une
      * chaine concatenee — un nom contenant le separateur choisi fusionnerait
      * deux moniteurs dans la meme ligne de paie, et cela ne se verrait pas.
@@ -84,6 +108,10 @@ public class PayrollExportService {
      * du club : ce sont eux qui justifient un chiffre conteste, et ils disent
      * des choses qu'une convention ne dit pas — le groupe encadre, qui a
      * encode, un motif d'absence.</p>
+     *
+     * <p>Toute seance prestee donne lieu a une convention, que sa duree ait ete
+     * encodee ou non, et que le moniteur ait active son compte ou non : voir
+     * {@link #aPreste(Ligne)}.</p>
      */
     @Transactional(readOnly = true)
     public byte[] mois(List<Club> clubs, YearMonth mois) {
@@ -95,11 +123,16 @@ public class PayrollExportService {
         for (Club club : clubs) {
             List<ConventionVolontariatService.Prestation> prestations = new ArrayList<>();
             for (Ligne ligne : lignes) {
-                if (club.getId().equals(ligne.clubId()) && ligne.minutes() != null && ligne.minutes() > 0) {
-                    prestations.add(new ConventionVolontariatService.Prestation(
-                            ligne.moniteurId(), ligne.nom(), ligne.prenom(), ligne.adresse(),
-                            ligne.tauxCents(), ligne.compteVersement(), ligne.date(), ligne.minutes()));
+                if (!club.getId().equals(ligne.clubId())) {
+                    continue;
                 }
+                int minutes = ligne.minutes() == null ? 0 : ligne.minutes();
+                if (!aPreste(ligne)) {
+                    continue;
+                }
+                prestations.add(new ConventionVolontariatService.Prestation(
+                        ligne.moniteurId(), ligne.nom(), ligne.prenom(), ligne.adresse(),
+                        ligne.tauxCents(), ligne.compteVersement(), ligne.date(), minutes));
             }
             conventions.ecrire(classeur, club, mois, prestations);
         }

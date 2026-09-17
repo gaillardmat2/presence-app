@@ -29,12 +29,21 @@ public enum Belt {
     ENFANT_JAUNE_1_ORANGE(BeltCategory.ENFANT, "Ceinture jaune, 1 barrette orange", 6),
     ENFANT_JAUNE_2_ORANGE(BeltCategory.ENFANT, "Ceinture jaune, 2 barrettes oranges", 7),
 
+    // La jaune manquait. Elle existe pourtant chez les adultes comme chez les
+    // enfants, et son absence ne se voyait pas : personne ne cherche une
+    // ceinture dans une liste deroulante en se disant qu'elle pourrait ne pas y
+    // etre. Elle s'insere a sa place, entre blanche et orange, et les rangs
+    // suivants se decalent. Aucune migration : le grade est stocke sous son nom
+    // (« ADULTE_ORANGE »), pas sous son rang — c'est precisement ce que garantit
+    // @Enumerated(STRING), et c'est ce qui rend cette correction sans danger
+    // pour les fiches deja remplies.
     ADULTE_BLANCHE(BeltCategory.ADULTE, "Ceinture blanche", 1),
-    ADULTE_ORANGE(BeltCategory.ADULTE, "Ceinture orange", 2),
-    ADULTE_VERTE(BeltCategory.ADULTE, "Ceinture verte", 3),
-    ADULTE_BLEUE(BeltCategory.ADULTE, "Ceinture bleue", 4),
-    ADULTE_MARRON(BeltCategory.ADULTE, "Ceinture marron", 5),
-    ADULTE_NOIRE(BeltCategory.ADULTE, "Ceinture noire", 6);
+    ADULTE_JAUNE(BeltCategory.ADULTE, "Ceinture jaune", 2),
+    ADULTE_ORANGE(BeltCategory.ADULTE, "Ceinture orange", 3),
+    ADULTE_VERTE(BeltCategory.ADULTE, "Ceinture verte", 4),
+    ADULTE_BLEUE(BeltCategory.ADULTE, "Ceinture bleue", 5),
+    ADULTE_MARRON(BeltCategory.ADULTE, "Ceinture marron", 6),
+    ADULTE_NOIRE(BeltCategory.ADULTE, "Ceinture noire", 7);
 
     private final BeltCategory category;
     private final String label;
@@ -77,6 +86,23 @@ public enum Belt {
             }
         }
         return grades;
+    }
+
+    /**
+     * Ce grade en vaut-il un autre, ou davantage ?
+     *
+     * <h2>Pourquoi elle rend {@code false} entre cursus</h2>
+     * Une jaune enfant et une orange adulte ne se classent pas : ce sont deux
+     * progressions, pas une echelle unique. Rendre {@code false} plutot que de
+     * lever fait qu'un appelant qui melange les deux obtient un resultat
+     * prudent — il ne verra pas une technique de trop — au lieu d'une erreur en
+     * pleine generation de cours.
+     *
+     * <p>C'est la regle du module Cours : une technique vue pour la blanche,
+     * toutes les ceintures au-dessus doivent la connaitre.</p>
+     */
+    public boolean auMoins(Belt autre) {
+        return autre != null && category == autre.category && rank >= autre.rank;
     }
 
     /** Tolerante : une valeur inconnue vaut « aucun grade » plutot qu'une erreur. */

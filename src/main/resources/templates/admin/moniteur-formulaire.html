@@ -235,6 +235,17 @@
                     </label>
                 </div>
 
+                <div class="checkbox">
+                    <input type="checkbox" id="moduleCours" th:field="*{moduleCours}">
+                    <label for="moduleCours">
+                        Accès à l'application <strong>Cours</strong>
+                    </label>
+                </div>
+                <p class="hint">
+                    Il y consulte le programme de ses séances et écrit son retour après le cours.
+                    Le catalogue des techniques, lui, reste au gérant du club.
+                </p>
+
                 <div class="checkbox" th:if="${monitorForm.id == null}">
                     <input type="checkbox" id="sendInvitation" th:field="*{sendInvitation}">
                     <label for="sendInvitation">Envoyer tout de suite le lien d'inscription par e-mail</label>

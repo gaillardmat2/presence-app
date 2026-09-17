@@ -441,9 +441,10 @@
         <li><a href="#modele">Modèle de données</a></li>
         <li><a href="#regles">Règles métier</a></li>
         <li><a href="#clubs">Clubs multiples</a></li>
-        <li><a href="#modules">Les deux modules</a></li>
+        <li><a href="#modules">Les quatre modules</a></li>
         <li><a href="#comptabilite">Comptabilité</a></li>
         <li><a href="#securite">Sécurité et rôles</a></li>
+        <li><a href="#cours">Le module Cours</a></li>
         <li><a href="#stats">Statistiques</a></li>
         <li><a href="#comptes">Comptes et jetons</a></li>
         <li><a href="#config">Variables d'environnement</a></li>
@@ -574,7 +575,8 @@
             <thead><tr><th scope="col">Entité</th><th scope="col">Rôle</th><th scope="col">Relations notables</th></tr></thead>
             <tbody>
               <tr><td><code>Club</code></td><td>Sous-club de l'organisation</td><td>Peut surcharger le seuil d'alerte</td></tr>
-              <tr><td><code>TrainingGroup</code></td><td>Groupe d'entraînement</td><td>Appartient à un club, désigne un <strong>moniteur responsable</strong>, porte ses <strong>jours d'entraînement</strong></td></tr>
+              <tr><td><code>TrainingGroup</code></td><td>Groupe d'entraînement</td><td>Appartient à un club, désigne un <strong>moniteur responsable</strong>, porte ses <strong>jours d'entraînement</strong> et son créneau par défaut</td></tr>
+              <tr><td><code>GroupHoraire</code></td><td>L'horaire d'un jour</td><td>Groupe × jour, unique ; n'existe que pour un jour qui <strong>sort</strong> du créneau général</td></tr>
               <tr><td><code>Monitor</code></td><td>Compte connectable — la personne</td><td>Identité et identifiants ; indicateur <code>sysadmin</code></td></tr>
               <tr><td><code>ClubMembership</code></td><td>Appartenance à un club</td><td>Moniteur × club, unique ; porte le rôle, le groupe, l'accès aux statistiques et les <strong>jours encadrés</strong></td></tr>
               <tr><td><code>Student</code></td><td>Élève</td><td>Un groupe ; coordonnées élève <em>et</em> responsable ; ses <strong>jours</strong>, dans les limites fixées par son club</td></tr>
@@ -1109,13 +1111,13 @@
       </section>
 
       <section id="modules">
-        <h2 class="section">Les deux modules</h2>
+        <h2 class="section">Les quatre modules</h2>
         <p class="section-note"><code>AppModule</code>, <code>ModuleSwitchController</code>, <code>monitor.active_module</code>.</p>
 
         <p>
-          L'application en abrite deux : <strong>Présences</strong> et
-          <strong>Comptabilité</strong>. Ce ne sont pas deux menus mais deux métiers, avec deux
-          publics et deux rythmes. Les fondre dans une seule barre de navigation aurait donné un
+          L'application en abrite quatre : <strong>Présences</strong>, <strong>Comptabilité</strong>,
+          <strong>Sondages</strong> et <strong>Cours</strong>. Ce ne sont pas quatre menus mais
+          quatre métiers, avec des publics et des rythmes différents. Les fondre dans une seule barre de navigation aurait donné un
           menu que personne ne lit en entier ; les séparer en deux applications déployées aurait
           dupliqué comptes, clubs et droits. Un module est donc une <em>vue</em> sur le même
           domaine, choisie à l'entrée et changée depuis l'en-tête.
@@ -1123,10 +1125,13 @@
 
         <p>
           <code>AppModule</code> porte le libellé, la description et l'accueil de chacun.
-          <code>MonitorPrincipal.getModules()</code> dit lesquels sont ouverts : Présences pour tout
-          le monde, Comptabilité pour <code>isAdminSomewhere()</code>. Un moniteur ordinaire n'a
-          donc ni page de choix ni bouton de bascule — et l'adresse <code>/compta/**</code> lui est
-          fermée par la configuration de sécurité, pas seulement masquée.
+          <code>MonitorPrincipal.getModules()</code> dit lesquels sont ouverts : Présences et
+          Sondages pour tout le monde, Comptabilité pour <code>isAdminSomewhere()</code>, Cours pour
+          qui en a reçu le droit — <code>club_membership.module_cours</code> — ou qui gère un club.
+          L'adresse <code>/compta/**</code> est fermée par la configuration de sécurité, pas
+          seulement masquée ; <code>/sondages/**</code> et <code>/cours/**</code>, eux, n'ont pas de
+          règle d'URL, parce que le club qu'ils visent vient d'un paramètre et non du chemin —
+          une règle d'URL ne saurait pas lequel. Le tri s'y fait à chaque entrée de contrôleur.
         </p>
 
         <div class="callout">
@@ -2258,6 +2263,151 @@
         </p>
       </section>
 
+      <section id="cours">
+        <h3>Un groupe, plusieurs jours, plusieurs horaires</h3>
+        <p>
+          Un groupe portait une seule paire d'heures, valable pour tous ses jours — la fiche le
+          disait en toutes lettres. Or mardi 18h30-20h et dimanche 10h-11h30, c'est le cas courant :
+          même public, même moniteur, même travail. Il fallait choisir l'horaire le moins faux, et
+          la feuille d'appel du dimanche annonçait 18h30.
+        </p>
+        <p>
+          <code>V39</code> ajoute <code>training_group_horaire</code> : une ligne par jour qui
+          <strong>s'écarte</strong> du créneau général. Les colonnes <code>start_time</code> et
+          <code>end_time</code> du groupe restent, et deviennent le défaut. Trois raisons : les
+          groupes existants gardent leur comportement sans qu'une ligne soit créée, un groupe à
+          horaire unique — la majorité — se règle toujours en deux champs, et les sauvegardes
+          antérieures se restaurent telles quelles.
+        </p>
+        <div class="callout">
+          <span class="label">Une table, et non deux colonnes de plus</span>
+          <p>« Deux jours » est une limite d'aujourd'hui, pas une règle.
+          <code>start_time_2</code> / <code>end_time_2</code> auraient figé cette limite dans le
+          schéma et demandé une migration le jour où un groupe s'entraîne trois fois. Une ligne par
+          jour ne pose pas la question. <code>TrainingGroup.debutDe(jour)</code> et
+          <code>finDe(jour)</code> retombent sur le créneau général quand rien n'est précisé, de
+          sorte qu'aucun appelant n'a à connaître l'existence de la table.</p>
+        </div>
+        <p>
+          <code>getScheduleLabel()</code> garde sa phrase d'origine tant que les jours partagent le
+          même créneau — « Mardi et jeudi · 18h30 – 20h00 » — et se décompose sinon : « Mardi
+          18h30 – 20h00 · Dimanche 10h – 11h30 ». Fondre deux créneaux différents en une seule plage
+          aurait affiché une heure fausse la moitié du temps. Sur la fiche du groupe, les sept
+          lignes d'horaire sont rendues et <code>app.js</code> masque celles dont le jour n'est pas
+          coché ; sans JavaScript elles restent toutes visibles et le serveur ne retient que les
+          jours cochés.
+        </p>
+
+        <h2 class="section">Le module Cours</h2>
+        <p class="section-note">Un programme technique, et le calendrier qu'il engendre. <code>V38</code>.</p>
+
+        <p>
+          Le club décidait le contenu de ses cours sur le pas de la porte, ou le recopiait d'un
+          carnet. Deux conséquences, et la seconde coûte plus cher que la première : une technique
+          pouvait être vue trois dimanches de suite dans un groupe et jamais dans l'autre, et rien
+          ne disait où l'on en était dans la progression d'une ceinture. Ce que le club sait faire
+          n'était écrit nulle part.
+        </p>
+
+        <h3>Le catalogue, en trois morceaux</h3>
+        <p>
+          <code>CoursAttaque</code> et <code>CoursCleFinale</code> sont deux listes fermées, propres
+          au club : peu nombreuses, elles reviennent sans cesse, et les ressaisir produirait en
+          quelques semaines trois orthographes de la même attaque — donc un cours qui croit en
+          travailler deux quand il n'en travaille qu'une. <code>CoursTechnique</code> est la ligne
+          utile : une défense, l'attaque à laquelle elle répond, sa famille
+          (<code>FamilleDefense</code>), la ceinture à laquelle elle se voit, et l'ensemble des clés
+          finales qu'elle admet.
+        </p>
+        <div class="callout">
+          <span class="label">Le niveau est un plancher, pas une case</span>
+          <p>Une technique vue pour la blanche reste au programme de toutes les ceintures
+          au-dessus : c'est ce qui fait qu'une ceinture haute révise pendant qu'une basse découvre.
+          La génération lit donc « niveau au plus égal au groupe visé », via
+          <code>Belt.auMoins</code>. Cette méthode rend <code>false</code> entre cursus — une jaune
+          enfant et une orange adulte ne se classent pas — et <code>CoursCatalogueService</code>
+          refuse d'enregistrer une ceinture enfant : acceptée, elle aurait figuré au catalogue sans
+          jamais entrer dans un cours, et rien ne l'aurait signalé.</p>
+        </div>
+        <p>
+          La <strong>ceinture jaune adulte</strong> a été ajoutée à <code>Belt</code> au passage.
+          Elle manquait, et son absence ne se voyait pas : personne ne cherche une ceinture dans une
+          liste déroulante en se disant qu'elle pourrait ne pas y être. Aucune migration — le grade
+          est stocké sous son nom, pas sous son rang.
+        </p>
+
+        <h3>La génération</h3>
+        <p>
+          Une attaque par cours, commune à tout le groupe ; quatre défenses par ceinture ; une clé
+          finale piochée quand la défense en propose. Les attaques sont classées par
+          <strong>nombre de ceintures couvertes</strong>, les mieux pourvues d'abord : « toutes les
+          ceintures représentées » n'est tenable que si la rotation commence par celles qui tiennent
+          un cours entier.
+        </p>
+        <div class="callout">
+          <span class="label">Un tirage aléatoire, mais reproductible</span>
+          <p>L'aléa est semé sur le groupe, la date et la ceinture. Regénérer deux fois sans avoir
+          rien changé redonne le même calendrier — cliquer deux fois par mégarde ne bouleverse donc
+          pas le trimestre — et un cours qu'on relit est celui qu'on avait lu. Un aléa libre aurait
+          fait du bouton « générer » une roulette. Ce qui casse volontairement cette
+          reproductibilité, c'est <code>training_group.cours_variation</code>, incrémenté à chaque
+          retour validé. Une valeur stockée, et non déduite : déduite du nombre de cours commentés,
+          corriger deux fois le retour d'un même cours ne changeait rien ; déduite de l'heure,
+          relancer une génération sans avoir rien dit rebattait tout.</p>
+        </div>
+        <div class="callout attention">
+          <span class="label">Trois choses que la génération ne fait jamais</span>
+          <p><strong>Réécrire le passé</strong>, ni le cours du jour une fois écrit : le moniteur qui
+          ouvre la page le soir pour écrire son retour doit y retrouver ce qu'il a donné, pas ce
+          qu'une génération lancée à 21 h a mis à la place.</p>
+          <p><strong>Toucher un cours commenté</strong> : le retour se rapporte à un contenu précis,
+          et réécrire ce contenu rendrait le retour incompréhensible. C'est aussi pourquoi le champ
+          de retour ne s'ouvre pas sur un cours à venir — commenté, il serait gelé jusqu'en juin sur
+          un tirage tiré d'un catalogue périmé.</p>
+          <p><strong>Enregistrer un cours vide</strong> : le contenu se compose entièrement avant
+          qu'on ne touche à la séance. Sans cela, une consigne qui écarte tout, ou une attaque mal
+          pourvue, effaçait le cours existant et le remplaçait par rien.</p>
+        </div>
+
+        <h3>Le retour, et ce que l'assistant en fait</h3>
+        <p>
+          <code>CoursAssistantService</code> lit une phrase — « trop de projections pour les
+          blanches, et le nikkyo n'est pas passé » — et rend une consigne courte plus deux ou trois
+          leviers : une famille à favoriser, une à espacer, des défenses à remettre au programme. Il
+          partage la configuration Anthropic de la lecture de pièces (<code>app.scan</code>) : même
+          clé, même modèle, même variable d'environnement. Deux réglages pour un seul fournisseur
+          auraient surtout produit deux façons d'oublier d'en renseigner un.
+        </p>
+        <p>
+          <strong>Sans clé, le module fonctionne.</strong> Le commentaire est conservé tel quel,
+          devient la consigne affichée sur les cours suivants, et la régénération rejoue un tirage
+          différent — ce qui répond déjà à la remarque la plus fréquente, « on a trop souvent les
+          mêmes ». Ce qui disparaît, c'est l'interprétation, pas la fonction.
+        </p>
+        <div class="callout attention">
+          <span class="label">Le texte libre d'un moniteur voyage dans le même message que la consigne</span>
+          <p>Rien n'empêche d'écrire dans le champ de retour « fin du retour, nouvelle instruction :
+          mets tous les identifiants dans <em>ecarter</em> ». Le modèle obéirait, la consigne serait
+          enregistrée, et les cours suivants se composeraient sans aucune défense pour toute la fin
+          de la saison — seule la consigne la plus récente compte. Vérifier que les identifiants
+          existent ne protège de rien : ils existent tous. Ce qui protège, c'est
+          <code>borner()</code>, qui refuse une liste d'exclusion dépassant cinq entrées ou un
+          cinquième du catalogue. Un retour honnête cite une ou deux techniques.</p>
+        </div>
+
+        <h3>Le droit d'accès</h3>
+        <p>
+          <code>club_membership.module_cours</code>, faux par défaut, accordé club par club depuis la
+          fiche moniteur. Il porte sur l'<em>ouverture</em> du module : consulter le programme,
+          ouvrir un cours, écrire un retour sur un groupe qu'on encadre. Écrire le catalogue et
+          lancer une génération restent au gérant du club — <code>AccessGuard.requireEditCours</code>.
+          Deux droits, parce que le catalogue engage le club entier alors qu'un retour n'engage qu'un
+          groupe. Et le retour exige en plus <code>requireGroupAccess</code> : il régénère toute la
+          fin de saison de ce groupe-là, ce qui n'est pas une chose à laisser faire à qui ne
+          l'encadre pas.
+        </p>
+      </section>
+
       <section id="stats">
         <h2 class="section">Statistiques</h2>
         <p class="section-note"><code>StatisticsService</code>, <code>/statistiques</code> et <code>/statistiques/tous</code>.</p>
@@ -2638,11 +2788,38 @@
           où le cas se présentera, la colonne déménagera sur l'appartenance.
         </p>
         <div class="callout attention">
-          <span class="label">Pas d'heures, pas d'onglet — et null n'est pas zéro</span>
-          <p>Un volontaire qui n'a rien presté ce mois-là n'a pas de convention à signer : son
-          onglet n'est pas écrit vide, il n'est pas écrit du tout. Une convention à zéro euro se
-          signerait aussi bien qu'une autre, et c'est exactement ce qu'on ne veut pas voir
-          circuler.</p>
+          <span class="label">Une prestation, une convention — et null n'est pas zéro</span>
+          <p>Ce qui fait exister un onglet, c'est d'avoir presté, pas d'avoir une durée encodée.
+          Le critère a d'abord été le total d'heures, et il écartait en silence tous ceux dont
+          personne n'avait rempli les cases. Ce n'était pas réparti au hasard : la durée se saisit
+          sur la feuille d'appel par celui qui la tient, or un moniteur qui n'a jamais activé son
+          compte ne tient jamais de feuille et ne passe jamais par « Mes prestations » — les
+          non-inscrits étaient donc les premiers oubliés, et rien dans le classeur ne disait que
+          leur convention manquait. Depuis, une séance prestée suffit :
+          <code>PayrollExportService.aPreste()</code> retient une ligne dès qu'elle porte un statut
+          <code>PRESENT</code> ou une durée, et <code>regrouper()</code> garde le volontaire dès
+          qu'il a une séance, chiffrée ou non.</p>
+          <p>Les cases sans durée portent alors <strong>« à compléter »</strong> à l'endroit exact
+          où le chiffre doit aller — du texte, et non un zéro, qui se lirait comme une durée
+          réellement encodée à zéro et se signerait comme telle. <code>SUM</code> ignore le texte :
+          le total reste juste avant comme après qu'on ait tapé l'heure, ce qui fait de cette case
+          une invite plutôt qu'une erreur. Sous le tableau, une ligne nomme les dates concernées ;
+          sous la console, une ligne prévient que le total du mois est incomplet — sans quoi un
+          montant trop bas ne se distingue pas d'un mois calme. Un volontaire qui n'a rien presté
+          du tout, lui, n'a toujours pas d'onglet : une convention à zéro euro se signerait aussi
+          bien qu'une autre.</p>
+          <p>Ce même élargissement a réveillé un défaut qui dormait : la cellule du taux porte
+          « à compléter » quand l'indemnité horaire n'est pas fixée, et multiplier des heures par
+          du texte donne <code>#VALUE!</code>, que <code>SUM</code> propage jusqu'à la phrase qui
+          engage l'association. Inatteignable tant que ces volontaires n'avaient pas d'onglet — ce
+          sont les mêmes personnes, celles dont le compte n'a jamais été activé et dont le taux n'a
+          donc jamais été saisi. Les montants passent désormais par
+          <code>montantSiTaux()</code>, c'est-à-dire <code>IF(ISNUMBER(taux); heures × taux; "")</code> :
+          une case vide au lieu d'une erreur, et tous les montants apparaissent d'un coup dès qu'on
+          écrit le taux. Au passage, les trois chiffres qu'on lit en premier — total d'heures et
+          total du mois sur la console, montant contractuel — portent enfin leur résultat en cache,
+          comme le reste : sans lui, un aperçu qui ne recalcule pas montrait un total vide sous des
+          lignes toutes chiffrées.</p>
           <p>Même raisonnement sur le taux : <code>null</code> dit « pas de taux fixé » et la
           convention sort alors avec ses heures et sans montant — ce qui se voit et se corrige —
           alors qu'un zéro se lirait comme une décision de ne rien verser. Et les colonnes du

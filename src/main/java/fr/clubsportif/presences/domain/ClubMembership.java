@@ -124,6 +124,24 @@ public class ClubMembership {
     @Column(name = "stats_all_groups", nullable = false)
     private boolean statsAllGroups = false;
 
+    /**
+     * Acces au module Cours, accorde club par club.
+     *
+     * <h2>Pourquoi un droit, et pas « tous les moniteurs »</h2>
+     * Le contenu technique d'un club est sa matiere pedagogique : le gerant
+     * decide qui la voit et qui l'ecrit. Un droit refusable par defaut est le
+     * seul qui laisse ce choix — l'ouvrir a tous et compter sur la discretion
+     * ne se retire plus ensuite.
+     *
+     * <p>Il vit sur l'appartenance, et non sur {@code Monitor}, pour la meme
+     * raison que {@link #statsAllGroups} : quelqu'un qui encadre dans deux
+     * clubs peut ecrire le programme de l'un sans toucher a celui de l'autre.
+     * Un administrateur systeme n'a pas besoin de la case — voir
+     * {@code MonitorPrincipal.getModules()}.</p>
+     */
+    @Column(name = "module_cours", nullable = false)
+    private boolean moduleCours = false;
+
     // Une derogation permanente a vecu ici : une case « autorise a encadrer les
     // jours reserves ». Elle disait « cette personne encadre le mardi », alors
     // que la regle du club dit « elle encadre ce mardi-la ». Les laissez-passer

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Cours')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{cours/nav :: nav('calendrier')}"></nav>
+
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${seance.group.name}">Groupe</div>
+            <h1 th:text="${dateLibelle}">Dimanche 4 octobre 2026</h1>
+            <div class="subtitle">
+                <span th:with="horaire=${seance.group.horaireLabelDe(seance.date.dayOfWeek)}"
+                      th:if="${!horaire.isEmpty()}" th:text="|${horaire} · |"></span>
+                <span th:if="${seance.attaque != null}">Attaque du jour :
+                    <strong th:text="${seance.attaque.nom}">Saisie de poignet</strong></span>
+            </div>
+        </div>
+        <div class="page-actions">
+            <a class="btn btn-ghost" th:href="@{/cours(club=${club.id})}">← Calendrier</a>
+        </div>
+    </div>
+
+    <!-- La consigne en vigueur, s'il y en a une. Elle vient du dernier retour écrit
+         sur ce groupe, et c'est elle qui a orienté ce cours. -->
+    <div class="card section" th:if="${consigne != null and !consigne.isEmpty()}">
+        <div class="card-head">Consigne retenue</div>
+        <div class="card-body">
+            <p style="margin: 0" th:text="${consigne}">Espacer les projections.</p>
+        </div>
+    </div>
+
+    <div class="empty" th:if="${seance.lignes.isEmpty()}">
+        Ce cours est vide : aucune défense du programme ne se rattache à son attaque. Complétez le
+        programme technique, puis relancez une génération.
+    </div>
+
+    <!-- Un bloc par ceinture. Toutes celles qui ont de la matière sont là ; une
+         ceinture absente signifie qu'aucune défense n'a encore été encodée pour
+         elle sur cette attaque. -->
+    <div class="card section" th:each="bloc : ${seance.blocs}">
+        <div class="card-head" th:text="${bloc.libelle}">Ceinture blanche</div>
+        <div class="card-body">
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th style="width: 1%">#</th>
+                        <th>Défense</th>
+                        <th>Famille</th>
+                        <th>Clé finale</th>
+                        <th></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="l : ${bloc.lignes}">
+                        <td th:text="${l.rang}">1</td>
+                        <td th:text="${l.defense}">Ikkyo</td>
+                        <td th:text="${l.familleLabel}">Clé</td>
+                        <td>
+                            <span th:if="${l.cleFinale != null}" th:text="${l.cleLabel}">Nikkyo au sol</span>
+                            <span th:if="${l.cleFinale == null}" class="hint">—</span>
+                        </td>
+                        <td style="text-align: right">
+                            <span class="pill pill-muted" th:if="${l.revision}"
+                                  th:text="|révision — ${l.niveauSource}|">révision</span>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ------------------------------------------------------------- le retour -->
+    <div class="card section">
+        <div class="card-head">Après le cours</div>
+        <div class="card-body">
+
+            <div th:if="${seance.aUnCommentaire()}">
+                <p class="overline">Retour déjà écrit</p>
+                <p th:text="${seance.commentaire}">Trop de projections pour les blanches.</p>
+                <p class="hint" th:if="${seance.commentaireBy != null}"
+                   th:text="|par ${seance.commentaireBy.fullName}|">par Jean Dupont</p>
+            </div>
+
+            <p class="hint">
+                Écrivez ce qui n'a pas fonctionné, ce qui est passé trop vite, ce qu'il faut
+                reprendre. À la validation, les cours <strong>à venir</strong> de ce groupe sont
+                régénérés en tenant compte de la remarque. Les cours passés, eux, ne bougent jamais.
+                <strong>Sans remarque, rien ne change</strong> : ouvrir cette page ne rebat pas le
+                trimestre.
+            </p>
+
+            <p class="hint" th:unless="${peutCommenter}">
+                Le champ de retour s'ouvre après la séance, et pour les moniteurs qui encadrent ce
+                groupe. Un cours à venir ne se commente pas : une fois commenté, il n'est plus
+                régénéré, et il resterait figé jusqu'à la fin de la saison.
+            </p>
+
+            <form method="post" th:if="${peutCommenter}"
+                  th:action="@{'/cours/seance/' + ${seance.id} + '/retour'}">
+                <input type="hidden" name="club" th:value="${club.id}">
+                <div class="field">
+                    <label for="commentaire">Remarque sur ce cours</label>
+                    <textarea id="commentaire" name="commentaire" rows="4" maxlength="4000"
+                              placeholder="Le nikkyo n'est pas passé chez les blanches, à reprendre. Trop de projections d'affilée."></textarea>
+                </div>
+                <button class="btn btn-accent" type="submit">Enregistrer et régénérer la suite</button>
+            </form>
+        </div>
+    </div>
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

@@ -37,16 +37,31 @@ import java.util.TreeSet;
  * supprimer. Chaque formule porte tout de meme son resultat en cache, pour
  * qu'une visionneuse qui ne calcule pas affiche quand meme quelque chose.
  *
- * <h2>Pas d'heures, pas d'onglet</h2>
- * Un volontaire qui n'a rien preste ce mois-la n'a pas de convention a signer.
- * Son onglet n'est pas ecrit vide : il n'est pas ecrit du tout. Une convention
- * a zero euro se signerait aussi bien qu'une autre, et c'est precisement ce
- * qu'on ne veut pas voir circuler.
+ * <h2>Une prestation, une convention</h2>
+ * Ce qui fait exister un onglet, c'est d'avoir preste — pas d'avoir une duree
+ * encodee. Le critere etait d'abord le total d'heures, et il ecartait en
+ * silence tous ceux dont personne n'avait rempli les cases : typiquement les
+ * moniteurs qui n'ont jamais active leur compte, donc ceux qui ne se connectent
+ * pas pour encoder leur propre temps. Leur convention n'existait pas, et rien
+ * ne le disait. Une seance prestee suffit desormais, et les cases manquantes
+ * portent « a completer » la ou le chiffre doit aller — les formules les
+ * ignorent tant qu'elles sont vides et les reprennent des qu'on les remplit.
+ *
+ * <p>Un volontaire qui n'a rien preste du tout ce mois-la, lui, n'a toujours
+ * pas d'onglet : une convention a zero euro se signerait aussi bien qu'une
+ * autre, et c'est precisement ce qu'on ne veut pas voir circuler.</p>
  */
 @Service
 public class ConventionVolontariatService {
 
-    /** Une prestation, telle que le classeur en a besoin. */
+    /**
+     * Une prestation, telle que le classeur en a besoin.
+     *
+     * <p>{@code minutes} vaut zero quand la seance a bien ete prestee mais que
+     * sa duree n'a jamais ete encodee. Ce n'est pas la meme chose qu'une
+     * absence : l'appelant ne transmet que des seances reellement prestees,
+     * et un zero signifie donc « a completer », jamais « rien fait ».</p>
+     */
     public record Prestation(Long moniteurId, String nom, String prenom, String adresse,
                              Integer tauxCents, String compteVersement, LocalDate date, int minutes) {
 
@@ -57,9 +72,17 @@ public class ConventionVolontariatService {
         }
     }
 
-    /** Ce qu'on retient d'un volontaire, une fois ses prestations regroupees. */
+    /**
+     * Ce qu'on retient d'un volontaire, une fois ses prestations regroupees.
+     *
+     * <p>{@code joursSansDuree} porte les seances prestees dont la duree
+     * manque. Elles ne peuvent pas vivre dans {@code minutesParJour} : un zero
+     * y serait indistinguable d'une duree reellement encodee a zero, et la
+     * convention afficherait « 0 » la ou elle doit reclamer un chiffre.</p>
+     */
     private record Volontaire(Long id, String nom, String prenom, String adresse, Integer tauxCents,
-                              String compteVersement, Map<LocalDate, Integer> minutesParJour) {
+                              String compteVersement, Map<LocalDate, Integer> minutesParJour,
+                              java.util.SortedSet<LocalDate> joursSansDuree) {
 
         int minutesTotales() {
             int total = 0;
@@ -67,6 +90,11 @@ public class ConventionVolontariatService {
                 total += minutes;
             }
             return total;
+        }
+
+        /** A-t-il preste ce mois-ci, duree encodee ou non ? */
+        boolean aPreste() {
+            return minutesTotales() > 0 || !joursSansDuree.isEmpty();
         }
 
         String nomComplet() {
@@ -106,20 +134,28 @@ public class ConventionVolontariatService {
      * encadres le meme jour font une seule cellule, comme sur la feuille papier.
      * Ceux qui n'ont rien preste sont ecartes ici, et non plus loin : c'est la
      * seule facon d'etre sur qu'aucun onglet vide ne soit ecrit.
+     *
+     * <p>Un jour reste « sans duree » tant qu'aucune des seances de ce jour-la
+     * n'en porte une. Les deux passages se rattrapent l'un l'autre, dans
+     * n'importe quel ordre : encadrer deux groupes le mardi, dont un seul
+     * encode, doit donner une cellule chiffree et non un appel a completer.</p>
      */
     private List<Volontaire> regrouper(List<Prestation> prestations) {
         Map<Long, Volontaire> parMoniteur = new LinkedHashMap<>();
         for (Prestation p : prestations) {
             Volontaire volontaire = parMoniteur.computeIfAbsent(p.moniteurId(), id ->
                     new Volontaire(id, p.nom(), p.prenom(), p.adresse(), p.tauxCents(),
-                            p.compteVersement(), new LinkedHashMap<>()));
+                            p.compteVersement(), new LinkedHashMap<>(), new TreeSet<>()));
             if (p.minutes() > 0) {
                 volontaire.minutesParJour().merge(p.date(), p.minutes(), Integer::sum);
+                volontaire.joursSansDuree().remove(p.date());
+            } else if (!volontaire.minutesParJour().containsKey(p.date())) {
+                volontaire.joursSansDuree().add(p.date());
             }
         }
         List<Volontaire> retenus = new ArrayList<>();
         for (Volontaire volontaire : parMoniteur.values()) {
-            if (volontaire.minutesTotales() > 0) {
+            if (volontaire.aPreste()) {
                 retenus.add(volontaire);
             }
         }
@@ -139,9 +175,9 @@ public class ConventionVolontariatService {
     private List<DayOfWeek> colonnes(Club club, List<Prestation> prestations) {
         TreeSet<DayOfWeek> jours = new TreeSet<>(TrainingDays.parse(club.getTrainingDays()));
         for (Prestation p : prestations) {
-            if (p.minutes() > 0) {
-                jours.add(p.date().getDayOfWeek());
-            }
+            // Y compris les seances sans duree : sans leur colonne, la case a
+            // completer n'existerait nulle part, et l'heure resterait perdue.
+            jours.add(p.date().getDayOfWeek());
         }
         if (jours.isEmpty()) {
             jours.add(DayOfWeek.SUNDAY);
@@ -229,6 +265,8 @@ public class ConventionVolontariatService {
         int premiereLigne = feuille.nombreDeLignes() + 1;
         String colHeures = colonne(dates.size() + 1);
         String colMontant = colonne(dates.size() + 2);
+        double heuresDuMois = 0;
+        double montantDuMois = 0;
 
         for (Volontaire volontaire : volontaires) {
             int ligne = feuille.nombreDeLignes() + 1;
@@ -238,7 +276,7 @@ public class ConventionVolontariatService {
             for (LocalDate date : dates) {
                 Integer minutes = volontaire.minutesParJour().get(date);
                 heures += minutes == null ? 0 : minutes / 60.0;
-                cellules.add(minutes == null ? Cell.vide() : Cell.decimal(arrondi(minutes / 60.0)));
+                cellules.add(cellule(minutes, volontaire.joursSansDuree().contains(date)));
             }
             String plage = colonne(1) + ligne + ":" + colonne(dates.size()) + ligne;
             cellules.add(Cell.formule("SUM(" + plage + ")", arrondi(heures)));
@@ -248,6 +286,8 @@ public class ConventionVolontariatService {
                     ? Cell.texte("taux non renseigné", Style.ITALIQUE)
                     : Cell.formule(colHeures + ligne + "*" + montantDuTaux(volontaire), montant, Style.EURO));
             feuille.ligne(cellules.toArray(new Cell[0]));
+            heuresDuMois += heures;
+            montantDuMois += montant == null ? 0 : montant;
         }
 
         int derniereLigne = feuille.nombreDeLignes();
@@ -256,10 +296,44 @@ public class ConventionVolontariatService {
         for (int i = 0; i < dates.size(); i++) {
             totaux.add(Cell.vide());
         }
-        totaux.add(Cell.formule("SUM(" + colHeures + premiereLigne + ":" + colHeures + derniereLigne + ")", null));
+        // Les deux chiffres qu'on lit en premier portent leur resultat en cache,
+        // comme tous les autres : sans lui, l'apercu d'un explorateur de
+        // fichiers ou une piece jointe ouverte en lecture seule montrerait un
+        // total vide sous des lignes toutes chiffrees.
+        totaux.add(Cell.formule("SUM(" + colHeures + premiereLigne + ":" + colHeures + derniereLigne + ")",
+                arrondi(heuresDuMois), Style.DECIMAL_GRAS));
         totaux.add(Cell.formule("SUM(" + colMontant + premiereLigne + ":" + colMontant + derniereLigne + ")",
-                null, Style.EURO));
+                arrondi(montantDuMois), Style.EURO));
         feuille.ligne(totaux.toArray(new Cell[0]));
+
+        avertissement(feuille, volontaires);
+    }
+
+    /**
+     * L'avertissement de fin de console. Il ne s'ecrit que s'il a lieu d'etre.
+     *
+     * <p>Sans lui, un total du mois trop bas ne se distingue pas d'un mois
+     * calme : le tresorier verserait la somme affichee sans savoir qu'elle est
+     * incomplete. Le dire une fois, en clair, sous le total, coute une ligne.</p>
+     */
+    private void avertissement(XlsxWriter.Feuille feuille, List<Volontaire> volontaires) {
+        int concernes = 0;
+        for (Volontaire volontaire : volontaires) {
+            if (!volontaire.joursSansDuree().isEmpty()) {
+                concernes++;
+            }
+        }
+        if (concernes == 0) {
+            return;
+        }
+        feuille.ligneVide();
+        feuille.ligne(Cell.texte(concernes == 1
+                ? "1 volontaire a des séances prestées dont la durée n'a pas été encodée."
+                : concernes + " volontaires ont des séances prestées dont la durée n'a pas été encodée.",
+                Style.ITALIQUE));
+        feuille.ligne(Cell.texte("Les cases « " + A_COMPLETER + " » marquent ces séances : le total et le "
+                + "montant ci-dessus restent incomplets tant qu'elles ne portent pas de chiffre.",
+                Style.ITALIQUE));
     }
 
     /**
@@ -328,8 +402,29 @@ public class ConventionVolontariatService {
         secretEtSignatures(f, club, volontaire);
     }
 
-    /** Les deux references dont le reste de la convention a besoin. */
-    private record Reperes(String taux, String montantTotal) { }
+    /** Les deux references dont le reste de la convention a besoin, et le total en cache. */
+    private record Reperes(String taux, String montantTotal, Double montantEnCache) { }
+
+    /**
+     * Un montant, calcule seulement si le taux en est un.
+     *
+     * <h2>Pourquoi ce garde-fou existe</h2>
+     * La cellule du taux porte « a completer » — donc du texte — tant que
+     * personne n'a fixe l'indemnite horaire du volontaire. Multiplier des
+     * heures par du texte donne <code>#VALUE!</code>, que <code>SUM</code>
+     * <strong>propage</strong> ensuite jusqu'a la phrase qui engage
+     * l'association : « le montant total est de #VALUE! ». Le defaut dormait,
+     * inatteignable, tant qu'un volontaire sans duree encodee n'avait pas
+     * d'onglet — or ce sont justement les memes personnes, celles dont le
+     * compte n'a jamais ete active et dont le taux n'a donc jamais ete saisi.
+     *
+     * <p>{@code IF(ISNUMBER(...))} rend une case vide au lieu d'une erreur, et
+     * ne coute rien au cas normal : des qu'on ecrit le taux, tous les montants
+     * apparaissent d'un coup.</p>
+     */
+    private static String montantSiTaux(String expression, String refTaux) {
+        return "IF(ISNUMBER(" + refTaux + ")," + expression + ",\"\")";
+    }
 
     /**
      * Le tableau des prestations. Une paire de lignes par semaine : les dates,
@@ -388,16 +483,18 @@ public class ConventionVolontariatService {
             double totalSemaine = 0;
             for (DayOfWeek jour : jours) {
                 LocalDate date = semaine.lundi().plusDays(jour.getValue() - 1L);
-                Integer minutes = YearMonth.from(date).equals(mois)
-                        ? volontaire.minutesParJour().get(date) : null;
+                boolean duMois = YearMonth.from(date).equals(mois);
+                Integer minutes = duMois ? volontaire.minutesParJour().get(date) : null;
                 totalSemaine += minutes == null ? 0 : minutes / 60.0;
-                heures.add(minutes == null ? Cell.vide() : Cell.decimal(arrondi(minutes / 60.0)));
+                heures.add(cellule(minutes, duMois && volontaire.joursSansDuree().contains(date)));
             }
             String plage = colonne(1) + ligne + ":" + colonne(jours.size()) + ligne;
             heures.add(Cell.formule("SUM(" + plage + ")", arrondi(totalSemaine)));
             Double montant = volontaire.tauxCents() == null
                     ? null : arrondi(totalSemaine * volontaire.tauxCents() / 100.0);
-            heures.add(Cell.formule(colonne(colTotalHeures) + ligne + "*" + refTaux, montant, Style.EURO));
+            heures.add(Cell.formule(
+                    montantSiTaux(colonne(colTotalHeures) + ligne + "*" + refTaux, refTaux),
+                    montant, Style.EURO));
             f.ligne(heures.toArray(new Cell[0]));
             lignesDeTotal.add(ligne);
         }
@@ -409,13 +506,23 @@ public class ConventionVolontariatService {
             total.add(Cell.vide());
         }
         total.add(Cell.formule(somme(colonne(colTotalHeures), lignesDeTotal),
-                arrondi(volontaire.minutesTotales() / 60.0), Style.GRAS));
+                arrondi(volontaire.minutesTotales() / 60.0), Style.DECIMAL_GRAS));
         Double montantTotal = volontaire.tauxCents() == null ? null
                 : arrondi(volontaire.minutesTotales() / 60.0 * volontaire.tauxCents() / 100.0);
-        total.add(Cell.formule(somme(colonne(colMontant), lignesDeTotal), montantTotal, Style.EURO));
+        total.add(Cell.formule(montantSiTaux(somme(colonne(colMontant), lignesDeTotal), refTaux),
+                montantTotal, Style.EURO));
         f.ligne(total.toArray(new Cell[0]));
 
-        return new Reperes(refTaux, "$" + colonne(colMontant) + "$" + ligneTotal);
+        // Dire pourquoi une case reclame un chiffre, et ce qui se passe quand on
+        // l'ecrit. La convention se relit a deux, souvent par quelqu'un qui n'a
+        // jamais vu l'application : l'explication doit etre sur la feuille.
+        if (!volontaire.joursSansDuree().isEmpty()) {
+            f.ligne(Cell.texte("Séance(s) prestée(s) sans durée encodée : " + datesCourtes(volontaire)
+                    + ". Écrire les heures dans les cases « " + A_COMPLETER
+                    + " » met à jour le total et le montant.", Style.ITALIQUE));
+        }
+
+        return new Reperes(refTaux, "$" + colonne(colMontant) + "$" + ligneTotal, montantTotal);
     }
 
     /**
@@ -444,7 +551,7 @@ public class ConventionVolontariatService {
         // Corriger une heure plus haut corrige donc aussi la phrase qui engage
         // l'association — c'est tout l'interet d'un classeur vivant.
         f.ligne(Cell.texte("   prestée, dont le montant total est de"),
-                Cell.formule(reperes.montantTotal(), null, Style.EURO));
+                Cell.formule(reperes.montantTotal(), reperes.montantEnCache(), Style.EURO));
         f.ligne(Cell.texte("   Ce montant ne sera pas considéré comme une rémunération s'il ne dépasse pas les"));
         f.ligne(Cell.texte("   montants maximums prévus par la loi. Ce montant est indexé chaque année."));
         f.ligneVide();
@@ -502,6 +609,38 @@ public class ConventionVolontariatService {
     }
 
     // ----------------------------------------------------------------- outils
+
+    /**
+     * Ce qu'on ecrit dans la case ou devrait se trouver une heure.
+     *
+     * <h2>Pourquoi du texte, et pas un zero</h2>
+     * Un zero se lit comme une duree encodee a zero, et se signe comme telle.
+     * Le texte, lui, dit ce qu'il attend. Et il ne derange pas les formules :
+     * {@code SUM} ignore le texte, de sorte que le total reste juste avant
+     * comme apres qu'on l'ait remplace par un chiffre — ce qui fait de cette
+     * case une invite, et non une erreur a corriger.
+     */
+    private static Cell cellule(Integer minutes, boolean aCompleter) {
+        if (minutes != null) {
+            return Cell.decimal(arrondi(minutes / 60.0));
+        }
+        return aCompleter ? Cell.texte(A_COMPLETER, Style.ITALIQUE) : Cell.vide();
+    }
+
+    /** « 03/06, 10/06 » — de quoi retrouver la seance sans quitter la feuille. */
+    private static String datesCourtes(Volontaire volontaire) {
+        StringBuilder liste = new StringBuilder();
+        for (LocalDate date : volontaire.joursSansDuree()) {
+            if (liste.length() > 0) {
+                liste.append(", ");
+            }
+            liste.append(String.format("%02d/%02d", date.getDayOfMonth(), date.getMonthValue()));
+        }
+        return liste.toString();
+    }
+
+    /** Le meme mot dans la grille et dans les explications : on le nomme. */
+    private static final String A_COMPLETER = "à compléter";
 
     /** Une ligne « libelle : valeur », ou rien du tout si la valeur manque. */
     private void champ(XlsxWriter.Feuille f, String libelle, String valeur) {

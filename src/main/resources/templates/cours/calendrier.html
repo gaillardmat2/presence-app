@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Cours')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{cours/nav :: nav('calendrier')}"></nav>
+
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${club.displayName}">Club</div>
+            <h1>Cours</h1>
+            <div class="subtitle">
+                Un cours par groupe et par séance, découpé par ceinture. Cliquez sur un cours pour
+                le lire et y laisser votre retour.
+            </div>
+        </div>
+        <div class="page-actions" th:if="${peutEcrire}">
+            <form method="post" th:action="@{/cours/generer}" class="inline"
+                  data-confirmer="Générer les cours de tous les groupes jusqu'au 30 juin ? Les cours déjà commentés et ceux du passé ne seront pas touchés.">
+                <input type="hidden" name="club" th:value="${club.id}">
+                <button class="btn btn-accent" type="submit" th:disabled="${!pretAGenerer}">
+                    Générer jusqu'au 30 juin
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <form th:replace="~{cours/nav :: filtres('/cours')}"></form>
+
+    <div class="card section" th:unless="${pretAGenerer}">
+        <div class="card-body">
+            <p class="hint" style="margin: 0">
+                Le programme est vide. Encodez au moins une défense — une attaque, la défense qu'on
+                lui oppose et la ceinture à laquelle elle se voit — dans
+                <a th:href="@{/cours/catalogue(club=${club.id})}">Programme technique</a>,
+                et le bouton de génération s'activera.
+            </p>
+        </div>
+    </div>
+
+    <!-- Le mois, et de quoi en changer. Un calendrier se lit mois par mois : afficher
+         la saison entière d'un coup aurait donné trois cents lignes que personne ne
+         parcourt. -->
+    <div class="row-inline" style="justify-content: space-between; margin-bottom: 12px">
+        <a class="btn btn-ghost btn-sm"
+           th:href="@{/cours(club=${club.id}, mois=${moisPrecedent})}">← Mois précédent</a>
+        <span class="overline" th:text="${moisLibelle}">Septembre 2026</span>
+        <a class="btn btn-ghost btn-sm"
+           th:href="@{/cours(club=${club.id}, mois=${moisSuivant})}">Mois suivant →</a>
+    </div>
+
+    <div class="empty" th:if="${aucuneSeance}">
+        Aucun cours sur ce mois. S'il devrait y en avoir, lancez la génération : elle écrit les
+        séances de tous les groupes actifs jusqu'au
+        <span th:text="${#temporals.format(finDeSaison, 'dd/MM/yyyy')}">30/06/2027</span>.
+    </div>
+
+    <div class="card section" th:each="journee : ${jours}">
+        <div class="card-head">
+            <span th:text="${journee.libelle}">Dimanche 4 octobre 2026</span>
+            <span class="pill pill-muted" th:if="${journee.passee}">passé</span>
+        </div>
+        <div class="card-body">
+            <div class="roster">
+                <div class="roster-row" th:each="s : ${journee.seances}">
+                    <div class="roster-main">
+                        <a class="roster-name" th:href="@{'/cours/seance/' + ${s.id}(club=${club.id})}"
+                           th:text="${s.group.name}">Groupe</a>
+                        <span class="roster-note" th:if="${s.attaque != null}"
+                              th:text="|Attaque : ${s.attaque.nom}|">Attaque</span>
+                        <span class="roster-note" th:if="${s.attaque == null}">Aucune attaque retenue</span>
+                    </div>
+                    <div class="status-group">
+                        <span class="pill pill-accent" th:if="${s.aUnCommentaire()}"
+                              title="Un retour a été écrit après ce cours">retour écrit</span>
+                        <a class="btn btn-outline btn-sm"
+                           th:href="@{'/cours/seance/' + ${s.id}(club=${club.id})}">Ouvrir</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

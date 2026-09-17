@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Programme technique')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{cours/nav :: nav('catalogue')}"></nav>
+
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${club.displayName}">Club</div>
+            <h1>Programme technique</h1>
+            <div class="subtitle">
+                Ce que le club sait faire : ses attaques, ses clés finales, et les défenses qui les
+                relient. C'est d'ici que les cours sont tirés.
+            </div>
+        </div>
+    </div>
+
+    <form th:replace="~{cours/nav :: filtres('/cours/catalogue')}"></form>
+
+    <div class="card section" th:unless="${peutEcrire}">
+        <div class="card-body">
+            <p class="hint" style="margin: 0">
+                Vous consultez le programme. Le modifier revient au gérant du club : c'est la matière
+                pédagogique commune, et elle n'a qu'une seule main.
+            </p>
+        </div>
+    </div>
+
+    <!-- ------------------------------------------------------- les attaques -->
+    <div class="card section">
+        <div class="card-head">Attaques</div>
+        <div class="card-body">
+            <p class="hint">
+                Elles sont peu nombreuses et reviennent sans cesse : les choisir dans une liste évite
+                d'en avoir trois orthographes, et un cours qui croit en travailler deux.
+            </p>
+
+            <form method="post" th:action="@{/cours/catalogue/attaque}" class="row-inline"
+                  th:if="${peutEcrire}" style="gap: 8px; margin-bottom: 12px">
+                <input type="hidden" name="club" th:value="${club.id}">
+                <div class="field" style="flex: 1">
+                    <label for="attaque-nom">Nouvelle attaque</label>
+                    <input type="text" id="attaque-nom" name="nom" maxlength="120"
+                           placeholder="Saisie de poignet, coup de poing direct…" required>
+                </div>
+                <button class="btn btn-accent" type="submit">Ajouter</button>
+            </form>
+
+            <div class="empty" th:if="${attaques.isEmpty()}">
+                Aucune attaque. C'est par là qu'il faut commencer : une défense se rattache toujours
+                à une attaque.
+            </div>
+
+            <div class="table-wrap" th:unless="${attaques.isEmpty()}">
+                <table>
+                    <thead>
+                    <tr><th>Attaque</th><th>État</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="a : ${attaques}">
+                        <td th:text="${a.nom}">Saisie de poignet</td>
+                        <td>
+                            <span class="pill pill-accent" th:if="${a.actif}">au programme</span>
+                            <span class="pill pill-muted" th:unless="${a.actif}">retirée</span>
+                        </td>
+                        <td style="text-align: right">
+                            <form method="post" class="inline" th:if="${peutEcrire}"
+                                  th:action="@{'/cours/catalogue/attaque/' + ${a.id} + '/basculer'}">
+                                <input type="hidden" name="club" th:value="${club.id}">
+                                <button class="btn btn-ghost btn-sm" type="submit"
+                                        th:text="${a.actif} ? 'Retirer' : 'Remettre'">Retirer</button>
+                            </form>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ---------------------------------------------------- les clés finales -->
+    <div class="card section">
+        <div class="card-head">Clés finales</div>
+        <div class="card-body">
+            <p class="hint">
+                Ce qui termine la technique. Une défense peut en admettre plusieurs ; le cours en
+                retient une, et c'est celle-là qui reste inscrite sur la feuille.
+            </p>
+
+            <form method="post" th:action="@{/cours/catalogue/cle}" class="row-inline"
+                  th:if="${peutEcrire}" style="gap: 8px; margin-bottom: 12px">
+                <input type="hidden" name="club" th:value="${club.id}">
+                <div class="field" style="flex: 1">
+                    <label for="cle-nom">Nouvelle clé finale</label>
+                    <input type="text" id="cle-nom" name="nom" maxlength="120"
+                           placeholder="Nikkyo au sol, immobilisation dorsale…" required>
+                </div>
+                <button class="btn btn-accent" type="submit">Ajouter</button>
+            </form>
+
+            <div class="empty" th:if="${cles.isEmpty()}">
+                Aucune clé finale. Ce n'est pas bloquant : la clé finale est facultative, et une
+                défense peut très bien n'en proposer aucune.
+            </div>
+
+            <div class="table-wrap" th:unless="${cles.isEmpty()}">
+                <table>
+                    <thead>
+                    <tr><th>Clé finale</th><th>État</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="c : ${cles}">
+                        <td th:text="${c.nom}">Nikkyo au sol</td>
+                        <td>
+                            <span class="pill pill-accent" th:if="${c.actif}">au programme</span>
+                            <span class="pill pill-muted" th:unless="${c.actif}">retirée</span>
+                        </td>
+                        <td style="text-align: right">
+                            <form method="post" class="inline" th:if="${peutEcrire}"
+                                  th:action="@{'/cours/catalogue/cle/' + ${c.id} + '/basculer'}">
+                                <input type="hidden" name="club" th:value="${club.id}">
+                                <button class="btn btn-ghost btn-sm" type="submit"
+                                        th:text="${c.actif} ? 'Retirer' : 'Remettre'">Retirer</button>
+                            </form>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ------------------------------------------------------- les défenses -->
+    <div class="card section">
+        <div class="card-head">Défenses</div>
+        <div class="card-body">
+            <p class="hint">
+                La ceinture indiquée est un <strong>plancher</strong>, pas une case : une technique
+                vue pour la blanche reste au programme de toutes les ceintures au-dessus, qui la
+                révisent pendant que les débutants la découvrent.
+            </p>
+
+            <form method="post" th:action="@{/cours/catalogue/technique}" th:if="${peutEcrire}"
+                  style="margin-bottom: 16px">
+                <input type="hidden" name="club" th:value="${club.id}">
+
+                <div class="field">
+                    <label for="technique-attaque">Attaque</label>
+                    <select id="technique-attaque" name="attaque" required>
+                        <option value="" disabled selected>Choisir une attaque…</option>
+                        <option th:each="a : ${attaquesActives}" th:value="${a.id}"
+                                th:text="${a.nom}">Saisie de poignet</option>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label for="technique-nom">Défense</label>
+                    <input type="text" id="technique-nom" name="nom" maxlength="160"
+                           placeholder="Ikkyo, sortie en tenkan…" required>
+                </div>
+
+                <div class="field">
+                    <label for="technique-famille">Famille</label>
+                    <select id="technique-famille" name="famille">
+                        <option th:each="f : ${familles}" th:value="${f.name()}"
+                                th:text="${f.label}">Clé</option>
+                    </select>
+                    <p class="hint">
+                        Elle sert à équilibrer un cours, et à comprendre une remarque du type
+                        « trop de projections pour les blanches ».
+                    </p>
+                </div>
+
+                <div class="field">
+                    <label for="technique-niveau">Vue à partir de la ceinture</label>
+                    <select id="technique-niveau" name="niveau" required>
+                        <option value="" disabled selected>Choisir une ceinture…</option>
+                        <option th:each="b : ${ceintures}" th:value="${b.name()}"
+                                th:text="${b.label}">Ceinture blanche</option>
+                    </select>
+                </div>
+
+                <div class="field" th:unless="${clesActives.isEmpty()}">
+                    <label for="technique-cles">Clés finales possibles</label>
+                    <select id="technique-cles" name="cles" multiple size="4">
+                        <option th:each="c : ${clesActives}" th:value="${c.id}"
+                                th:text="${c.nom}">Nikkyo au sol</option>
+                    </select>
+                    <p class="hint">
+                        Facultatif, et on peut en cocher plusieurs : le cours en piochera une.
+                    </p>
+                </div>
+
+                <button class="btn btn-accent" type="submit">Ajouter la défense</button>
+            </form>
+
+            <div class="empty" th:if="${techniques.isEmpty()}">
+                Aucune défense encodée. Une seule suffit pour générer un premier cours.
+            </div>
+
+            <div class="table-wrap" th:unless="${techniques.isEmpty()}">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Ceinture</th>
+                        <th>Attaque</th>
+                        <th>Défense</th>
+                        <th>Famille</th>
+                        <th>Clés finales</th>
+                        <th></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="t : ${techniques}">
+                        <td th:text="${t.niveau.label}">Ceinture blanche</td>
+                        <td th:text="${t.attaque.nom}">Saisie de poignet</td>
+                        <td>
+                            <span th:text="${t.nom}">Ikkyo</span>
+                            <span class="pill pill-muted" th:unless="${t.actif}">retirée</span>
+                        </td>
+                        <td th:text="${t.famille.label}">Clé</td>
+                        <td>
+                            <span th:if="${t.clesFinales.isEmpty()}" class="hint">—</span>
+                            <span th:each="c,i : ${t.clesFinales}">
+                                <span th:text="${c.nom}">Nikkyo au sol</span><span
+                                        th:unless="${i.last}">, </span>
+                            </span>
+                        </td>
+                        <td style="text-align: right">
+                            <form method="post" class="inline" th:if="${peutEcrire}"
+                                  th:action="@{'/cours/catalogue/technique/' + ${t.id} + '/basculer'}">
+                                <input type="hidden" name="club" th:value="${club.id}">
+                                <button class="btn btn-ghost btn-sm" type="submit"
+                                        th:text="${t.actif} ? 'Retirer' : 'Remettre'">Retirer</button>
+                            </form>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

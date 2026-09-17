@@ -25,7 +25,10 @@ class BeltTest {
         List<Belt> adultes = Belt.of(BeltCategory.ADULTE);
 
         assertEquals(7, enfants.size());
-        assertEquals(6, adultes.size());
+        // Sept aussi chez les adultes depuis que la jaune y a retrouve sa place :
+        // blanche, jaune, orange, verte, bleue, marron, noire.
+        assertEquals(7, adultes.size());
+        assertEquals(Belt.ADULTE_JAUNE, adultes.get(1));
 
         assertEquals(Belt.ENFANT_BLANCHE, enfants.get(0));
         assertEquals(Belt.ENFANT_JAUNE_2_ORANGE, enfants.get(enfants.size() - 1));
@@ -53,6 +56,23 @@ class BeltTest {
         assertFalse(Belt.ENFANT_BLANCHE == Belt.ADULTE_BLANCHE);
         assertEquals("Ceinture blanche (Enfant)", Belt.ENFANT_BLANCHE.getFullLabel());
         assertEquals("Ceinture blanche (Adulte)", Belt.ADULTE_BLANCHE.getFullLabel());
+    }
+
+    /**
+     * La regle du module Cours : une technique vue pour une ceinture est connue
+     * de toutes celles au-dessus.
+     */
+    @Test
+    void auMoinsClasseALInterieurDUnCursusEtPasEntreDeux() {
+        assertTrue(Belt.ADULTE_NOIRE.auMoins(Belt.ADULTE_BLANCHE));
+        assertTrue(Belt.ADULTE_ORANGE.auMoins(Belt.ADULTE_JAUNE));
+        assertTrue(Belt.ADULTE_BLANCHE.auMoins(Belt.ADULTE_BLANCHE), "un grade se vaut lui-meme");
+        assertFalse(Belt.ADULTE_BLANCHE.auMoins(Belt.ADULTE_NOIRE));
+
+        // Entre cursus, aucun classement : la reponse prudente est « non ».
+        assertFalse(Belt.ADULTE_NOIRE.auMoins(Belt.ENFANT_BLANCHE));
+        assertFalse(Belt.ENFANT_JAUNE.auMoins(Belt.ADULTE_BLANCHE));
+        assertFalse(Belt.ADULTE_NOIRE.auMoins(null));
     }
 
     /** La noire ouvrira l'encadrement en semaine ; aucun grade enfant ne le fait. */

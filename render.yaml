@@ -37,6 +37,18 @@ services:
       - key: APP_CRYPTO_KEY
         sync: false
 
+      # La cle de l'API Anthropic. Elle sert a DEUX fonctions, toutes deux
+      # facultatives : la lecture automatique des pieces justificatives
+      # (module Comptabilite) et l'interpretation des retours de fin de cours
+      # (module Cours). Sans elle, les deux continuent de fonctionner en mode
+      # manuel — le bouton de lecture disparait, et un retour de cours est
+      # conserve tel quel au lieu d'etre traduit en consigne.
+      #
+      # Une seule variable pour les deux : deux reglages pour un meme
+      # fournisseur n'auraient produit que deux facons d'en oublier un.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+
       # Base PostgreSQL geree par Render (bloc databases ci-dessous).
       - key: DB_HOST
         fromDatabase:

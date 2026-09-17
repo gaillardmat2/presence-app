@@ -58,6 +58,10 @@ public class BackupService {
             "person",
             "monitor",
             "training_group",
+            // Les horaires propres a un jour. Juste apres le groupe : ils le
+            // referencent, et une restauration qui les perdrait rendrait a tous
+            // les jours le meme creneau, sans rien signaler.
+            "training_group_horaire",
             "club_membership",
             // Les groupes encadres EN PLUS du rattachement. Apres
             // club_membership et training_group, qu'elle reference.
@@ -118,6 +122,22 @@ public class BackupService {
             "alert_popup_seen",
             "alert_recipient",
             "account_event",
+            // Le vocabulaire comptable ajoute par le sysadmin. Il manquait
+            // depuis sa creation : une restauration rendait une base ou les
+            // sous-categories ajoutees apres coup avaient disparu, et les
+            // mouvements qui s'y rattachaient se retrouvaient sans ligne de
+            // plan. Signale par outils/verif-sauvegarde.py.
+            "plan_comptable_line",
+            // Le module Cours. Apres club, training_group et monitor, qu'il
+            // reference. Sans ces six lignes, une restauration rendrait une base
+            // ou le programme technique et tous les cours de la saison auraient
+            // disparu — sans que le rapport de restauration le signale.
+            "cours_attaque",
+            "cours_cle_finale",
+            "cours_technique",
+            "cours_technique_cle",
+            "cours_seance",
+            "cours_ligne",
             "system_setting");
 
     /** Sauvegardes conservees. Au-dela, les plus anciennes sont effacees. */

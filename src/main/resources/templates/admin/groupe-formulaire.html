@@ -38,7 +38,7 @@
                     <div class="field">
                         <label for="startTime">Heure de début</label>
                         <input type="time" id="startTime" th:field="*{startTime}">
-                        <span class="hint">Même horaire pour tous les jours d'entraînement du groupe.</span>
+                        <span class="hint">Le créneau habituel. Un jour qui sort de l'ordinaire se règle plus bas.</span>
                     </div>
                     <div class="field">
                         <label for="endTime">Heure de fin</label>
@@ -68,6 +68,42 @@
                         Deux jours atteints. Décochez-en un pour en choisir un autre —
                         au-delà, ce sont deux groupes.
                     </span>
+                </div>
+
+                <!--
+                  Les horaires par jour.
+
+                  Un groupe qui s'entraîne le mardi de 18h30 à 20h et le dimanche
+                  de 10h à 11h30 est le cas courant, pas l'exception : même
+                  public, même moniteur, même travail. Le créneau unique du haut
+                  obligeait à choisir l'horaire le moins faux, et la feuille
+                  d'appel du dimanche annonçait 18h30.
+
+                  Les sept lignes sont rendues, et app.js masque celles dont le
+                  jour n'est pas coché. Sans JavaScript, elles restent toutes
+                  visibles et le serveur ne retient que les jours cochés : c'est
+                  la même amélioration progressive que partout ailleurs ici.
+                -->
+                <div class="field" data-horaires-jours>
+                    <label>Horaires particuliers</label>
+                    <span class="hint">
+                        Laissez vide un jour qui suit le créneau ci-dessus. Ne remplissez que
+                        celui qui en sort.
+                    </span>
+                    <div class="jour-horaire" th:each="j : ${tousLesJours}"
+                         data-jour-horaire
+                         th:attr="data-jour-nom=${j.name()}"
+                         th:classappend="${groupForm.hasDay(j.name())} ? '' : 'jour-horaire-masque'">
+                        <span class="jour-horaire-nom"
+                              th:text="${#strings.capitalize(libellesJours.get(j))}">Mardi</span>
+                        <input type="time" th:name="'debuts[' + ${j.name()} + ']'"
+                               th:value="${groupForm.debuts.get(j.name())}"
+                               th:attr="aria-label=|Heure de début du ${libellesJours.get(j)}|">
+                        <span class="jour-horaire-sep">–</span>
+                        <input type="time" th:name="'fins[' + ${j.name()} + ']'"
+                               th:value="${groupForm.fins.get(j.name())}"
+                               th:attr="aria-label=|Heure de fin du ${libellesJours.get(j)}|">
+                    </div>
                 </div>
 
                 <div class="checkbox">
