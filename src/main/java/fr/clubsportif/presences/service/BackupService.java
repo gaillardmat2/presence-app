@@ -135,9 +135,11 @@ public class BackupService {
             "cours_attaque",
             "cours_cle_finale",
             "cours_technique",
+            "cours_technique_attaque",
             "cours_technique_cle",
             "cours_seance",
             "cours_ligne",
+            "cours_coherence",
             "system_setting");
 
     /** Sauvegardes conservees. Au-dela, les plus anciennes sont effacees. */

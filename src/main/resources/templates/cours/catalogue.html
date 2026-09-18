@@ -31,6 +31,19 @@
         </div>
     </div>
 
+    <!-- Trois gestes, et ils ne disent pas la meme chose. Le rappeler ici evite de
+         le deduire du nom des boutons. -->
+    <div class="card section" th:if="${peutEcrire}">
+        <div class="card-body">
+            <p class="hint" style="margin: 0">
+                <strong>Retirer</strong> sort du programme : plus rien n'est tiré dessus, et ce qui a
+                déjà été enseigné reste lisible. <strong>Supprimer</strong> efface — refusé dès qu'un
+                cours déjà donné s'en sert. Dans les deux cas, les cours <em>à venir</em> qui s'y
+                appuyaient sont refaits aussitôt ; leur nombre est annoncé avant le clic.
+            </p>
+        </div>
+    </div>
+
     <!-- ------------------------------------------------------- les attaques -->
     <div class="card section">
         <div class="card-head">Attaques</div>
@@ -59,7 +72,7 @@
             <div class="table-wrap" th:unless="${attaques.isEmpty()}">
                 <table>
                     <thead>
-                    <tr><th>Attaque</th><th>État</th><th></th></tr>
+                    <tr><th>Attaque</th><th>État</th><th>Cours</th><th></th></tr>
                     </thead>
                     <tbody>
                     <tr th:each="a : ${attaques}">
@@ -68,13 +81,32 @@
                             <span class="pill pill-accent" th:if="${a.actif}">au programme</span>
                             <span class="pill pill-muted" th:unless="${a.actif}">retirée</span>
                         </td>
+                        <td>
+                            <span th:text="|${usage.aVenirPourAttaque(a.id)} à venir|">0 à venir</span>
+                            <span class="hint"
+                                  th:text="|· ${usage.passesPourAttaque(a.id)} donnés|">· 0 donnés</span>
+                        </td>
                         <td style="text-align: right">
-                            <form method="post" class="inline" th:if="${peutEcrire}"
-                                  th:action="@{'/cours/catalogue/attaque/' + ${a.id} + '/basculer'}">
-                                <input type="hidden" name="club" th:value="${club.id}">
-                                <button class="btn btn-ghost btn-sm" type="submit"
-                                        th:text="${a.actif} ? 'Retirer' : 'Remettre'">Retirer</button>
-                            </form>
+                            <div class="row-inline" style="justify-content: flex-end; gap: 6px"
+                                 th:if="${peutEcrire}">
+                                <form method="post" class="inline" th:if="${a.actif}"
+                                      th:action="@{'/cours/catalogue/attaque/' + ${a.id} + '/retirer'}"
+                                      th:attr="data-confirmer=|Retirer « ${a.nom} » du programme ? ${usage.aVenirPourAttaque(a.id)} cours à venir bâtis dessus seront effacés puis refaits.|">
+                                    <input type="hidden" name="club" th:value="${club.id}">
+                                    <button class="btn btn-ghost btn-sm" type="submit">Retirer</button>
+                                </form>
+                                <form method="post" class="inline" th:unless="${a.actif}"
+                                      th:action="@{'/cours/catalogue/attaque/' + ${a.id} + '/remettre'}">
+                                    <input type="hidden" name="club" th:value="${club.id}">
+                                    <button class="btn btn-ghost btn-sm" type="submit">Remettre</button>
+                                </form>
+                                <form method="post" class="inline"
+                                      th:action="@{'/cours/catalogue/attaque/' + ${a.id} + '/supprimer'}"
+                                      th:attr="data-confirmer=|Supprimer définitivement « ${a.nom} » ? Les défenses qui la citent la perdront, et ${usage.aVenirPourAttaque(a.id)} cours à venir seront effacés puis refaits. Refusé si un cours déjà donné s'en sert.|">
+                                    <input type="hidden" name="club" th:value="${club.id}">
+                                    <button class="btn btn-ghost btn-sm" type="submit">Supprimer</button>
+                                </form>
+                            </div>
                         </td>
                     </tr>
                     </tbody>
@@ -89,7 +121,7 @@
         <div class="card-body">
             <p class="hint">
                 Ce qui termine la technique. Une défense peut en admettre plusieurs ; le cours en
-                retient une, et c'est celle-là qui reste inscrite sur la feuille.
+                retient une, et c'est celle-là qui reste inscrite sur la feuille. Elle est facultative.
             </p>
 
             <form method="post" th:action="@{/cours/catalogue/cle}" class="row-inline"
@@ -111,7 +143,7 @@
             <div class="table-wrap" th:unless="${cles.isEmpty()}">
                 <table>
                     <thead>
-                    <tr><th>Clé finale</th><th>État</th><th></th></tr>
+                    <tr><th>Clé finale</th><th>État</th><th>Cours</th><th></th></tr>
                     </thead>
                     <tbody>
                     <tr th:each="c : ${cles}">
@@ -120,13 +152,32 @@
                             <span class="pill pill-accent" th:if="${c.actif}">au programme</span>
                             <span class="pill pill-muted" th:unless="${c.actif}">retirée</span>
                         </td>
+                        <td>
+                            <span th:text="|${usage.aVenirPourCle(c.id)} à venir|">0 à venir</span>
+                            <span class="hint"
+                                  th:text="|· ${usage.passesPourCle(c.id)} donnés|">· 0 donnés</span>
+                        </td>
                         <td style="text-align: right">
-                            <form method="post" class="inline" th:if="${peutEcrire}"
-                                  th:action="@{'/cours/catalogue/cle/' + ${c.id} + '/basculer'}">
-                                <input type="hidden" name="club" th:value="${club.id}">
-                                <button class="btn btn-ghost btn-sm" type="submit"
-                                        th:text="${c.actif} ? 'Retirer' : 'Remettre'">Retirer</button>
-                            </form>
+                            <div class="row-inline" style="justify-content: flex-end; gap: 6px"
+                                 th:if="${peutEcrire}">
+                                <form method="post" class="inline" th:if="${c.actif}"
+                                      th:action="@{'/cours/catalogue/cle/' + ${c.id} + '/retirer'}"
+                                      th:attr="data-confirmer=|Retirer « ${c.nom} » du programme ? ${usage.aVenirPourCle(c.id)} cours à venir qui la citent seront effacés puis refaits.|">
+                                    <input type="hidden" name="club" th:value="${club.id}">
+                                    <button class="btn btn-ghost btn-sm" type="submit">Retirer</button>
+                                </form>
+                                <form method="post" class="inline" th:unless="${c.actif}"
+                                      th:action="@{'/cours/catalogue/cle/' + ${c.id} + '/remettre'}">
+                                    <input type="hidden" name="club" th:value="${club.id}">
+                                    <button class="btn btn-ghost btn-sm" type="submit">Remettre</button>
+                                </form>
+                                <form method="post" class="inline"
+                                      th:action="@{'/cours/catalogue/cle/' + ${c.id} + '/supprimer'}"
+                                      th:attr="data-confirmer=|Supprimer définitivement « ${c.nom} » ? Les défenses qui l'admettent la perdront, et ${usage.aVenirPourCle(c.id)} cours à venir seront effacés puis refaits. Refusé si un cours déjà donné la cite.|">
+                                    <input type="hidden" name="club" th:value="${club.id}">
+                                    <button class="btn btn-ghost btn-sm" type="submit">Supprimer</button>
+                                </form>
+                            </div>
                         </td>
                     </tr>
                     </tbody>
@@ -150,12 +201,16 @@
                 <input type="hidden" name="club" th:value="${club.id}">
 
                 <div class="field">
-                    <label for="technique-attaque">Attaque</label>
-                    <select id="technique-attaque" name="attaque" required>
-                        <option value="" disabled selected>Choisir une attaque…</option>
+                    <label for="technique-attaques">Attaques possibles</label>
+                    <select id="technique-attaques" name="attaques" multiple size="5" required>
                         <option th:each="a : ${attaquesActives}" th:value="${a.id}"
                                 th:text="${a.nom}">Saisie de poignet</option>
                     </select>
+                    <p class="hint">
+                        Cochez-en autant qu'il en faut : un ikkyo se travaille sur une saisie de
+                        poignet comme sur un coup de poing. Le cours du jour n'en retient qu'une —
+                        la même pour tout le groupe — et ne tire que des défenses qui y répondent.
+                    </p>
                 </div>
 
                 <div class="field">
@@ -208,17 +263,18 @@
                     <thead>
                     <tr>
                         <th>Ceinture</th>
-                        <th>Attaque</th>
+                        <th>Attaques</th>
                         <th>Défense</th>
                         <th>Famille</th>
                         <th>Clés finales</th>
+                        <th>Cours</th>
                         <th></th>
                     </tr>
                     </thead>
                     <tbody>
                     <tr th:each="t : ${techniques}">
                         <td th:text="${t.niveau.label}">Ceinture blanche</td>
-                        <td th:text="${t.attaque.nom}">Saisie de poignet</td>
+                        <td th:text="${t.attaquesLabel}">Saisie de poignet, coup de poing</td>
                         <td>
                             <span th:text="${t.nom}">Ikkyo</span>
                             <span class="pill pill-muted" th:unless="${t.actif}">retirée</span>
@@ -231,18 +287,59 @@
                                         th:unless="${i.last}">, </span>
                             </span>
                         </td>
+                        <td>
+                            <span th:text="|${usage.aVenirPourTechnique(t.id)} à venir|">0 à venir</span>
+                            <span class="hint"
+                                  th:text="|· ${usage.passesPourTechnique(t.id)} donnés|">· 0 donnés</span>
+                        </td>
                         <td style="text-align: right">
-                            <form method="post" class="inline" th:if="${peutEcrire}"
-                                  th:action="@{'/cours/catalogue/technique/' + ${t.id} + '/basculer'}">
-                                <input type="hidden" name="club" th:value="${club.id}">
-                                <button class="btn btn-ghost btn-sm" type="submit"
-                                        th:text="${t.actif} ? 'Retirer' : 'Remettre'">Retirer</button>
-                            </form>
+                            <div class="row-inline" style="justify-content: flex-end; gap: 6px"
+                                 th:if="${peutEcrire}">
+                                <form method="post" class="inline" th:if="${t.actif}"
+                                      th:action="@{'/cours/catalogue/technique/' + ${t.id} + '/retirer'}"
+                                      th:attr="data-confirmer=|Retirer « ${t.nom} » du programme ? ${usage.aVenirPourTechnique(t.id)} cours à venir qui la contiennent seront effacés puis refaits.|">
+                                    <input type="hidden" name="club" th:value="${club.id}">
+                                    <button class="btn btn-ghost btn-sm" type="submit">Retirer</button>
+                                </form>
+                                <form method="post" class="inline" th:unless="${t.actif}"
+                                      th:action="@{'/cours/catalogue/technique/' + ${t.id} + '/remettre'}">
+                                    <input type="hidden" name="club" th:value="${club.id}">
+                                    <button class="btn btn-ghost btn-sm" type="submit">Remettre</button>
+                                </form>
+                                <form method="post" class="inline"
+                                      th:action="@{'/cours/catalogue/technique/' + ${t.id} + '/supprimer'}"
+                                      th:attr="data-confirmer=|Supprimer définitivement « ${t.nom} » ? ${usage.aVenirPourTechnique(t.id)} cours à venir seront effacés puis refaits. Refusé si un cours déjà donné la contient.|">
+                                    <input type="hidden" name="club" th:value="${club.id}">
+                                    <button class="btn btn-ghost btn-sm" type="submit">Supprimer</button>
+                                </form>
+                            </div>
                         </td>
                     </tr>
                     </tbody>
                 </table>
             </div>
+        </div>
+    </div>
+
+    <!-- ------------------------------------------------------- la cohérence -->
+    <div class="card section">
+        <div class="card-head">Cohérence du programme</div>
+        <div class="card-body">
+            <p class="hint" style="margin: 0">
+                Les défenses d'un même cours doivent se tenir entre elles. L'assistant relit le
+                programme de loin en loin — jamais à chaque génération, ce serait un appel par
+                cours — et en tire les familles qui vont bien ensemble. Sans lui, la génération
+                tourne quand même : elle tire au hasard parmi les défenses qui répondent à
+                l'attaque du jour.
+            </p>
+            <p class="hint" th:if="${derniereAnalyse != null}" style="margin: 8px 0 0">
+                Dernière relecture le
+                <span th:text="${#temporals.format(derniereAnalyse, 'dd/MM/yyyy à HH:mm')}">date</span>.
+            </p>
+            <p class="hint" th:if="${derniereAnalyse == null}" style="margin: 8px 0 0">
+                Le programme n'a pas encore été relu : il faut au moins quatre défenses pour qu'il y
+                ait quelque chose à équilibrer.
+            </p>
         </div>
     </div>
 </main>

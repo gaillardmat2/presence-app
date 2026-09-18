@@ -105,8 +105,17 @@ public class CoursSeance {
         return commentaire != null && !commentaire.isBlank();
     }
 
+    /**
+     * Ce cours a-t-il eu lieu ?
+     *
+     * <p>Le cours du jour en fait partie. Il a peut-etre ete donne ce soir, et
+     * c'est la regle que suivent la generation — qui ne le reecrit pas — et le
+     * catalogue — qui refuse de supprimer ce sur quoi il est bati. Une methode
+     * qui repondrait « pas encore » pour aujourd'hui serait le contraire de ce
+     * que fait le reste du module.</p>
+     */
     public boolean estPassee() {
-        return date != null && date.isBefore(LocalDate.now());
+        return date != null && !date.isAfter(LocalDate.now());
     }
 
     /**

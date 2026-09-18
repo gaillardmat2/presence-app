@@ -325,15 +325,17 @@ public class DeletionService {
                 "delete from opening_balance",
                 "delete from fee_rate",
                 // Le module Cours, enfants d'abord. Aucune de ces tables n'a de
-                // cascade vers club, training_group ou monitor : sans ces six
+                // cascade vers club, training_group ou monitor : sans ces
                 // lignes, la remise a zero tombait en 403 des qu'un seul cours
                 // avait ete genere, et le message n'expliquait rien.
                 "delete from cours_ligne",
                 "delete from cours_seance",
                 "delete from cours_technique_cle",
+                "delete from cours_technique_attaque",
                 "delete from cours_technique",
                 "delete from cours_cle_finale",
                 "delete from cours_attaque",
+                "delete from cours_coherence",
                 "delete from training_session",
                 // Avant les eleves : la cascade suffirait, mais elle rendrait la
                 // liste incomplete a la lecture, et c'est cette liste qu'on

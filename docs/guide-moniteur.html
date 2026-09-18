@@ -2229,8 +2229,35 @@
         <ol class="steps">
           <li><p>Onglet <strong>Programme technique</strong>. Commencez par les <strong>attaques</strong> : elles sont peu nombreuses et reviennent sans cesse. Les choisir ensuite dans une liste évite d'en avoir trois orthographes — et un cours qui croit en travailler deux quand il n'en travaille qu'une.</p></li>
           <li><p>Ajoutez les <strong>clés finales</strong> si le club en utilise. Ce n'est pas obligatoire : une défense peut très bien n'en proposer aucune.</p></li>
-          <li><p>Puis les <strong>défenses</strong>. Pour chacune : l'attaque à laquelle elle répond, son nom, sa famille (clé, projection, frappe…), <strong>la ceinture à partir de laquelle elle se voit</strong>, et les clés finales qu'elle admet — on peut en cocher plusieurs, le cours en piochera une.</p></li>
+          <li><p>Puis les <strong>défenses</strong>. Pour chacune : <strong>les attaques</strong> auxquelles elle répond — on peut en cocher plusieurs —, son nom, sa famille (clé, projection, frappe…), <strong>la ceinture à partir de laquelle elle se voit</strong>, et les clés finales qu'elle admet — plusieurs aussi, le cours en piochera une.</p></li>
         </ol>
+
+        <div class="callout">
+          <span class="label">Une défense, plusieurs attaques</span>
+          <p>Un ikkyo se travaille sur une saisie de poignet comme sur un coup de poing direct :
+          cochez les deux, c'est la même défense. Auparavant il fallait l'encoder deux fois, et la
+          corriger deux fois. Le jour du cours, l'application retient <strong>une</strong> attaque
+          pour tout le groupe et ne tire que des défenses qui y répondent.</p>
+        </div>
+
+        <h3>Retirer, remettre, supprimer</h3>
+        <p>
+          Chaque ligne du programme — attaque, défense, clé finale — porte trois boutons, et ils ne
+          font pas la même chose.
+        </p>
+        <ul class="plain">
+          <li><strong>Retirer</strong> sort l'élément du programme. Plus rien n'est tiré dessus, et ce qui a déjà été enseigné reste lisible sur les cours passés. C'est le geste courant.</li>
+          <li><strong>Remettre</strong> le fait revenir.</li>
+          <li><strong>Supprimer</strong> l'efface pour de bon. L'application <strong>refuse</strong> si un cours déjà donné s'en sert : l'effacer réécrirait le passé, et un cours de novembre montrerait une case vide là où une technique avait été travaillée. Dans ce cas, retirez-le.</li>
+        </ul>
+        <div class="callout attention">
+          <span class="label">Ce que le geste emporte, annoncé avant le clic</span>
+          <p>Retirer ou supprimer efface les cours <strong>à venir</strong> qui s'appuyaient sur
+          l'élément, et l'application les recompose aussitôt. La question de confirmation dit combien
+          de cours sont concernés — la colonne « Cours » de chaque ligne le montre en permanence.
+          Rien n'est touché dans le passé, ni le cours du jour, ni un cours sur lequel un retour a
+          été écrit.</p>
+        </div>
 
         <div class="callout attention">
           <span class="label">La ceinture est un plancher, pas une case</span>
@@ -2261,8 +2288,28 @@
         <p>
           Si une ceinture n'apparaît pas dans un cours, c'est qu'aucune défense n'a encore été
           encodée pour elle sur l'attaque du jour. L'application le dit en clair au moment de
-          générer plutôt que de laisser un trou silencieux.
+          générer plutôt que de laisser un trou silencieux — et elle le dit aussi quand une ceinture
+          n'a que deux ou trois défenses au lieu de quatre.
         </p>
+
+        <div class="callout">
+          <span class="label">Générer une seule semaine</span>
+          <p>Chaque semaine du calendrier porte son propre bouton <strong>Générer cette
+          semaine</strong>. Refaire toute la saison est commode en septembre et brutal en février :
+          corriger le cours de mardi prochain ne devrait pas rebattre les quatre mois qui suivent.
+          La semaine va du lundi au dimanche, et le calendrier l'affiche entière même quand elle
+          déborde sur le mois voisin.</p>
+        </div>
+
+        <div class="callout">
+          <span class="label">Des défenses qui se tiennent entre elles</span>
+          <p>Quatre projections d'affilée font un cours déséquilibré, et deux gestes qui se
+          contredisent vus à la suite font un cours confus. L'application relit donc le programme de
+          temps en temps — pas à chaque génération, ce serait un appel par cours — et s'en sert pour
+          composer des cours cohérents. La date de la dernière relecture est en bas du programme
+          technique. Sans elle, la génération continue : elle tire au hasard parmi les défenses qui
+          répondent à l'attaque du jour.</p>
+        </div>
 
         <h3>Le retour après le cours</h3>
         <ol class="steps">
@@ -2296,7 +2343,7 @@
         <ul class="plain">
           <li>Les jours de cours se choisissent <strong>par club</strong>, sur sa fiche. Un groupe et un élève ne peuvent prendre que des jours ouverts par leur club.</li>
           <li>Un moniteur peut appartenir à plusieurs clubs, mais à <strong>un seul groupe par club</strong>.</li>
-          <li>Un groupe n'a qu'<strong>un seul horaire</strong>, commun à tous ses jours d'entraînement.</li>
+          <li>Un groupe a un horaire général, et <strong>un horaire propre par jour</strong> quand il s'en écarte : mardi 18h30 – 20h et dimanche 10h – 11h30 se règlent sur sa fiche.</li>
           <li>Seuls les moniteurs se connectent. Les élèves et les familles n'ont pas d'accès.</li>
           <li>Les notifications sont <strong>dans l'application et par e-mail</strong>. Pas de notification poussée sur le téléphone.</li>
           <li>La saisie hors ligne n'est pas enregistrée : il faut du réseau pour valider un appel.</li>

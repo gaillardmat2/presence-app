@@ -2,6 +2,7 @@ package fr.clubsportif.presences.repository;
 
 import fr.clubsportif.presences.domain.Club;
 import fr.clubsportif.presences.domain.CoursAttaque;
+import fr.clubsportif.presences.domain.CoursCleFinale;
 import fr.clubsportif.presences.domain.CoursTechnique;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -14,21 +15,31 @@ public interface CoursTechniqueRepository extends JpaRepository<CoursTechnique, 
     /**
      * Tout le catalogue d'un club, en une requete.
      *
-     * <p>{@code left join fetch} sur les cles finales : sans lui, afficher
-     * soixante defenses en declenchait soixante de plus. {@code distinct} parce
-     * qu'une jointure sur une collection duplique la ligne mere autant de fois
-     * qu'elle a d'enfants.</p>
+     * <h2>Deux collections, et une seule jointure</h2>
+     * Une defense porte desormais deux ensembles : ses attaques et ses cles
+     * finales. Les joindre toutes les deux dans la meme requete produit le
+     * produit cartesien des deux — trois attaques et deux cles donnent six
+     * lignes pour une defense — et Hibernate refuse carrement deux
+     * {@code join fetch} sur des collections de type {@code List}. Les deux
+     * sont des {@code Set} et restent en chargement immediat : la requete n'en
+     * joint aucune, et Hibernate les ramene en deux requetes supplementaires
+     * pour tout le lot. Deux requetes de plus valent mieux qu'un produit
+     * cartesien, et infiniment mieux que le N+1 d'avant.
      */
     @Query("""
-            select distinct t from CoursTechnique t
-              join fetch t.attaque
-              left join fetch t.clesFinales
+            select t from CoursTechnique t
              where t.club = :club
-             order by t.niveau asc, t.nom asc
+             order by t.nom asc
             """)
     List<CoursTechnique> duClub(@Param("club") Club club);
 
-    List<CoursTechnique> findByAttaque(CoursAttaque attaque);
+    /** Les defenses qui repondent a cette attaque. */
+    @Query("select t from CoursTechnique t join t.attaques a where a = :attaque")
+    List<CoursTechnique> repondantA(@Param("attaque") CoursAttaque attaque);
+
+    /** Les defenses qui admettent cette cle finale. */
+    @Query("select t from CoursTechnique t join t.clesFinales c where c = :cle")
+    List<CoursTechnique> admettant(@Param("cle") CoursCleFinale cle);
 
     long countByClub(Club club);
 }

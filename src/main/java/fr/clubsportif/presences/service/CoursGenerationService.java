@@ -112,7 +112,33 @@ public class CoursGenerationService {
      * la saison.
      */
     @Transactional
-    public Bilan genererLeClub(Club club) {
+    public Bilan genererLeClub(Club club, CoursAffinites affinites) {
+        return generer(club, affinites, LocalDate.now(), finDeSaison(LocalDate.now()));
+    }
+
+    /**
+     * Genere une seule semaine, du lundi au dimanche.
+     *
+     * <h2>Pourquoi cette granularite existe</h2>
+     * Une saison entiere se regenere d'un bloc, ce qui est commode en septembre
+     * et brutal en fevrier : corriger le cours de mardi prochain ne devrait pas
+     * rebattre les quatre mois qui suivent. La semaine est l'unite ou un retour
+     * de cours produit un effet qu'on peut relire le lendemain — et c'est
+     * exactement pour cela que le club l'a demandee.
+     */
+    @Transactional
+    public Bilan genererLaSemaine(Club club, LocalDate lundi, CoursAffinites affinites) {
+        LocalDate debut = lundi.with(java.time.temporal.TemporalAdjusters.previousOrSame(
+                java.time.DayOfWeek.MONDAY));
+        // Bornee a la saison, comme la generation complete : une adresse forgee
+        // avec un lundi de mars 2029 ne doit pas ecrire des cours hors saison
+        // que rien, ensuite, ne viendrait relire.
+        LocalDate fin = debut.plusDays(6);
+        LocalDate juin = finDeSaison(LocalDate.now());
+        return generer(club, affinites, debut, fin.isAfter(juin) ? juin : fin);
+    }
+
+    private Bilan generer(Club club, CoursAffinites affinites, LocalDate debut, LocalDate fin) {
         int ecrites = 0;
         int conservees = 0;
         List<String> avertissements = new ArrayList<>();
@@ -128,7 +154,8 @@ public class CoursGenerationService {
             // ramenait les graines a leur valeur d'origine : un gerant qui
             // ajoutait une cle au catalogue et relancait la generation defaisait
             // en silence tous les retours ecrits par ses moniteurs.
-            Bilan duGroupe = genererLeGroupe(groupe, matiere, variationDe(groupe));
+            Bilan duGroupe = genererLeGroupe(groupe, matiere, variationDe(groupe),
+                    affinites == null ? CoursAffinites.aucune() : affinites, debut, fin);
             ecrites += duGroupe.seancesEcrites();
             conservees += duGroupe.seancesConservees();
             avertissements.addAll(duGroupe.avertissements());
@@ -150,7 +177,8 @@ public class CoursGenerationService {
     @Transactional
     public Bilan appliquerRetour(Long seanceId, String commentaire,
                                  CoursDirectives directives,
-                                 fr.clubsportif.presences.domain.Monitor auteur) {
+                                 fr.clubsportif.presences.domain.Monitor auteur,
+                                 CoursAffinites affinites) {
         CoursSeance seance = seances.findById(seanceId)
                 .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
                         org.springframework.http.HttpStatus.NOT_FOUND, "Cours introuvable"));
@@ -172,12 +200,18 @@ public class CoursGenerationService {
         if (matiere.isEmpty()) {
             return new Bilan(0, 0, List.of("Aucune technique active : rien à régénérer."));
         }
-        return genererLeGroupe(groupe, matiere, groupe.getCoursVariation());
+        return genererLeGroupe(groupe, matiere, groupe.getCoursVariation(),
+                affinites == null ? CoursAffinites.aucune() : affinites,
+                LocalDate.now(), finDeSaison(LocalDate.now()));
     }
 
-    private Bilan genererLeGroupe(TrainingGroup groupe, List<CoursTechnique> matiere, int variation) {
+    private Bilan genererLeGroupe(TrainingGroup groupe, List<CoursTechnique> matiere, int variation,
+                                  CoursAffinites affinites, LocalDate depuis, LocalDate fin) {
         LocalDate aujourdHui = LocalDate.now();
-        LocalDate fin = finDeSaison(aujourdHui);
+        // Jamais avant aujourd'hui, quelle que soit la borne demandee : generer
+        // « la semaine affichee » sur une semaine passee ne doit pas reecrire
+        // des cours deja donnes.
+        LocalDate debut = depuis.isBefore(aujourdHui) ? aujourdHui : depuis;
         List<String> avertissements = new ArrayList<>();
 
         List<CoursAttaque> repertoire = attaquesUtilisables(matiere);
@@ -187,20 +221,41 @@ public class CoursGenerationService {
 
         CoursDirectives directives = consigneEnVigueur(groupe);
 
-        List<LocalDate> dates = calendrier.entre(groupe, aujourdHui, fin);
+        List<LocalDate> dates = calendrier.entre(groupe, debut, fin);
         if (dates.isEmpty()) {
             // Dire pourquoi. Un bilan vide affichait « tous les cours existent
             // deja », l'exact contraire de ce qui se passe.
-            return new Bilan(0, 0, List.of("Le groupe « " + groupe.getName()
-                    + " » n'a aucun jour d'entraînement : aucun cours ne peut être généré."));
+            // Un groupe sans jour d'entrainement le dit ; une semaine sans
+            // seance pour ce groupe-la, non : c'est le cas normal d'un groupe du
+            // mardi quand on regenere une semaine ou il n'a pas cours.
+            return new Bilan(0, 0, groupe.getDays().isEmpty()
+                    ? List.of("Le groupe « " + groupe.getName()
+                            + " » n'a aucun jour d'entraînement : aucun cours ne peut être généré.")
+                    : List.of());
+        }
+
+        // Le rang de rotation se lit sur la SAISON, et non sur le lot en cours
+        // de generation. Compte a partir de zero a chaque appel, il valait
+        // toujours zero pour un groupe qui n'a cours qu'un jour par semaine :
+        // « generer cette semaine » redonnait alors la meme attaque toutes les
+        // semaines, et une semaine regeneree sortait du pas du reste de la
+        // saison. L'index d'une date parmi les seances de la saison, lui, ne
+        // depend pas de la fenetre demandee.
+        Map<LocalDate, Integer> rangs = rangsDeLaSaison(groupe, fin);
+
+        // Les seances existantes en une requete, lignes comprises : la boucle en
+        // faisait deux par date, soit un millier pour un club sur une saison.
+        Map<LocalDate, CoursSeance> existantes = new LinkedHashMap<>();
+        for (CoursSeance seance : seances.avecLignesEntre(groupe, debut, fin)) {
+            existantes.putIfAbsent(seance.getDate(), seance);
         }
 
         int ecrites = 0;
         int conservees = 0;
-        int rang = 0;
 
         for (LocalDate date : dates) {
-            CoursSeance existante = seances.findByGroupAndDate(groupe, date).orElse(null);
+            int rang = rangs.getOrDefault(date, 0);
+            CoursSeance existante = existantes.get(date);
             if (existante != null && (existante.aUnCommentaire() || !date.isAfter(aujourdHui))) {
                 // Deux cours qu'on ne reecrit pas. Celui qui porte un retour : il
                 // a servi, et le retour se rapporte a son contenu. Et celui
@@ -209,7 +264,6 @@ public class CoursGenerationService {
                 // son retour doit y retrouver ce qu'il a donne — pas ce qu'une
                 // generation lancee a 21 h a mis a la place.
                 conservees++;
-                rang++;
                 continue;
             }
 
@@ -222,19 +276,29 @@ public class CoursGenerationService {
             Map<Belt, List<CoursTechnique>> contenu = new LinkedHashMap<>();
             for (Belt niveau : Belt.of(BeltCategory.ADULTE)) {
                 List<CoursTechnique> choisies = choisir(matiere, attaque, niveau, groupe, date,
-                        variation, directives);
+                        variation, directives, affinites);
                 if (choisies.isEmpty()) {
                     avertissements.add("Aucune défense encodée pour « " + attaque.getNom()
                             + " » au niveau " + niveau.getLabel().toLowerCase(java.util.Locale.FRENCH)
                             + " ou en dessous.");
                     continue;
                 }
+                if (choisies.size() < DEFENSES_PAR_NIVEAU) {
+                    // Un bloc incomplet passait sans un mot : le cours affichait
+                    // deux defenses pour la blanche et quatre pour les autres,
+                    // et rien a l'ecran ne disait que le catalogue etait mince a
+                    // cet endroit-la. C'est pourtant la seule chose a faire —
+                    // encoder une defense de plus.
+                    avertissements.add("Seulement " + choisies.size() + " défense(s) pour « "
+                            + attaque.getNom() + " » en "
+                            + niveau.getLabel().toLowerCase(java.util.Locale.FRENCH)
+                            + " : il en faut " + DEFENSES_PAR_NIVEAU + " pour un cours complet.");
+                }
                 contenu.put(niveau, choisies);
             }
             if (contenu.isEmpty()) {
                 avertissements.add("Le cours du " + date + " n'a pas pu être composé : "
-                        + "aucune défense disponible. Le cours précédent est conservé.");
-                rang++;
+                        + "aucune défense ne répond à « " + attaque.getNom() + " ».");
                 continue;
             }
 
@@ -265,7 +329,6 @@ public class CoursGenerationService {
 
             seances.save(seance);
             ecrites++;
-            rang++;
         }
 
         log.info("Cours generes pour le groupe {} : {} seance(s) ecrite(s), {} conservee(s).",
@@ -285,18 +348,51 @@ public class CoursGenerationService {
      * si le calendrier est plus long que le repertoire.</p>
      */
     private List<CoursAttaque> attaquesUtilisables(List<CoursTechnique> matiere) {
-        List<CoursAttaque> repertoire = new ArrayList<>(new LinkedHashSet<>(
-                matiere.stream().map(CoursTechnique::getAttaque).filter(java.util.Objects::nonNull).toList()));
+        // Une defense repond a plusieurs attaques : le repertoire est l'union de
+        // celles que le catalogue cite, et non plus une colonne par defense.
+        Set<CoursAttaque> citees = new LinkedHashSet<>();
+        for (CoursTechnique technique : matiere) {
+            citees.addAll(technique.attaquesActives());
+        }
+        // Les couvertures d'abord, le tri ensuite. Calculee dans le
+        // comparateur, chacune l'etait autant de fois que l'attaque etait
+        // comparee, et chaque calcul parcourt tout le catalogue.
+        Map<Long, Integer> couvertures = new LinkedHashMap<>();
+        for (CoursAttaque attaque : citees) {
+            couvertures.put(attaque.getId(), couverture(matiere, attaque));
+        }
+        List<CoursAttaque> repertoire = new ArrayList<>(citees);
         repertoire.sort(Comparator
-                .comparingInt((CoursAttaque a) -> -couverture(matiere, a))
+                .comparingInt((CoursAttaque a) -> -couvertures.getOrDefault(a.getId(), 0))
                 .thenComparing(CoursAttaque::getNom, String.CASE_INSENSITIVE_ORDER));
         return repertoire;
+    }
+
+    /**
+     * Le rang de chaque seance du groupe dans la saison.
+     *
+     * <h2>Pourquoi il se compte depuis le 1er juillet</h2>
+     * Parce que la rotation des attaques doit donner la meme attaque a une date
+     * donnee, qu'on genere la saison entiere en septembre ou cette seule
+     * semaine-la en fevrier. Un compteur qui repart de zero a chaque appel liait
+     * l'attaque a la <em>fenetre demandee</em> : un groupe du mardi recevait
+     * indefiniment la meme, et regenerer une semaine desalignait tout ce qui
+     * suivait.
+     */
+    private Map<LocalDate, Integer> rangsDeLaSaison(TrainingGroup groupe, LocalDate fin) {
+        LocalDate departSaison = finDeSaison(fin).minusYears(1).plusDays(1);
+        Map<LocalDate, Integer> rangs = new LinkedHashMap<>();
+        int rang = 0;
+        for (LocalDate date : calendrier.entre(groupe, departSaison, fin)) {
+            rangs.put(date, rang++);
+        }
+        return rangs;
     }
 
     private int couverture(List<CoursTechnique> matiere, CoursAttaque attaque) {
         Set<Belt> niveaux = new HashSet<>();
         for (CoursTechnique technique : matiere) {
-            if (technique.getAttaque() != null && technique.getAttaque().getId().equals(attaque.getId())) {
+            if (technique.repondA(attaque)) {
                 niveaux.add(technique.getNiveau());
             }
         }
@@ -315,11 +411,14 @@ public class CoursGenerationService {
      */
     private List<CoursTechnique> choisir(List<CoursTechnique> matiere, CoursAttaque attaque, Belt niveau,
                                          TrainingGroup groupe, LocalDate date, int variation,
-                                         CoursDirectives directives) {
+                                         CoursDirectives directives, CoursAffinites affinites) {
 
         List<CoursTechnique> candidates = new ArrayList<>();
         for (CoursTechnique technique : matiere) {
-            if (technique.getAttaque() == null || !technique.getAttaque().getId().equals(attaque.getId())) {
+            // L'attaque est commune a tout le cours : seules les defenses qui
+            // lui repondent entrent en lice. C'est la regle du club, et c'est
+            // elle qui fait qu'un cours se travaille a deux sur le meme depart.
+            if (!technique.repondA(attaque)) {
                 continue;
             }
             if (technique.getNiveau() == null || !niveau.auMoins(technique.getNiveau())) {
@@ -334,17 +433,61 @@ public class CoursGenerationService {
             return candidates;
         }
 
-        // Semer avant de melanger : voir l'en-tete de classe. Le tri qui suit
-        // est stable, l'ordre du melange survit donc a egalite de score — c'est
-        // lui qui fait varier le cours d'une semaine a l'autre.
+        // Semer avant de melanger : voir l'en-tete de classe. Ce qui suit est
+        // un choix glouton et stable, l'ordre du melange survit donc a egalite
+        // de score — c'est lui qui fait varier le cours d'une semaine a l'autre.
         java.util.Collections.shuffle(candidates,
                 new Random(graine(groupe, date, niveau, variation)));
 
-        candidates.sort(Comparator.comparingInt(t -> directives.priorite(t, niveau)));
+        List<CoursTechnique> retenues = new ArrayList<>();
+        List<Long> deja = new ArrayList<>();
+        List<CoursTechnique> restantes = new ArrayList<>(candidates);
 
-        // Une copie, et non la vue rendue par subList : la vue garde une
-        // reference sur toute la liste, et se casse si celle-ci bouge.
-        return new ArrayList<>(candidates.subList(0, Math.min(DEFENSES_PAR_NIVEAU, candidates.size())));
+        while (retenues.size() < DEFENSES_PAR_NIVEAU && !restantes.isEmpty()) {
+            CoursTechnique meilleure = null;
+            int meilleurScore = Integer.MIN_VALUE;
+            for (CoursTechnique candidate : restantes) {
+                int score = valeur(candidate, niveau, retenues, deja, directives, affinites);
+                // « > » et non « >= » : a egalite, la premiere gagne, et la
+                // premiere est celle que le melange a placee devant.
+                if (score > meilleurScore) {
+                    meilleurScore = score;
+                    meilleure = candidate;
+                }
+            }
+            retenues.add(meilleure);
+            deja.add(meilleure.getId());
+            restantes.remove(meilleure);
+        }
+        return retenues;
+    }
+
+    /**
+     * Ce que vaut l'ajout de cette defense au cours en train de se composer.
+     *
+     * <h2>Trois choses, et leur poids</h2>
+     * Le niveau et les consignes d'abord, par {@link CoursDirectives#priorite} :
+     * une ceinture doit decouvrir avant de reviser, et un retour de cours passe
+     * devant tout le reste. L'<strong>accord</strong> ensuite — ce que
+     * l'assistant dit de la compatibilite avec ce qui est deja retenu. La
+     * <strong>repetition de famille</strong> enfin : quatre projections
+     * d'affilee font un cours desequilibre, et cette regle-la n'a besoin
+     * d'aucune analyse pour s'appliquer.
+     *
+     * <p>C'est cette derniere qui tient tout seule quand il n'y a pas de cle
+     * d'API : sans affinites, le cours reste varie, il l'est seulement moins
+     * finement.</p>
+     */
+    private int valeur(CoursTechnique candidate, Belt niveau, List<CoursTechnique> retenues,
+                       List<Long> deja, CoursDirectives directives, CoursAffinites affinites) {
+        int score = -directives.priorite(candidate, niveau) * 3;
+        score += affinites.accord(candidate.getId(), deja) * 2;
+        for (CoursTechnique retenue : retenues) {
+            if (retenue.getFamille() != null && retenue.getFamille() == candidate.getFamille()) {
+                score -= 2;
+            }
+        }
+        return score;
     }
 
     /**

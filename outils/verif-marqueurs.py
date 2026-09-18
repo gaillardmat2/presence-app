@@ -95,6 +95,10 @@ ACCEPTES = {
         "l'annee est un entier, jamais null",
     ("templates/compta/banque.html", "data-confirmer"):
         "litteral |...| : toujours non vide",
+    ("templates/cours/catalogue.html", "data-confirmer"):
+        "litteral |...| : toujours non vide",
+    ("templates/cours/calendrier.html", "data-confirmer"):
+        "litteral |...| : toujours non vide",
 }
 
 

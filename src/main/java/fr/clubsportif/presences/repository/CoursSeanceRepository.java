@@ -18,6 +18,45 @@ public interface CoursSeanceRepository extends JpaRepository<CoursSeance, Long> 
     long countByGroup(TrainingGroup group);
 
     /**
+     * [identifiant d'attaque, nombre de cours] <strong>apres</strong> ce jour.
+     *
+     * <h2>Ou passe la frontiere, et pourquoi elle est stricte</h2>
+     * Le cours d'aujourd'hui compte parmi les cours DONNES, jamais parmi ceux a
+     * venir. Il a peut-etre eu lieu ce soir, et le moniteur ecrira son retour
+     * dans la soiree — la generation applique deja cette regle et ne reecrit
+     * jamais la seance du jour. Avec une frontiere large ({@code >=}), retirer
+     * une cle finale a 22 h effacait le cours donne trois heures plus tot et en
+     * composait un autre a la place : le moniteur ne retrouvait pas ce qu'il
+     * avait enseigne. Pire, une seance du jour deja commentee etait comptee
+     * comme « a venir », donc ni effacee ni refusee, et la suppression tombait
+     * sur une violation de cle etrangere.
+     */
+    @Query("""
+            select s.attaque.id, count(s) from CoursSeance s
+             where s.attaque is not null and s.group.club.id = :clubId and s.date > :jour
+             group by s.attaque.id
+            """)
+    List<Object[]> coursParAttaqueDepuis(@Param("clubId") Long clubId,
+                                         @Param("jour") LocalDate jour);
+
+    /** [identifiant d'attaque, nombre de cours] ce jour-la ou avant. */
+    @Query("""
+            select s.attaque.id, count(s) from CoursSeance s
+             where s.attaque is not null and s.group.club.id = :clubId and s.date <= :jour
+             group by s.attaque.id
+            """)
+    List<Object[]> coursParAttaqueAvant(@Param("clubId") Long clubId,
+                                        @Param("jour") LocalDate jour);
+
+    /** Les cours a venir batis sur cette attaque : ceux qu'un retrait oblige a refaire. */
+    @Query("""
+            select s from CoursSeance s
+             where s.attaque.id = :attaqueId and s.date > :jour
+            """)
+    List<CoursSeance> aVenirPourAttaque(@Param("attaqueId") Long attaqueId,
+                                        @Param("jour") LocalDate jour);
+
+    /**
      * Une seance avec tout ce que sa fiche affiche, en une requete.
      *
      * <h2>Pourquoi elle rend une liste</h2>
@@ -34,12 +73,27 @@ public interface CoursSeanceRepository extends JpaRepository<CoursSeance, Long> 
             """)
     List<CoursSeance> avecLignes(@Param("id") Long id);
 
-    List<CoursSeance> findByGroupAndDateBetweenOrderByDateAsc(TrainingGroup group,
-                                                              LocalDate debut, LocalDate fin);
-
-    /** Les seances a venir d'un groupe : celles que la regeneration peut refaire. */
-    List<CoursSeance> findByGroupAndDateGreaterThanEqualOrderByDateAsc(TrainingGroup group,
-                                                                       LocalDate depuis);
+    /**
+     * Les seances d'un groupe sur une periode, leurs lignes comprises.
+     *
+     * <h2>Pourquoi cette requete existe</h2>
+     * La generation parcourt une saison entiere. Demander la seance de chaque
+     * date une par une faisait une requete par date — quatre-vingts pour un
+     * groupe, cinq cents pour un club — et vider {@code lignes}, paresseuse, en
+     * ajoutait autant. Une seule requete les rend toutes, chargees.
+     *
+     * <p>Elle rend des doublons, une jointure sur collection produisant une
+     * ligne par enfant : l'appelant range par date dans une {@code Map}, ce qui
+     * dedoublonne au passage.</p>
+     */
+    @Query("""
+            select s from CoursSeance s
+              left join fetch s.lignes l
+             where s.group = :group and s.date >= :debut and s.date <= :fin
+            """)
+    List<CoursSeance> avecLignesEntre(@Param("group") TrainingGroup group,
+                                      @Param("debut") LocalDate debut,
+                                      @Param("fin") LocalDate fin);
 
     /** Le calendrier d'un club sur une periode, tous groupes confondus. */
     @Query("""

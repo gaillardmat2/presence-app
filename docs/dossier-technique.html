@@ -2326,10 +2326,27 @@
           au club : peu nombreuses, elles reviennent sans cesse, et les ressaisir produirait en
           quelques semaines trois orthographes de la même attaque — donc un cours qui croit en
           travailler deux quand il n'en travaille qu'une. <code>CoursTechnique</code> est la ligne
-          utile : une défense, l'attaque à laquelle elle répond, sa famille
+          utile : une défense, <strong>les</strong> attaques auxquelles elle répond, sa famille
           (<code>FamilleDefense</code>), la ceinture à laquelle elle se voit, et l'ensemble des clés
           finales qu'elle admet.
         </p>
+        <div class="callout">
+          <span class="label">Plusieurs attaques par défense — <code>V40</code></span>
+          <p>Une défense tenait à <em>une</em> attaque. Or un ikkyo se travaille sur une saisie de
+          poignet comme sur un coup de poing direct : il fallait saisir la défense autant de fois
+          qu'elle avait d'attaques, et la corriger autant de fois. Trois lignes que rien ne reliait
+          entre elles alors qu'elles désignent le même geste.
+          <code>cours_technique_attaque</code> porte désormais le lien, et la contrainte d'unicité
+          passe de <code>(club, attaque, nom, niveau)</code> à <code>(club, nom, niveau)</code> :
+          deux défenses du même nom au même niveau sont la même défense, quelles que soient les
+          attaques qu'elle accepte.</p>
+          <p>La colonne <code>attaque_id</code> est recopiée dans la table de liaison puis laissée
+          en place, vide : une colonne en trop ne fait pas échouer la validation d'Hibernate, une
+          colonne <code>not null</code> non remplie, si — et une sauvegarde antérieure doit pouvoir
+          se restaurer. <code>V41</code> retire en revanche la clé étrangère de <code>V38</code>,
+          oubliée : la base refusait de supprimer une attaque, et le bouton « Supprimer » effaçait
+          les cours à venir avant de tomber sur la contrainte.</p>
+        </div>
         <div class="callout">
           <span class="label">Le niveau est un plancher, pas une case</span>
           <p>Une technique vue pour la blanche reste au programme de toutes les ceintures
@@ -2353,8 +2370,36 @@
           finale piochée quand la défense en propose. Les attaques sont classées par
           <strong>nombre de ceintures couvertes</strong>, les mieux pourvues d'abord : « toutes les
           ceintures représentées » n'est tenable que si la rotation commence par celles qui tiennent
-          un cours entier.
+          un cours entier. Le répertoire est l'union des attaques que le catalogue cite, et
+          <code>CoursTechnique.repondA</code> décide qui entre en lice pour l'attaque du jour.
         </p>
+        <p>
+          Le choix des quatre défenses n'est plus un simple tirage : <code>choisir</code> compose
+          gloutonnement, en notant chaque candidate par <code>valeur()</code> — la priorité de
+          niveau et les consignes d'abord, l'<strong>accord</strong> avec ce qui est déjà retenu
+          ensuite, la répétition de famille en pénalité. C'est cette dernière règle qui tient toute
+          seule quand il n'y a pas de clé d'API : sans analyse, le cours reste varié, il l'est
+          seulement moins finement.
+        </p>
+        <div class="callout">
+          <span class="label">Le rang de rotation se lit sur la saison</span>
+          <p>Il se comptait sur le lot en cours de génération. Pour un groupe qui n'a cours qu'un
+          jour par semaine, « générer cette semaine » repartait donc de zéro à chaque clic et
+          redonnait indéfiniment la même attaque — et une semaine régénérée sortait du pas du reste
+          de la saison. <code>rangsDeLaSaison</code> indexe désormais la date parmi les séances du
+          groupe depuis le 1<sup>er</sup> juillet : une date donne la même attaque, qu'on génère la
+          saison entière en septembre ou cette seule semaine-là en février.</p>
+        </div>
+        <div class="callout">
+          <span class="label">Générer une semaine</span>
+          <p>Refaire une saison d'un bloc est commode en septembre et brutal en février : corriger
+          le cours de mardi prochain ne devrait pas rebattre les quatre mois qui suivent.
+          <code>genererLaSemaine</code> travaille du lundi au dimanche, bornée à la fin de saison,
+          et le calendrier affiche des <strong>semaines entières</strong> quitte à déborder sur le
+          mois voisin — une semaine coupée au 30 septembre annonçait deux cours et en refaisait
+          trois, le troisième étant invisible. Le bouton annonce ce qui sera vraiment recomposé :
+          ni le passé, ni le jour même, ni un cours portant un retour.</p>
+        </div>
         <div class="callout">
           <span class="label">Un tirage aléatoire, mais reproductible</span>
           <p>L'aléa est semé sur le groupe, la date et la ceinture. Regénérer deux fois sans avoir
@@ -2404,6 +2449,77 @@
           existent ne protège de rien : ils existent tous. Ce qui protège, c'est
           <code>borner()</code>, qui refuse une liste d'exclusion dépassant cinq entrées ou un
           cinquième du catalogue. Un retour honnête cite une ou deux techniques.</p>
+          <p>Le même plafond s'applique à la liste « à revoir », pour une raison voisine : elle ne
+          vide pas le cours, elle aplatit le classement. Tout y mettre donne la même remise de 20
+          points à toutes les défenses, et la règle « découvrir avant de réviser » cesse de
+          s'appliquer sans que rien ne le signale. <code>horsBloc()</code> neutralise par ailleurs
+          les délimiteurs dans le retour <em>et</em> dans les noms du catalogue, eux aussi saisis
+          librement.</p>
+        </div>
+
+        <h3>La cohérence du catalogue</h3>
+        <p>
+          « Que les défenses se tiennent entre elles » est un jugement technique, pas une règle
+          qu'on code. <code>CoursAssistantService.analyserLaCoherence</code> le demande au modèle et
+          en rend des <strong>ensembles</strong> de défenses qui vont bien ensemble et des
+          <strong>paires</strong> à ne pas mettre dans le même cours ; <code>CoursAffinites</code>
+          les relit en ne gardant que des identifiants du club.
+        </p>
+        <div class="callout">
+          <span class="label">Une fois, pas à chaque cours</span>
+          <p>L'analyse porte sur le <em>catalogue</em>, pas sur un cours : la demander à chaque
+          génération ferait une quarantaine d'appels réseau pour une saison, donc plusieurs minutes
+          d'attente sur un bouton et un résultat identique quarante fois.
+          <code>cours_coherence</code> la garde, et <code>CoursCoherenceService</code> décide quand
+          la refaire : quand l'<strong>empreinte</strong> du catalogue a changé — elle porte sur les
+          identifiants, les familles, les niveaux et les attaques, car les identifiants seuls
+          laissaient passer la correction de quinze défenses — ou quand le rendez-vous inscrit en
+          base est passé, tiré au hasard entre trois et six semaines pour que tous les clubs ne
+          rafraîchissent pas le même jour.</p>
+          <p>Elle ne bloque jamais : pas de clé, réseau coupé, réponse illisible, la génération
+          continue avec <code>CoursAffinites.aucune()</code>. Et elle se rafraîchit
+          <strong>hors transaction</strong>, avant la génération — un appel d'une minute à
+          l'intérieur immobiliserait une connexion du pool. L'écriture vit dans un bean à part,
+          <code>CoursCoherenceStore</code>, en <code>REQUIRES_NEW</code> : une méthode
+          <code>@Transactional</code> appelée depuis sa propre classe n'est pas transactionnelle du
+          tout, et deux générations simultanées sur un club sans analyse s'inséraient chacune leur
+          ligne jusqu'à la violation d'unicité.</p>
+        </div>
+
+        <h3>Retirer, remettre, supprimer</h3>
+        <p>
+          Trois gestes sur chaque élément du catalogue, et deux effets distincts.
+          <strong>Retirer</strong> sort du programme et garde la trace : plus rien n'est tiré
+          dessus, et ce qui a déjà été enseigné reste lisible. <strong>Supprimer</strong> efface, et
+          se heurte à un refus dès qu'un cours <em>déjà donné</em> s'en sert — l'effacer réécrirait
+          le passé, et un cours de novembre montrerait une case vide là où une technique avait été
+          travaillée.
+        </p>
+        <p>
+          Dans les deux cas, les cours <strong>à venir</strong> qui s'y appuyaient sont effacés puis
+          regénérés. On pourrait retirer la seule ligne fautive : ce serait pire, le cours se
+          retrouverait à trois défenses pour une ceinture et quatre pour les autres sans que rien ne
+          l'explique. Le nombre de cours concernés est affiché <em>avant</em> le clic.
+        </p>
+        <div class="callout attention">
+          <span class="label">Le cours du jour est un cours donné</span>
+          <p>« À venir » veut dire <strong>après</strong> aujourd'hui, et « donnés » aujourd'hui
+          compris. Avec une frontière large, retirer une clé finale à 22 h effaçait le cours donné
+          trois heures plus tôt et en composait un autre à la place, pendant que le moniteur
+          rédigeait son retour sur le premier. Et une séance du jour déjà commentée était comptée
+          comme « à venir » : ni effacée — <code>effacer</code> épargne les cours commentés — ni
+          refusée, de sorte que la suppression tombait sur une violation de clé étrangère.</p>
+        </div>
+        <div class="callout">
+          <span class="label">Détacher avant d'effacer</span>
+          <p><code>on delete cascade</code> ferait tomber les lignes de liaison, mais Hibernate ne
+          le saurait pas : les défenses sont déjà chargées, leur ensemble d'attaques est immédiat,
+          et la régénération qui suit — même requête, donc même contexte de persistance —
+          reconstruisait un répertoire contenant l'attaque supprimée puis l'inscrivait sur les
+          nouvelles séances. La clé étrangère sautait <em>après</em> que la suppression avait été
+          validée : les cours effacés ne revenaient jamais. <code>supprimerAttaque</code> et
+          <code>supprimerCle</code> retirent donc l'élément des collections propriétaires avant
+          d'appeler <code>delete</code>.</p>
         </div>
 
         <h3>Le droit d'accès</h3>
@@ -3472,7 +3588,7 @@ mvn spring-boot:run
           <li>Notifications poussées sur téléphone, en complément de la pop-up et de l'e-mail.</li>
           <li><strong>Copie de la sauvegarde par e-mail.</strong> C'est la seule exposition qui reste : les sauvegardes vivent dans la base qu'elles protègent. Contre un effacement accidentel elles fonctionnent ; contre la perte de la base, non.</li>
           <li>Une date de modification sur <code>student</code>, pour que l'empreinte d'activité voie aussi la retouche d'une fiche — elle ne voit aujourd'hui que les présences, l'état de la séance et l'arrivée ou le départ d'un élève.</li>
-          <li>Un créneau horaire par jour : <code>TrainingGroup</code> ne porte qu'une heure de début et de fin, communes à tous ses jours.</li>
+          <li>Des tests automatisés sur le module Cours : la rotation des attaques, la frontière du jour et la composition d'un cours incomplet se verrouillent en trois tests sans base, et n'en ont encore aucun.</li>
         </ul>
       </section>
 

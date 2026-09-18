@@ -50,7 +50,7 @@ import java.util.Set;
 @Entity
 @Table(name = "cours_technique",
         uniqueConstraints = @UniqueConstraint(name = "uk_cours_technique_nom",
-                columnNames = {"club_id", "attaque_id", "nom", "niveau"}))
+                columnNames = {"club_id", "nom", "niveau"}))
 @Getter
 @Setter
 public class CoursTechnique {
@@ -63,9 +63,25 @@ public class CoursTechnique {
     @JoinColumn(name = "club_id", nullable = false)
     private Club club;
 
-    @ManyToOne(fetch = FetchType.EAGER, optional = false)
-    @JoinColumn(name = "attaque_id", nullable = false)
-    private CoursAttaque attaque;
+    /**
+     * Les attaques auxquelles cette defense repond.
+     *
+     * <h2>Plusieurs, et non une</h2>
+     * Un ikkyo se travaille sur une saisie de poignet comme sur un coup de poing
+     * direct. Avec une attaque unique, il fallait saisir la defense autant de
+     * fois qu'elle avait d'attaques, et la corriger autant de fois — trois
+     * lignes que rien ne reliait entre elles alors qu'elles designent le meme
+     * geste.
+     *
+     * <p>{@code EAGER}, comme les cles finales et pour la meme raison : la
+     * generation les lit pour tout le catalogue d'un coup, et une collection
+     * paresseuse ferait une requete par defense.</p>
+     */
+    @ManyToMany(fetch = FetchType.EAGER)
+    @JoinTable(name = "cours_technique_attaque",
+            joinColumns = @JoinColumn(name = "technique_id"),
+            inverseJoinColumns = @JoinColumn(name = "attaque_id"))
+    private Set<CoursAttaque> attaques = new LinkedHashSet<>();
 
     /** Le nom de la defense, tel qu'on l'appelle au dojo. */
     @NotBlank(message = "Le nom de la défense est obligatoire")
@@ -99,9 +115,39 @@ public class CoursTechnique {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 
-    /** « Saisie de poignet → Nikkyo » : ce qu'on lit sur la feuille de cours. */
-    public String getLibelle() {
-        String nomAttaque = attaque == null ? "?" : attaque.getNom();
-        return nomAttaque + " → " + nom;
+    /** Cette defense repond-elle a cette attaque ? */
+    public boolean repondA(CoursAttaque attaque) {
+        if (attaque == null || attaque.getId() == null) {
+            return false;
+        }
+        for (CoursAttaque possible : attaques) {
+            if (attaque.getId().equals(possible.getId())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** « Saisie de poignet, coup de poing direct » — pour la fiche du catalogue. */
+    public String getAttaquesLabel() {
+        StringBuilder liste = new StringBuilder();
+        for (CoursAttaque attaque : attaques) {
+            if (liste.length() > 0) {
+                liste.append(", ");
+            }
+            liste.append(attaque.getNom());
+        }
+        return liste.length() == 0 ? "—" : liste.toString();
+    }
+
+    /** Les attaques encore au programme parmi celles que cette defense accepte. */
+    public java.util.List<CoursAttaque> attaquesActives() {
+        java.util.List<CoursAttaque> actives = new java.util.ArrayList<>();
+        for (CoursAttaque attaque : attaques) {
+            if (attaque.isActif()) {
+                actives.add(attaque);
+            }
+        }
+        return actives;
     }
 }

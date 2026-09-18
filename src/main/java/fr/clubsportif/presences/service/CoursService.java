@@ -35,15 +35,18 @@ public class CoursService {
     private final CoursCatalogueService catalogue;
     private final CoursGenerationService generation;
     private final CoursAssistantService assistant;
+    private final CoursCoherenceService coherence;
 
     public CoursService(CoursSeanceRepository seances,
                         CoursCatalogueService catalogue,
                         CoursGenerationService generation,
-                        CoursAssistantService assistant) {
+                        CoursAssistantService assistant,
+                        CoursCoherenceService coherence) {
         this.seances = seances;
         this.catalogue = catalogue;
         this.generation = generation;
         this.assistant = assistant;
+        this.coherence = coherence;
     }
 
     /** Ce qu'a produit l'enregistrement d'un retour, pour le dire a l'ecran. */
@@ -125,8 +128,12 @@ public class CoursService {
         // L'ecriture vit dans un AUTRE bean, et ce n'est pas un detail : une
         // methode @Transactional appelee depuis la meme classe court-circuite le
         // proxy de Spring et ne s'execute pas en transaction du tout.
+        // Les affinites se lisent AVANT d'entrer en transaction, pour la meme
+        // raison que l'interpretation ci-dessus : leur rafraichissement peut
+        // declencher un appel reseau.
+        CoursAffinites affinites = coherence.pour(club);
         CoursGenerationService.Bilan bilan =
-                generation.appliquerRetour(seanceId, propre, directives, auteur);
+                generation.appliquerRetour(seanceId, propre, directives, auteur, affinites);
         return new Suite(directives.getResume(), bilan.seancesEcrites(), assistant.isEnabled());
     }
 

@@ -8,7 +8,9 @@ import fr.clubsportif.presences.domain.FamilleDefense;
 import fr.clubsportif.presences.security.AccessGuard;
 import fr.clubsportif.presences.security.CurrentUser;
 import fr.clubsportif.presences.service.ClubService;
+import fr.clubsportif.presences.service.CoursAffinites;
 import fr.clubsportif.presences.service.CoursCatalogueService;
+import fr.clubsportif.presences.service.CoursCoherenceService;
 import fr.clubsportif.presences.service.CoursDirectives;
 import fr.clubsportif.presences.service.CoursGenerationService;
 import fr.clubsportif.presences.service.CoursService;
@@ -51,6 +53,7 @@ public class CoursController {
     private final CoursCatalogueService catalogue;
     private final CoursGenerationService generation;
     private final CoursService cours;
+    private final CoursCoherenceService coherence;
     private final ClubService clubService;
     private final CurrentUser currentUser;
     private final AccessGuard guard;
@@ -58,12 +61,14 @@ public class CoursController {
     public CoursController(CoursCatalogueService catalogue,
                            CoursGenerationService generation,
                            CoursService cours,
+                           CoursCoherenceService coherence,
                            ClubService clubService,
                            CurrentUser currentUser,
                            AccessGuard guard) {
         this.catalogue = catalogue;
         this.generation = generation;
         this.cours = cours;
+        this.coherence = coherence;
         this.clubService = clubService;
         this.currentUser = currentUser;
         this.guard = guard;
@@ -84,15 +89,21 @@ public class CoursController {
         contexte(model, club, clubs);
 
         YearMonth mois = mois(moisDemande);
-        LocalDate debut = mois.atDay(1);
-        LocalDate fin = mois.atEndOfMonth();
+        // Des semaines ENTIERES, quitte a deborder sur le mois voisin. Le bouton
+        // « générer cette semaine » refait du lundi au dimanche : afficher une
+        // semaine coupee au 30 septembre annoncait « refaire les 2 cours de
+        // cette semaine » et en refaisait trois, le troisieme etant invisible.
+        LocalDate debut = mois.atDay(1).with(
+                java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY));
+        LocalDate fin = mois.atEndOfMonth().with(
+                java.time.temporal.TemporalAdjusters.nextOrSame(java.time.DayOfWeek.SUNDAY));
 
         List<CoursSeance> duMois = cours.calendrier(club, debut, fin);
         model.addAttribute("mois", mois);
         model.addAttribute("moisLibelle", libelle(mois));
         model.addAttribute("moisPrecedent", mois.minusMonths(1));
         model.addAttribute("moisSuivant", mois.plusMonths(1));
-        model.addAttribute("jours", parJour(duMois));
+        model.addAttribute("semaines", parSemaine(duMois));
         model.addAttribute("aucuneSeance", duMois.isEmpty());
         model.addAttribute("pretAGenerer", catalogue.pretAGenerer(club));
         model.addAttribute("peutEcrire", guard.canEditCours(club.getId()));
@@ -119,6 +130,8 @@ public class CoursController {
         model.addAttribute("techniques", catalogue.techniques(club));
         model.addAttribute("familles", FamilleDefense.toutes());
         model.addAttribute("ceintures", Belt.of(BeltCategory.ADULTE));
+        model.addAttribute("usage", catalogue.usage(club));
+        model.addAttribute("derniereAnalyse", coherence.derniereAnalyse(club));
         model.addAttribute("peutEcrire", guard.canEditCours(club.getId()));
         return "cours/catalogue";
     }
@@ -153,7 +166,7 @@ public class CoursController {
 
     @PostMapping("/catalogue/technique")
     public String ajouterTechnique(@RequestParam("club") Long clubId,
-                                   @RequestParam("attaque") Long attaqueId,
+                                   @RequestParam(name = "attaques", required = false) List<Long> attaquesChoisies,
                                    @RequestParam("nom") String nom,
                                    @RequestParam(name = "famille", required = false) String famille,
                                    @RequestParam(name = "niveau", required = false) String niveau,
@@ -161,7 +174,7 @@ public class CoursController {
                                    RedirectAttributes redirect) {
         Club club = clubEcrivable(clubId);
         try {
-            catalogue.ajouterTechnique(club, attaqueId, nom,
+            catalogue.ajouterTechnique(club, attaquesChoisies, nom,
                     FamilleDefense.parse(famille), Belt.parse(niveau), cles);
             redirect.addFlashAttribute("info", "Défense ajoutée au programme.");
         } catch (ResponseStatusException e) {
@@ -170,27 +183,91 @@ public class CoursController {
         return "redirect:/cours/catalogue?club=" + clubId;
     }
 
-    @PostMapping("/catalogue/technique/{id}/basculer")
-    public String basculerTechnique(@PathVariable Long id, @RequestParam("club") Long clubId,
-                                    RedirectAttributes redirect) {
-        catalogue.basculerTechnique(clubEcrivable(clubId), id);
-        redirect.addFlashAttribute("info", "Programme mis à jour.");
-        return "redirect:/cours/catalogue?club=" + clubId;
+    // --------------------------------------------- retirer, remettre, supprimer
+    //
+    // Trois gestes, et deux effets distincts. « Retirer » sort du programme et
+    // garde la trace ; « Supprimer » efface, et se heurte a un refus des qu'un
+    // cours deja donne s'en sert. Dans les deux cas, les cours A VENIR qui s'y
+    // appuyaient sont effaces puis regeneres : retirer une attaque sans toucher
+    // au calendrier laisserait le mardi suivant bati sur une attaque qui
+    // n'existe plus.
+
+    @PostMapping("/catalogue/attaque/{id}/{action}")
+    public String agirSurAttaque(@PathVariable Long id, @PathVariable String action,
+                                 @RequestParam("club") Long clubId, RedirectAttributes redirect) {
+        return agir(clubId, redirect,
+                club -> switch (action) {
+                    case "retirer" -> catalogue.retirerAttaque(club, id);
+                    case "remettre" -> catalogue.remettreAttaque(club, id);
+                    case "supprimer" -> catalogue.supprimerAttaque(club, id);
+                    default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Action inconnue");
+                });
     }
 
-    @PostMapping("/catalogue/attaque/{id}/basculer")
-    public String basculerAttaque(@PathVariable Long id, @RequestParam("club") Long clubId,
-                                  RedirectAttributes redirect) {
-        catalogue.basculerAttaque(clubEcrivable(clubId), id);
-        redirect.addFlashAttribute("info", "Programme mis à jour.");
-        return "redirect:/cours/catalogue?club=" + clubId;
+    @PostMapping("/catalogue/technique/{id}/{action}")
+    public String agirSurTechnique(@PathVariable Long id, @PathVariable String action,
+                                   @RequestParam("club") Long clubId, RedirectAttributes redirect) {
+        return agir(clubId, redirect,
+                club -> switch (action) {
+                    case "retirer" -> catalogue.retirerTechnique(club, id);
+                    case "remettre" -> catalogue.remettreTechnique(club, id);
+                    case "supprimer" -> catalogue.supprimerTechnique(club, id);
+                    default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Action inconnue");
+                });
     }
 
-    @PostMapping("/catalogue/cle/{id}/basculer")
-    public String basculerCle(@PathVariable Long id, @RequestParam("club") Long clubId,
-                              RedirectAttributes redirect) {
-        catalogue.basculerCle(clubEcrivable(clubId), id);
-        redirect.addFlashAttribute("info", "Programme mis à jour.");
+    @PostMapping("/catalogue/cle/{id}/{action}")
+    public String agirSurCle(@PathVariable Long id, @PathVariable String action,
+                             @RequestParam("club") Long clubId, RedirectAttributes redirect) {
+        return agir(clubId, redirect,
+                club -> switch (action) {
+                    case "retirer" -> catalogue.retirerCle(club, id);
+                    case "remettre" -> catalogue.remettreCle(club, id);
+                    case "supprimer" -> catalogue.supprimerCle(club, id);
+                    default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Action inconnue");
+                });
+    }
+
+    /**
+     * Le tronc commun des trois : verifier le droit, agir, refaire ce qu'il
+     * faut, et le dire.
+     *
+     * <p>La regeneration suit dans la foulee, et non a la demande : un
+     * calendrier troue apres un retrait serait une invitation a l'oublier.</p>
+     */
+    private String agir(Long clubId, RedirectAttributes redirect,
+                        java.util.function.Function<Club, CoursCatalogueService.Effet> operation) {
+        Club club = clubEcrivable(clubId);
+        try {
+            CoursCatalogueService.Effet effet = operation.apply(club);
+            StringBuilder message = new StringBuilder(effet.message());
+            if (effet.regenerer()) {
+                CoursAffinites affinites = coherence.pour(club);
+                CoursGenerationService.Bilan bilan = generation.genererLeClub(club, affinites);
+                if (effet.coursLiberes() > 0) {
+                    message.append(' ').append(effet.coursLiberes())
+                            .append(effet.coursLiberes() > 1 ? " cours à venir effacés" : " cours à venir effacé")
+                            .append(", ").append(bilan.seancesEcrites())
+                            .append(" recomposés.");
+                } else {
+                    message.append(' ').append(bilan.seancesEcrites())
+                            .append(" cours à venir recomposés.");
+                }
+                // Les avertissements de la generation etaient calcules puis
+                // jetes. Un club a une seule attaque qui la retire voyait donc
+                // « 40 cours à venir ont été refaits » sur un calendrier devenu
+                // vide, et rien ne disait pourquoi.
+                if (!bilan.avertissements().isEmpty()) {
+                    redirect.addFlashAttribute("error", String.join(" ", bilan.avertissements()));
+                }
+            }
+            redirect.addFlashAttribute("info", message.toString());
+        } catch (ResponseStatusException e) {
+            redirect.addFlashAttribute("error", e.getReason());
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            redirect.addFlashAttribute("error",
+                    "Une autre génération est en cours pour ce club : réessayez dans un instant.");
+        }
         return "redirect:/cours/catalogue?club=" + clubId;
     }
 
@@ -199,10 +276,22 @@ public class CoursController {
     @PostMapping("/generer")
     public String generer(@RequestParam("club") Long clubId, RedirectAttributes redirect) {
         Club club = clubEcrivable(clubId);
-        CoursGenerationService.Bilan bilan = generation.genererLeClub(club);
+        // Les affinites AVANT la generation, et hors de sa transaction : leur
+        // rafraichissement peut declencher un appel reseau d'une minute, et une
+        // transaction ouverte pendant ce temps-la immobilise une connexion.
+        CoursAffinites affinites = coherence.pour(club);
+        CoursGenerationService.Bilan bilan;
+        try {
+            bilan = generation.genererLeClub(club, affinites);
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            redirect.addFlashAttribute("error",
+                    "Une autre génération est en cours pour ce club : réessayez dans un instant.");
+            return "redirect:/cours?club=" + clubId;
+        }
         if (bilan.seancesEcrites() == 0 && bilan.avertissements().isEmpty()) {
             redirect.addFlashAttribute("info",
-                    "Rien à générer : tous les cours de la saison existent déjà et portent un retour.");
+                    "Rien à générer : les cours de la saison existent déjà, et ceux d'aujourd'hui "
+                            + "ou du passé ne se réécrivent pas.");
         } else if (bilan.seancesEcrites() > 0) {
             redirect.addFlashAttribute("info", bilan.seancesEcrites()
                     + " cours générés jusqu'au 30 juin.");
@@ -211,6 +300,53 @@ public class CoursController {
             redirect.addFlashAttribute("error", String.join(" ", bilan.avertissements()));
         }
         return "redirect:/cours?club=" + clubId;
+    }
+
+    /**
+     * Une seule semaine, celle qu'on regarde.
+     *
+     * <h2>Pourquoi cette granularite</h2>
+     * Refaire une saison d'un bloc est commode en septembre et brutal en
+     * fevrier : corriger le cours de mardi prochain ne devrait pas rebattre les
+     * quatre mois qui suivent. La semaine est l'unite ou un retour de cours
+     * produit un effet qu'on relit le lendemain.
+     */
+    @PostMapping("/generer-semaine")
+    public String genererLaSemaine(@RequestParam("club") Long clubId,
+                                   @RequestParam("lundi") String lundi,
+                                   @RequestParam(name = "mois", required = false) String moisDemande,
+                                   RedirectAttributes redirect) {
+        Club club = clubEcrivable(clubId);
+        LocalDate debut;
+        try {
+            debut = LocalDate.parse(lundi);
+        } catch (Exception e) {
+            redirect.addFlashAttribute("error", "Semaine illisible.");
+            return "redirect:/cours?club=" + clubId;
+        }
+
+        CoursAffinites affinites = coherence.pour(club);
+        CoursGenerationService.Bilan bilan;
+        try {
+            bilan = generation.genererLaSemaine(club, debut, affinites);
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            redirect.addFlashAttribute("error",
+                    "Une autre génération est en cours pour ce club : réessayez dans un instant.");
+            return "redirect:/cours?club=" + clubId;
+        }
+        if (bilan.seancesEcrites() > 0) {
+            redirect.addFlashAttribute("info", bilan.seancesEcrites()
+                    + " cours régénérés sur la semaine du " + jourLibelle(debut) + ".");
+        } else if (bilan.avertissements().isEmpty()) {
+            redirect.addFlashAttribute("info",
+                    "Rien à refaire sur cette semaine : les cours existants portent un retour, "
+                            + "ou la semaine est passée.");
+        }
+        if (!bilan.avertissements().isEmpty()) {
+            redirect.addFlashAttribute("error", String.join(" ", bilan.avertissements()));
+        }
+        return "redirect:/cours?club=" + clubId
+                + (moisDemande == null || moisDemande.isBlank() ? "" : "&mois=" + moisDemande);
     }
 
     // ------------------------------------------------------------ une seance
@@ -334,17 +470,86 @@ public class CoursController {
         }
     }
 
-    /** Les seances du mois, groupees par date : c'est ainsi qu'on lit un calendrier. */
-    private List<Journee> parJour(List<CoursSeance> seances) {
+    /**
+     * Les seances du mois, groupees par semaine puis par jour.
+     *
+     * <p>Par semaine, parce que c'est l'unite de regeneration : le bouton vit
+     * sur l'en-tete de la semaine, et on voit ce qu'on va refaire avant de
+     * cliquer.</p>
+     */
+    private List<Semaine> parSemaine(List<CoursSeance> seances) {
         Map<LocalDate, List<CoursSeance>> parDate = new LinkedHashMap<>();
         for (CoursSeance seance : seances) {
             parDate.computeIfAbsent(seance.getDate(), d -> new ArrayList<>()).add(seance);
         }
-        List<Journee> journees = new ArrayList<>();
+
+        Map<LocalDate, List<Journee>> parLundi = new LinkedHashMap<>();
         for (Map.Entry<LocalDate, List<CoursSeance>> entree : parDate.entrySet()) {
-            journees.add(new Journee(entree.getKey(), jourLibelle(entree.getKey()), entree.getValue()));
+            LocalDate lundi = entree.getKey().with(
+                    java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY));
+            parLundi.computeIfAbsent(lundi, l -> new ArrayList<>())
+                    .add(new Journee(entree.getKey(), jourLibelle(entree.getKey()), entree.getValue()));
         }
-        return journees;
+
+        List<Semaine> semaines = new ArrayList<>();
+        for (Map.Entry<LocalDate, List<Journee>> entree : parLundi.entrySet()) {
+            semaines.add(new Semaine(entree.getKey(), libelleSemaine(entree.getKey()), entree.getValue()));
+        }
+        return semaines;
+    }
+
+    /** Une semaine du calendrier, ses journees, et de quoi la refaire. */
+    public record Semaine(LocalDate lundi, String libelle, List<Journee> journees) {
+
+        public LocalDate getLundi() {
+            return lundi;
+        }
+
+        public String getLibelle() {
+            return libelle;
+        }
+
+        public List<Journee> getJournees() {
+            return journees;
+        }
+
+        /** Une semaine passee ne se regenere pas : son dimanche est derriere nous. */
+        public boolean isPassee() {
+            return lundi.plusDays(6).isBefore(LocalDate.now());
+        }
+
+        public int getNombreDeCours() {
+            int total = 0;
+            for (Journee journee : journees) {
+                total += journee.seances().size();
+            }
+            return total;
+        }
+
+        /**
+         * Ce qu'un clic sur « générer cette semaine » refera vraiment.
+         *
+         * <h2>Pourquoi ce n'est pas le nombre de cours de la semaine</h2>
+         * La generation ne touche ni au passe, ni au jour meme, ni a un cours
+         * portant un retour. Un jeudi, annoncer « refaire les 3 cours de cette
+         * semaine » pour n'en refaire qu'un est une promesse fausse, et c'est
+         * celle qui s'affichait dans la demande de confirmation.
+         */
+        public int getNombreARefaire() {
+            LocalDate aujourdHui = LocalDate.now();
+            int total = 0;
+            for (Journee journee : journees) {
+                if (!journee.date().isAfter(aujourdHui)) {
+                    continue;
+                }
+                for (CoursSeance seance : journee.seances()) {
+                    if (!seance.aUnCommentaire()) {
+                        total++;
+                    }
+                }
+            }
+            return total;
+        }
     }
 
     /** Une date et les cours qui s'y tiennent, un par groupe. */
@@ -365,6 +570,17 @@ public class CoursController {
         public boolean isPassee() {
             return date != null && date.isBefore(LocalDate.now());
         }
+    }
+
+    private static String libelleSemaine(LocalDate lundi) {
+        LocalDate dimanche = lundi.plusDays(6);
+        String moisDeLundi = lundi.getMonth().getDisplayName(TextStyle.FULL, Locale.FRENCH);
+        String moisDeDimanche = dimanche.getMonth().getDisplayName(TextStyle.FULL, Locale.FRENCH);
+        // Le mois n'est rappele au depart que s'il differe de celui d'arrivee :
+        // « du 5 au 11 octobre » se lit mieux que « du 5 octobre au 11 octobre ».
+        return "Semaine du " + lundi.getDayOfMonth()
+                + (moisDeLundi.equals(moisDeDimanche) ? "" : " " + moisDeLundi)
+                + " au " + dimanche.getDayOfMonth() + " " + moisDeDimanche;
     }
 
     private static String jourLibelle(LocalDate date) {

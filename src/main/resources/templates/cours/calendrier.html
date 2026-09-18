@@ -59,26 +59,48 @@
         <span th:text="${#temporals.format(finDeSaison, 'dd/MM/yyyy')}">30/06/2027</span>.
     </div>
 
-    <div class="card section" th:each="journee : ${jours}">
-        <div class="card-head">
-            <span th:text="${journee.libelle}">Dimanche 4 octobre 2026</span>
-            <span class="pill pill-muted" th:if="${journee.passee}">passé</span>
+    <!-- La semaine porte le bouton de régénération, et non le mois ni la saison :
+         corriger le cours de mardi prochain ne devrait pas rebattre les quatre mois
+         qui suivent. On voit ce qu'on va refaire juste en dessous du bouton. -->
+    <div class="card section" th:each="semaine : ${semaines}">
+        <div class="card-head row-inline" style="justify-content: space-between; gap: 8px">
+            <span>
+                <span th:text="${semaine.libelle}">Semaine du 5 au 11 octobre</span>
+                <span class="pill pill-muted" th:if="${semaine.passee}">passée</span>
+            </span>
+            <form method="post" th:action="@{/cours/generer-semaine}" class="inline"
+                  th:if="${peutEcrire and !semaine.passee}"
+                  th:attr="data-confirmer=|Refaire les cours de cette semaine ? ${semaine.nombreARefaire} cours déjà écrits seront recomposés. Les cours d'aujourd'hui, ceux du passé et ceux qui portent un retour ne sont pas touchés.|">
+                <input type="hidden" name="club" th:value="${club.id}">
+                <input type="hidden" name="lundi" th:value="${semaine.lundi}">
+                <input type="hidden" name="mois" th:value="${mois}">
+                <button class="btn btn-outline btn-sm" type="submit" th:disabled="${!pretAGenerer}">
+                    Générer cette semaine
+                </button>
+            </form>
         </div>
         <div class="card-body">
-            <div class="roster">
-                <div class="roster-row" th:each="s : ${journee.seances}">
-                    <div class="roster-main">
-                        <a class="roster-name" th:href="@{'/cours/seance/' + ${s.id}(club=${club.id})}"
-                           th:text="${s.group.name}">Groupe</a>
-                        <span class="roster-note" th:if="${s.attaque != null}"
-                              th:text="|Attaque : ${s.attaque.nom}|">Attaque</span>
-                        <span class="roster-note" th:if="${s.attaque == null}">Aucune attaque retenue</span>
-                    </div>
-                    <div class="status-group">
-                        <span class="pill pill-accent" th:if="${s.aUnCommentaire()}"
-                              title="Un retour a été écrit après ce cours">retour écrit</span>
-                        <a class="btn btn-outline btn-sm"
-                           th:href="@{'/cours/seance/' + ${s.id}(club=${club.id})}">Ouvrir</a>
+            <div th:each="journee : ${semaine.journees}" style="margin-bottom: 12px">
+                <div class="overline">
+                    <span th:text="${journee.libelle}">Dimanche 4 octobre 2026</span>
+                    <span class="pill pill-muted" th:if="${journee.passee}">passé</span>
+                </div>
+                <div class="roster">
+                    <div class="roster-row" th:each="s : ${journee.seances}">
+                        <div class="roster-main">
+                            <a class="roster-name"
+                               th:href="@{'/cours/seance/' + ${s.id}(club=${club.id})}"
+                               th:text="${s.group.name}">Groupe</a>
+                            <span class="roster-note" th:if="${s.attaque != null}"
+                                  th:text="|Attaque : ${s.attaque.nom}|">Attaque</span>
+                            <span class="roster-note" th:if="${s.attaque == null}">Aucune attaque retenue</span>
+                        </div>
+                        <div class="status-group">
+                            <span class="pill pill-accent" th:if="${s.aUnCommentaire()}"
+                                  title="Un retour a été écrit après ce cours">retour écrit</span>
+                            <a class="btn btn-outline btn-sm"
+                               th:href="@{'/cours/seance/' + ${s.id}(club=${club.id})}">Ouvrir</a>
+                        </div>
                     </div>
                 </div>
             </div>
