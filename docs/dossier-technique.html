@@ -550,6 +550,22 @@
           actifs, ceux qui portent un bouton « Désactiver ».
         </p>
         <p>
+          <strong>Sur le nom seulement.</strong> Les listes de personnes et d'entités
+          nommées — élèves, moniteurs, laissez-passer, prestations, registre, feuille
+          d'appel, cotisations, groupes, clubs, destinataires, sondages — cherchent
+          uniquement sur le nom : chaque ligne porte
+          <code>th:attr="data-recherche-texte=${…fullName}"</code>, que le script préfère au
+          texte visible. Sans cela, « 04 » trouvait tous les élèves dont le téléphone ou la
+          date de naissance contenait ces chiffres. L'attribut est une <em>valeur</em> lue
+          par <code>getAttribute</code>, jamais un sélecteur : il peut donc passer par
+          <code>th:attr</code> sans contredire <code>verif-marqueurs.py</code>. Si
+          l'expression vaut <code>null</code>, Thymeleaf n'écrit pas l'attribut et la ligne
+          retombe sur son texte complet. Le champ affiche alors « Rechercher un nom… ».
+          Le livre, les comptes, la banque, les extraits, les alertes, le plan comptable,
+          le catalogue et le calendrier des cours restent en plein texte : on y cherche un
+          libellé, une contrepartie ou une technique, pas une personne.
+        </p>
+        <p>
           Le contrat tient en quelques attributs, tous écrits en dur :
           <code>data-recherche</code> sur le conteneur qui entoure la barre <em>et</em> les
           lignes, <code>data-recherche-ligne</code> sur chaque ligne,
@@ -3581,6 +3597,10 @@ mvn spring-boot:run
             <p><strong>Un élève</strong> se supprime avec ses présences, les alertes qui le concernent, sa photo et ses passages de grade ; les appels passés comptent un élève de moins, ce que la confirmation annonce. Sa personne part aussi quand plus rien ne la désigne — elle reste si elle porte un compte moniteur, une autre fiche, ou une cotisation au livre, qui ne perd pas une recette parce qu'un membre est parti. Le geste est réservé au gérant du club (<code>requireClubAccess</code>) : tant qu'il n'effaçait que des fiches vides, un encadrant du groupe pouvait le faire ; maintenant qu'il efface un historique, non.</p>
             <p><strong>Un moniteur</strong> qui a servi est <em>archivé</em> (<code>monitor.archived_at</code>, <code>V42</code>) : il quitte ses clubs et ses groupes, ne se connecte plus, son adresse e-mail est libérée et remplacée par une adresse <code>.invalid</code> propre au compte, son téléphone et sa photo partent. Son nom, son adresse, son indemnité et son compte de versement restent, avec son registre de présence : la paie et les conventions de volontariat s'éditent parfois des mois plus tard, et une ligne de présence qui ne dit plus qui a presté ne se paie pas. Quinze colonnes désignent un moniteur sans « on delete » — qui a validé tel appel, inscrit tel élève, corrigé telle durée ; elles gardent leur auteur. <code>findOutsideClub</code> et la liste des nommables système écartent les comptes archivés. Un compte sans aucune trace, lui, est toujours supprimé pour de bon.</p>
             <p>La liste de ces traces, <code>aLaisseDesTraces</code>, a été refaite depuis le catalogue de PostgreSQL et non de mémoire : elle en oubliait six, dont les propres présences du moniteur, et un compte qui les portait tombait sur une violation de clé étrangère. Un gérant ne supprime enfin qu'un moniteur dont il administre tous les clubs ; sinon il le retire du sien.</p>
+          </div>
+          <div>
+            <h4>On cherche une personne par son nom</h4>
+            <p>La première version de la recherche lisait toute la ligne. Sur une liste d'élèves, c'était du bruit : « 04 » ramenait les téléphones, « mardi » le groupe, « complètes » l'état des coordonnées. Le club a demandé que les listes de personnes et d'entités nommées ne cherchent que sur le nom. Plutôt qu'un second mécanisme, chaque ligne concernée porte <code>data-recherche-texte</code> et le script le préfère au texte visible ; une ligne sans lui reste en plein texte, ce qui garde la comptabilité et le programme technique tels quels, où l'on cherche bien un libellé ou une technique.</p>
           </div>
           <div>
             <h4>Un refus vaut mieux qu'une violation de clé étrangère</h4>

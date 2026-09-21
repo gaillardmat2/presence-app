@@ -55,7 +55,7 @@
             </tr>
             </thead>
             <tbody>
-            <tr th:each="s : ${students}" data-recherche-ligne>
+            <tr th:each="s : ${students}" data-recherche-ligne th:attr="data-recherche-texte=${s.fullName}">
                 <td>
                     <span class="row-inline">
                         <span class="roster-avatar" style="width: 30px; height: 30px; font-size: 12px">

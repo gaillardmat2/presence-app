@@ -36,7 +36,7 @@
             </tr>
             </thead>
             <tbody>
-            <tr th:each="r : ${recipients}" data-recherche-ligne>
+            <tr th:each="r : ${recipients}" data-recherche-ligne th:attr="data-recherche-texte=${r.label}">
                 <td th:text="${r.label}">Libellé</td>
                 <td th:text="${r.email}">e-mail</td>
                 <td>

@@ -36,7 +36,8 @@
             </tr>
             </thead>
             <tbody>
-            <tr th:each="ms : ${memberships}" th:with="m=${ms.monitor}" data-recherche-ligne>
+            <tr th:each="ms : ${memberships}" th:with="m=${ms.monitor}" data-recherche-ligne
+                th:attr="data-recherche-texte=${ms.monitor.fullName}">
                 <td>
                     <span class="row-inline">
                         <span class="roster-avatar" style="width: 30px; height: 30px; font-size: 12px">

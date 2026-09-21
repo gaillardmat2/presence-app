@@ -231,6 +231,7 @@
             </th:block>
 
             <div class="roster-row" th:each="row : ${sheet.students}" data-recherche-ligne
+                 th:attr="data-recherche-texte=${row.student.fullName}"
                  th:classappend="${!row.student.contactComplete} ? 'is-flagged' : ''">
 
                 <!--

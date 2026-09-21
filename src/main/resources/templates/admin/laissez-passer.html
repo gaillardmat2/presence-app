@@ -41,7 +41,8 @@
                 Aucune demande en attente.
             </div>
 
-            <div th:each="d : ${demandes}" class="card" style="margin-bottom: 14px" data-recherche-ligne>
+            <div th:each="d : ${demandes}" class="card" style="margin-bottom: 14px" data-recherche-ligne
+                 th:attr="data-recherche-texte=${d.monitor.fullName}">
                 <div class="card-body">
                     <div class="contact-box">
                         <div class="contact-row">

@@ -41,7 +41,7 @@
             </tr>
             </thead>
             <tbody>
-            <tr th:each="row : ${rows}" data-recherche-ligne>
+            <tr th:each="row : ${rows}" data-recherche-ligne th:attr="data-recherche-texte=${row.student.fullName}">
                 <td>
                     <a th:href="@{'/eleves/' + ${row.student.id}}" th:text="${row.student.fullName}">Nom</a>
                 </td>

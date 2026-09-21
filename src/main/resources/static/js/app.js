@@ -190,6 +190,12 @@
                 textes.push(sansAccent(ligne.getAttribute('data-recherche-texte')
                     || texteSansCommandes(ligne)));
             });
+            // Une liste qui ne cherche que sur le nom le dit dans le champ :
+            // sinon, taper un numéro de téléphone visible dans le tableau et
+            // ne rien trouver passerait pour une panne.
+            if (bloc.querySelector('[data-recherche-ligne][data-recherche-texte]')) {
+                champ.placeholder = 'Rechercher un nom…';
+            }
 
             // Les totaux tels que le serveur les a écrits, gardés pour être
             // rendus TELS QUELS dès que la barre est vide. Les recalculer à vide

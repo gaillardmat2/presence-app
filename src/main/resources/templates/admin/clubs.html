@@ -42,7 +42,7 @@
             </tr>
             </thead>
             <tbody>
-            <tr th:each="c : ${clubs}" data-recherche-ligne>
+            <tr th:each="c : ${clubs}" data-recherche-ligne th:attr="data-recherche-texte=${c.name}">
                 <td th:text="${c.name}">Nom</td>
                 <td th:text="${c.city} ?: '—'">Ville</td>
                 <td th:text="${c.contactEmail} ?: '—'">E-mail</td>

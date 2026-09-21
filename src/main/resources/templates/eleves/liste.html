@@ -34,6 +34,7 @@
         </th:block>
 
         <div class="roster-row" th:each="student : ${students}" data-recherche-ligne
+             th:attr="data-recherche-texte=${student.fullName}"
              th:classappend="${!student.contactComplete} ? 'is-flagged' : ''">
 
             <a class="roster-avatar" th:href="@{'/eleves/' + ${student.id}}">

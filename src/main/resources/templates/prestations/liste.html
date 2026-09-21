@@ -47,7 +47,7 @@
             </tr>
             </thead>
             <tbody>
-            <tr th:each="e : ${moniteurs}" data-recherche-ligne>
+            <tr th:each="e : ${moniteurs}" data-recherche-ligne th:attr="data-recherche-texte=${e.moniteur.fullName}">
                 <td>
                     <span th:text="${e.moniteur.fullName}">Nom</span>
                     <span class="pill pill-warn" th:if="${e.sansDuree > 0}"

@@ -166,7 +166,7 @@
                     </tr>
                     </thead>
                     <tbody>
-                    <tr th:each="l : ${etat.lignes}" data-recherche-ligne>
+                    <tr th:each="l : ${etat.lignes}" data-recherche-ligne th:attr="data-recherche-texte=${l.nom}">
                         <td th:text="${l.nom}">DUPONT Marie</td>
                         <td th:text="${l.groupe != null} ? ${l.groupe} : '—'">Dimanche</td>
                         <td>

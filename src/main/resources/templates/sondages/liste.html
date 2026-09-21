@@ -42,7 +42,7 @@
             </tr>
             </thead>
             <tbody>
-            <tr th:each="c : ${sondages}" data-recherche-ligne>
+            <tr th:each="c : ${sondages}" data-recherche-ligne th:attr="data-recherche-texte=${c.sondage.title}">
                 <td>
                     <a th:href="@{'/sondages/' + ${c.sondage.id}}" th:text="${c.sondage.title}">Titre</a>
                     <div class="hint" th:if="${c.sondage.closesOn != null}"
