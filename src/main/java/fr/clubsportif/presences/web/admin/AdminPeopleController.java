@@ -333,8 +333,19 @@ public class AdminPeopleController {
 
     @PostMapping("/moniteurs/{id}/supprimer")
     public String deleteMonitor(@PathVariable Long id, RedirectAttributes redirect) {
-        monitorService.delete(id);
-        redirect.addFlashAttribute("info", "Moniteur supprime.");
+        // Le refus revient sur la liste, en rouge, et non sur la page d'erreur
+        // generale : c'est exactement ce qu'on voyait en tentant de supprimer
+        // un moniteur ou un eleve, et l'ecran n'offrait alors qu'un retour a
+        // l'accueil.
+        try {
+            MonitorService.Resultat resultat = monitorService.delete(id);
+            redirect.addFlashAttribute("info", resultat == MonitorService.Resultat.ARCHIVE
+                    ? "Moniteur supprime. Son registre de presence et ses prestations sont conserves "
+                            + "pour la paie et les conventions."
+                    : "Moniteur supprime.");
+        } catch (ResponseStatusException e) {
+            redirect.addFlashAttribute("error", e.getReason());
+        }
         return "redirect:/admin/moniteurs";
     }
 
@@ -505,8 +516,12 @@ public class AdminPeopleController {
 
     @PostMapping("/eleves/{id}/supprimer")
     public String deleteStudent(@PathVariable Long id, RedirectAttributes redirect) {
-        studentService.delete(id);
-        redirect.addFlashAttribute("info", "Eleve supprime.");
+        try {
+            studentService.delete(id);
+            redirect.addFlashAttribute("info", "Eleve supprime, avec son registre de presence.");
+        } catch (ResponseStatusException e) {
+            redirect.addFlashAttribute("error", e.getReason());
+        }
         return "redirect:/admin/eleves";
     }
 

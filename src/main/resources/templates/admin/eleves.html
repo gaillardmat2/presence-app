@@ -90,7 +90,7 @@
                     </form>
 
                     <form method="post" th:action="@{'/admin/eleves/' + ${s.id} + '/supprimer'}" class="inline"
-                          data-confirmer="Supprimer définitivement cet élève et tout son historique de présence ?">
+                          data-confirmer="Supprimer définitivement cet élève, avec tout son registre de présence et ses alertes ? Les appels passés compteront un élève de moins. Pour garder son historique, désactivez-le plutôt.">
                         <button class="btn btn-danger-outline btn-sm" type="submit">Supprimer</button>
                     </form>
                 </td>
@@ -108,7 +108,8 @@
     </div>
 
     <p class="hint" style="margin-top: 12px">
-        Désactiver conserve l'historique de présence, supprimer l'efface définitivement.
+        Désactiver retire l'élève des appels et conserve son historique. Supprimer l'efface
+        définitivement, <strong>avec son registre de présence</strong> — réservé au gérant du club.
     </p>
 
 </main>

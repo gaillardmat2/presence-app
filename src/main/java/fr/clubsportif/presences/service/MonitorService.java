@@ -423,7 +423,7 @@ public class MonitorService {
         guard.requireSysadmin();
         List<Monitor> nommables = new ArrayList<>();
         for (Monitor monitor : monitorRepository.findAllByOrderByLastNameAscFirstNameAsc()) {
-            if (!monitor.isSysadmin() && monitor.isEnabled()) {
+            if (!monitor.isSysadmin() && monitor.isEnabled() && !monitor.isArchive()) {
                 nommables.add(monitor);
             }
         }
@@ -461,30 +461,88 @@ public class MonitorService {
     }
 
     /**
-     * Suppression. Refusee si le moniteur a deja des pointages : on desactive
-     * son compte a la place, pour ne pas casser l'historique.
+     * Suppression d'un moniteur, sans jamais perdre son registre de présence.
+     *
+     * <p>Elle était refusée dès qu'il restait la moindre trace — et le refus
+     * tombait sur la page d'erreur générale : on ne pouvait supprimer que des
+     * comptes qui n'avaient jamais servi. Un compte sans trace part toujours
+     * pour de bon ; un compte qui a servi est ARCHIVÉ — voir {@link #archiver}.
+     * Le club le demande ainsi : l'élève part avec son registre, le moniteur
+     * non, parce que le sien fait la paie.</p>
      */
     @Transactional
-    public void delete(Long id) {
+    public Resultat delete(Long id) {
         Monitor monitor = requireManageable(id);
 
-        // Cinq tables referencent un moniteur, pas une seule. N'en verifier
-        // qu'une donnait une violation de cle etrangere — donc une page 500 —
-        // la ou l'application croyait pouvoir dire « desactivez-le plutot ».
-        if (!monitorAttendanceRepository.findByMonitorOrderBySession_DateDesc(monitor).isEmpty()
-                || aLaisseDesTraces(monitor)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Ce moniteur a un historique dans l'application : presences, appels valides, "
-                            + "eleves inscrits ou alertes. Desactivez son compte plutot que de le supprimer.");
+        // Supprimer retire la personne de TOUS ses clubs. Un gérant ne décide
+        // que du sien : s'il en reste un autre qu'il n'administre pas, le geste
+        // juste est de retirer le moniteur de son club, depuis sa fiche — pas
+        // de l'effacer chez les voisins.
+        for (ClubMembership membership : monitor.getMemberships()) {
+            if (!guard.canAccessClub(membership.getClubId())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        monitor.getFullName() + " encadre aussi au club " + membership.getClub().getName()
+                                + ", que vous n'administrez pas. Retirez-le de votre club depuis sa fiche, "
+                                + "section « Ses clubs ».");
+            }
         }
-        // Un groupe ne peut pas rester avec un responsable supprime — et le
-        // moniteur a pu en encadrer un dans chacun de ses clubs.
+
+        // Un groupe ne peut pas rester avec un responsable parti — et le
+        // moniteur a pu en tenir un dans chacun de ses clubs.
         for (ClubMembership membership : List.copyOf(monitor.getMemberships())) {
             releaseResponsibility(monitor, membership.getClub());
         }
         invitationRepository.deleteByMonitor(monitor);
         resetRepository.deleteByMonitor(monitor);
-        monitorRepository.delete(monitor);
+
+        if (!aLaisseDesTraces(monitor)) {
+            // Un compte qui n'a jamais servi — créé par erreur, en double —
+            // part pour de bon : il n'y a rien à conserver.
+            monitorRepository.delete(monitor);
+            return Resultat.SUPPRIME;
+        }
+        archiver(monitor);
+        return Resultat.ARCHIVE;
+    }
+
+    /** Ce que la suppression a réellement fait, pour le dire à l'écran. */
+    public enum Resultat { SUPPRIME, ARCHIVE }
+
+    /**
+     * La suppression d'un moniteur qui a servi.
+     *
+     * <h2>Ce qui part</h2>
+     * Tout ce qui fait un compte en service : ses clubs et ses groupes, sa
+     * connexion, son adresse e-mail — libérée, pour qu'un nouveau compte puisse
+     * la reprendre —, son téléphone, sa photo, son rôle système. Il disparaît
+     * de toutes les listes, puisque celles-ci passent par ses appartenances ou
+     * écartent les comptes archivés.
+     *
+     * <h2>Ce qui reste, et pourquoi</h2>
+     * Son registre de présence et ses durées prestées, avec ce qu'il faut pour
+     * qu'ils se lisent encore : son nom, son adresse, son indemnité horaire et
+     * son compte de versement. La paie et les conventions de volontariat
+     * s'éditent parfois des mois plus tard, et une ligne de présence qui ne dit
+     * plus qui a presté ne se paie pas. Les appels qu'il a validés, les élèves
+     * qu'il a inscrits, les durées qu'il a corrigées gardent aussi leur auteur.
+     */
+    private void archiver(Monitor monitor) {
+        monitor.getMemberships().clear();
+        monitor.setActiveClubId(null);
+        monitor.setEnabled(false);
+        monitor.setSysadmin(false);
+        monitor.setPasswordHash(null);
+        monitor.setPhone(null);
+        // Une adresse impossible, et propre à ce compte : la colonne est
+        // obligatoire et unique, et « .invalid » est réservé à cet usage — rien
+        // ne partira jamais vers elle.
+        monitor.setEmail("archive-" + monitor.getId() + "@supprime.invalid");
+        monitor.setArchivedAt(java.time.Instant.now());
+        if (monitor.getPhotoUpdatedAt() != null) {
+            jdbc.update("delete from monitor_photo where monitor_id = ?", monitor.getId());
+            monitor.setPhotoUpdatedAt(null);
+        }
+        monitorRepository.save(monitor);
     }
 
     private void applyIdentity(MonitorForm form, Monitor monitor, String email) {
@@ -910,18 +968,30 @@ public class MonitorService {
      * <p><strong>Cette liste se complete a chaque nouvelle table qui reference
      * un moniteur.</strong> L'oublier ne se voit pas ici : cela se voit le jour
      * ou quelqu'un supprime un compte et recoit une violation de cle etrangere
-     * en pleine figure. {@code cours_seance.commentaire_by_id} est la derniere
-     * arrivee.</p>
+     * en pleine figure. La liste reprend toutes les colonnes qui désignent un
+     * moniteur sans « on delete » — relevées dans le catalogue de PostgreSQL,
+     * et non de mémoire : la version précédente en oubliait six, dont les
+     * propres présences du moniteur hors de cette requête.</p>
+     *
+     * <p>Elle décide désormais entre supprimer et archiver, et non plus entre
+     * supprimer et refuser : un compte qui y figure est archivé.</p>
      */
     private boolean aLaisseDesTraces(Monitor monitor) {
         Long id = monitor.getId();
         Long compte = jdbc.queryForObject("""
-                select (select count(*) from student where created_by_id = ?)
+                select (select count(*) from monitor_attendance
+                         where monitor_id = ? or recorded_by_id = ? or minutes_corrected_by_id = ?)
+                     + (select count(*) from student where created_by_id = ?)
                      + (select count(*) from student_attendance where recorded_by_id = ?)
                      + (select count(*) from training_session where validated_by_id = ?)
                      + (select count(*) from alert where target_monitor_id = ? or monitor_id = ?)
                      + (select count(*) from cours_seance where commentaire_by_id = ?)
-                """, Long.class, id, id, id, id, id, id);
+                     + (select count(*) from invitation_token where created_by_id = ?)
+                     + (select count(*) from fee_rate where created_by_id = ?)
+                     + (select count(*) from opening_balance where created_by_id = ?)
+                     + (select count(*) from survey where created_by_id = ?)
+                     + (select count(*) from survey_response where monitor_id = ?)
+                """, Long.class, id, id, id, id, id, id, id, id, id, id, id, id, id, id);
         return compte != null && compte > 0;
     }
 

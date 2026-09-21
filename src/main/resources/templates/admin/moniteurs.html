@@ -92,7 +92,7 @@
                     </form>
 
                     <form method="post" th:action="@{'/admin/moniteurs/' + ${m.id} + '/supprimer'}" class="inline"
-                          data-confirmer="Supprimer ce moniteur ?">
+                          data-confirmer="Supprimer ce moniteur ? Son compte disparaît : il ne pourra plus se connecter et quitte tous ses groupes. Son registre de présence et ses prestations sont conservés pour la paie et les conventions.">
                         <button class="btn btn-danger-outline btn-sm" type="submit">Supprimer</button>
                     </form>
                 </td>
@@ -118,6 +118,12 @@
             </p>
         </div>
     </div>
+
+    <p class="hint" style="margin-top: 12px">
+        Désactiver suspend le compte et se défait d'un clic. Supprimer retire le compte de l'application
+        pour de bon, mais <strong>garde son registre de présence</strong> : la paie et les conventions
+        de volontariat en ont besoin, parfois des mois plus tard.
+    </p>
 
 </main>
 

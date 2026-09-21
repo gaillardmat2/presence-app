@@ -101,11 +101,15 @@ public interface MonitorRepository extends JpaRepository<Monitor, Long> {
      */
     @Query("""
             select m from Monitor m
-             where not exists (
+             where m.archivedAt is null
+               and not exists (
                    select ms from ClubMembership ms
                     where ms.monitor = m and ms.club = :club)
              order by m.lastName asc, m.firstName asc
             """)
+    // Les comptes archivés n'y figurent pas : ils n'appartiennent plus à aucun
+    // club, et sans ce filtre ils seraient justement proposés partout comme
+    // « moniteurs d'un autre club » à accueillir.
     List<Monitor> findOutsideClub(@Param("club") Club club);
 
     List<Monitor> findAllByOrderByLastNameAscFirstNameAsc();

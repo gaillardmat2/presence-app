@@ -37,6 +37,7 @@ public class StudentService {
     private final StudentAttendanceRepository attendanceRepository;
     private final AlertRepository alertRepository;
     private final fr.clubsportif.presences.repository.MonitorRepository monitorRepository;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     public StudentService(StudentRepository studentRepository,
                           TrainingGroupRepository groupRepository,
@@ -45,7 +46,8 @@ public class StudentService {
                           BeltChangeRepository beltChangeRepository,
                           StudentAttendanceRepository attendanceRepository,
                           AlertRepository alertRepository,
-                          fr.clubsportif.presences.repository.MonitorRepository monitorRepository) {
+                          fr.clubsportif.presences.repository.MonitorRepository monitorRepository,
+                          org.springframework.jdbc.core.JdbcTemplate jdbc) {
         this.studentRepository = studentRepository;
         this.groupRepository = groupRepository;
         this.guard = guard;
@@ -54,6 +56,7 @@ public class StudentService {
         this.attendanceRepository = attendanceRepository;
         this.alertRepository = alertRepository;
         this.monitorRepository = monitorRepository;
+        this.jdbc = jdbc;
     }
 
     @Transactional(readOnly = true)
@@ -193,26 +196,61 @@ public class StudentService {
     }
 
     /**
-     * Suppression definitive, reservee a l'administration. Refusee si l'eleve a
-     * un historique : on desactive dans ce cas.
+     * Suppression definitive d'un eleve, AVEC son registre de presence.
      *
-     * <p>La verification manquait, alors que cette phrase etait deja ecrite
-     * ici. Le resultat n'etait pas une suppression silencieuse mais une page
-     * 500 — la cle etrangere de {@code student_attendance} refusait — et
-     * l'application semblait cassee la ou elle avait une regle a expliquer.</p>
+     * <h2>Ce qui a change</h2>
+     * Elle etait refusee des que l'eleve avait une presence ou une alerte, et le
+     * refus tombait sur la page d'erreur generale : on ne pouvait supprimer
+     * qu'une fiche creee par erreur le jour meme. Le club a tranche — un eleve
+     * qui doit partir de l'application part avec son registre. Son historique
+     * n'engage ni paie ni convention, a la difference de celui d'un moniteur
+     * (voir {@code MonitorService.delete}, qui l'archive au lieu de l'effacer).
+     *
+     * <h2>Ce qui part avec lui</h2>
+     * Ses presences, les alertes qui le concernent (et leurs « vu par »), sa
+     * photo, ses passages de grade. Les appels passes comptent donc un eleve de
+     * moins, et c'est annonce avant le clic. Sa personne part aussi quand plus
+     * rien ne la designe ; elle reste si elle porte un compte moniteur, une
+     * autre fiche, ou une cotisation au livre — le livre du club ne perd pas une
+     * recette parce qu'un membre est parti.
+     *
+     * <p>Reservee au gerant du club, et non plus a tout encadrant du groupe :
+     * tant qu'elle ne pouvait effacer que des fiches vides, la nuance comptait
+     * peu ; maintenant qu'elle efface un historique, elle compte. Pour faire
+     * sortir un eleve du groupe en gardant sa trace, il y a « Desactiver ».</p>
      */
     @Transactional
     public void delete(Long id) {
         Student student = require(id);
-        guard.requireGroupAccess(student.getGroup().getId());
+        guard.requireClubAccess(student.getGroup().getClub().getId());
 
-        if (!attendanceRepository.findByStudentOrderBySession_DateDesc(student).isEmpty()
-                || !alertRepository.findByStudentOrderByCreatedAtDesc(student).isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Cet eleve a un historique de presences ou d'alertes. "
-                            + "Retirez-le du groupe plutot que de le supprimer : son historique est conserve.");
-        }
+        fr.clubsportif.presences.domain.Person personne = student.getPerson();
+
+        // Enfants d'abord : ces deux tables designent l'eleve sans « on
+        // delete », et la suppression de la fiche tomberait sur leur cle.
+        // alert_popup_seen suit les alertes en cascade ; belt_change et
+        // student_photo suivent la fiche.
+        jdbc.update("delete from student_attendance where student_id = ?", id);
+        jdbc.update("delete from alert where student_id = ?", id);
         studentRepository.delete(student);
+        studentRepository.flush();
+
+        if (personne != null && personneOrpheline(personne.getId())) {
+            jdbc.update("delete from person where id = ?", personne.getId());
+        }
+    }
+
+    /**
+     * Plus rien ne designe cette personne : ni compte moniteur, ni autre fiche
+     * d'eleve, ni cotisation inscrite au livre.
+     */
+    private boolean personneOrpheline(Long personId) {
+        Long compte = jdbc.queryForObject("""
+                select (select count(*) from monitor where person_id = ?)
+                     + (select count(*) from student where person_id = ?)
+                     + (select count(*) from cash_entry where person_id = ?)
+                """, Long.class, personId, personId, personId);
+        return compte != null && compte == 0;
     }
 
     private void apply(StudentForm form, Student student) {

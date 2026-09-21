@@ -1,0 +1,26 @@
+-- Supprimer un moniteur sans perdre son registre de présence.
+--
+-- CE QUI NE MARCHAIT PAS
+-- La suppression d'un moniteur était refusée dès qu'il avait la moindre trace
+-- dans l'application — une présence, un appel validé, un élève inscrit — et le
+-- refus tombait sur la page d'erreur générale. En pratique, on ne pouvait donc
+-- supprimer que les comptes qui n'avaient jamais servi.
+--
+-- POURQUOI CE N'EST PAS UNE VRAIE SUPPRESSION
+-- Le registre de présence d'un moniteur doit rester : c'est lui qui fait la
+-- paie et les conventions de volontariat, y compris celles qu'on réédite des
+-- mois plus tard. Or une ligne de présence sans le moniteur qu'elle désigne ne
+-- dit plus qui a presté, ni à quelle adresse envoyer la convention. Et quinze
+-- colonnes de la base désignent un moniteur — qui a validé tel appel, inscrit
+-- tel élève, corrigé telle durée.
+--
+-- Supprimer un moniteur qui a servi devient donc l'ARCHIVER : son compte
+-- disparaît de tous les écrans, il ne peut plus se connecter, il quitte ses
+-- clubs et ses groupes, son adresse e-mail est libérée — mais la ligne reste,
+-- avec son nom, pour que son registre continue de se lire. Un compte qui n'a
+-- jamais rien laissé derrière lui, lui, est toujours supprimé pour de bon.
+--
+-- Nullable et sans défaut : une sauvegarde antérieure se restaure telle quelle,
+-- ses moniteurs n'étant simplement pas archivés.
+
+alter table monitor add column if not exists archived_at timestamp;

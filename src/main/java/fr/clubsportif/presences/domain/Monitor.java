@@ -261,6 +261,22 @@ public class Monitor {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 
+    /**
+     * Date d'archivage, ou null pour un compte en service.
+     *
+     * <p>Archiver, c'est la suppression d'un moniteur qui a servi : le compte
+     * sort de tous les écrans et ne se connecte plus, mais la ligne reste pour
+     * que son registre de présence continue de dire qui a presté — la paie et
+     * les conventions de volontariat en dépendent. Voir
+     * {@code MonitorService.delete} et {@code V42}.</p>
+     */
+    @Column(name = "archived_at")
+    private Instant archivedAt;
+
+    public boolean isArchive() {
+        return archivedAt != null;
+    }
+
     @Column(name = "last_login_at")
     private Instant lastLoginAt;
 
