@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Cotisations')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{fragments/adminnav :: nav('cotisations')}"></nav>
+    <form th:replace="~{fragments/adminnav :: clubpicker('/admin/cotisations')}"></form>
+
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${club.name}">Club</div>
+            <h1>Cotisations</h1>
+            <div class="subtitle"
+                 th:text="|Saison ${saisonLibelle} · ${etat.payes} payée(s) sur ${etat.total} élève(s)|">
+                Saison
+            </div>
+        </div>
+    </div>
+
+    <!-- La saison et le groupe voyagent avec le filtre, et inversement. -->
+    <form method="get" th:action="@{/admin/cotisations}" class="stats-filters" style="margin-bottom: 14px">
+        <input type="hidden" name="club" th:value="${club.id}">
+        <input type="hidden" name="filtre" th:value="${filtre}">
+        <div class="field">
+            <label for="saison">Saison</label>
+            <select id="saison" name="saison" onchange="this.form.submit()">
+                <option th:each="s : ${saisons}" th:value="${s}"
+                        th:text="${s > saisonCourante} ? |${s}-${s + 1} (prochaine)| : |${s}-${s + 1}|"
+                        th:selected="${s == saison}">2026-2027</option>
+            </select>
+        </div>
+        <div class="field">
+            <label for="groupe">Groupe</label>
+            <select id="groupe" name="groupe" onchange="this.form.submit()">
+                <option value="">Tous les groupes</option>
+                <option th:each="g : ${groups}" th:value="${g.id}" th:text="${g.name}"
+                        th:selected="${selectedGroupId != null and selectedGroupId == g.id}">Groupe</option>
+            </select>
+        </div>
+    </form>
+
+    <div class="row-inline no-print" style="margin-bottom: 14px; flex-wrap: wrap; gap: 8px">
+        <a class="btn btn-sm"
+           th:classappend="${filtre == 'tous'} ? 'btn-accent' : 'btn-outline'"
+           th:href="@{/admin/cotisations(club=${club.id}, saison=${saison}, groupe=${selectedGroupId}, filtre='tous')}"
+           th:text="|Tous (${etat.total})|">Tous</a>
+        <a class="btn btn-sm"
+           th:classappend="${filtre == 'payes'} ? 'btn-accent' : 'btn-outline'"
+           th:href="@{/admin/cotisations(club=${club.id}, saison=${saison}, groupe=${selectedGroupId}, filtre='payes')}"
+           th:text="|Payé (${etat.payes})|">Payé</a>
+        <a class="btn btn-sm"
+           th:classappend="${filtre == 'non-payes'} ? 'btn-accent' : 'btn-outline'"
+           th:href="@{/admin/cotisations(club=${club.id}, saison=${saison}, groupe=${selectedGroupId}, filtre='non-payes')}"
+           th:text="|Non payé (${etat.nonPayes})|">Non payé</a>
+    </div>
+
+    <div class="table-wrap" data-recherche>
+        <th:block th:unless="${etat.lignes.isEmpty()}">
+            <div th:replace="~{fragments/layout :: recherche('cotisations')}"></div>
+        </th:block>
+        <table>
+            <thead>
+            <tr>
+                <th>Élève</th>
+                <th>Groupe</th>
+                <th>Cotisation</th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="l : ${etat.lignes}" data-recherche-ligne th:attr="data-recherche-texte=${l.nom}">
+                <td>
+                    <a th:href="@{/admin/eleves/{id}(id=${l.eleve.id})}" th:text="${l.nom}">Nom</a>
+                    <span class="pill pill-muted" th:unless="${l.eleve.active}">Retiré</span>
+                </td>
+                <td th:text="${l.eleve.group.name}">Groupe</td>
+                <td>
+                    <span class="pill pill-accent" th:if="${l.paye}">Payé</span>
+                    <span class="pill pill-danger" th:unless="${l.paye}">Non payé</span>
+                    <div class="stat-note" th:if="${l.paye}" th:text="${l.detail}">le 12/06/2026</div>
+                </td>
+                <td class="actions">
+                    <form method="post" th:action="@{/admin/cotisations/{id}(id=${l.eleve.id})}" class="inline">
+                        <input type="hidden" name="saison" th:value="${saison}">
+                        <input type="hidden" name="paye" th:value="${!l.paye}">
+                        <input type="hidden" name="filtre" th:value="${filtre}">
+                        <input type="hidden" name="groupe" th:value="${selectedGroupId}">
+                        <button class="btn btn-sm" type="submit"
+                                th:classappend="${l.paye} ? 'btn-ghost' : 'btn-outline'"
+                                th:text="${l.paye} ? 'Marquer non payé' : 'Marquer payé'">Marquer payé</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+
+        <div class="empty" data-recherche-vide hidden>
+            Aucun élève ne correspond à cette recherche.
+        </div>
+    </div>
+
+    <div class="empty" th:if="${etat.lignes.isEmpty()}" style="margin-top: 14px">
+        <span th:if="${filtre == 'payes'}">Personne n'a encore payé pour cette saison.</span>
+        <span th:if="${filtre == 'non-payes'}">Tout le monde a payé pour cette saison.</span>
+        <span th:if="${filtre == 'tous'}">Aucun élève dans ce club pour ce filtre.</span>
+    </div>
+
+    <p class="hint" style="margin-top: 12px">
+        Une cotisation vaut pour une saison, de septembre à août. À partir du 1er juin, la
+        saison suivante s'ajoute au sélecteur : on peut y marquer ceux qui paient d'avance.
+        Le même oui/non se règle aussi sur la fiche de chaque élève.
+    </p>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

@@ -42,6 +42,7 @@ public class AdminPeopleController {
 
     private final ProfilePhotoService photoService;
     private final PersonService personService;
+    private final fr.clubsportif.presences.service.CotisationService cotisationService;
 
     public AdminPeopleController(MonitorService monitorService,
                                  StudentService studentService,
@@ -51,7 +52,8 @@ public class AdminPeopleController {
                                  CurrentUser currentUser,
                                  AccessGuard guard,
                                  ProfilePhotoService photoService,
-                                 PersonService personService) {
+                                 PersonService personService,
+                                 fr.clubsportif.presences.service.CotisationService cotisationService) {
         this.monitorService = monitorService;
         this.studentService = studentService;
         this.clubService = clubService;
@@ -61,6 +63,7 @@ public class AdminPeopleController {
         this.guard = guard;
         this.photoService = photoService;
         this.personService = personService;
+        this.cotisationService = cotisationService;
     }
 
     // ------------------------------------------------------------ moniteurs
@@ -396,6 +399,9 @@ public class AdminPeopleController {
         model.addAttribute("groups", clubService.groupsOf(club));
         identitePartagee(model, student);
         grade(model, student);
+        // La saison courante, et la suivante des juin : certains paient la
+        // prochaine avant la fin de celle-ci.
+        model.addAttribute("cotisations", cotisationService.statutsDe(student));
         return "admin/eleve-formulaire";
     }
 

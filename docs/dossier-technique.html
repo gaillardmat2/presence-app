@@ -1585,54 +1585,41 @@
 
         <h3>Les cotisations</h3>
         <p>
-          Trois decisions portent tout le reste.
+          <strong>Un oui ou un non, par eleve et par saison.</strong> Le club a demande de savoir qui a
+          paye, coche a la main, et le retrait de l'ecran de la comptabilite qui deduisait le « paye »
+          des versements du livre (bareme <code>fee_rate</code>, rattachement bancaire par
+          <code>FeeMatcher</code>). <code>ComptaFeeController</code>, <code>FeeService</code> et
+          <code>compta/cotisations.html</code> sont supprimes ; les donnees ne le sont pas —
+          <code>fee_rate</code>, <code>cash_entry.person_id</code> et <code>fee_season</code> restent en
+          base, sauvegardees, simplement plus lues. <code>FeeMatcher</code> et son test restent aussi,
+          sans appelant : ils se retirent en une ligne si le club confirme qu'il n'y reviendra pas.
         </p>
-
         <p>
-          <strong>Il n'y a pas de table de paiements.</strong> Une cotisation versee <em>est</em> une
-          recette du livre, en rubrique <code>COTISATIONS</code>&nbsp;; elle porte simplement deux
-          colonnes de plus, <code>person_id</code> et <code>fee_season</code>. Une table separee
-          aurait cree une seconde verite — un paiement enregistre d'un cote, une recette de l'autre —
-          et l'obligation de les reconcilier chaque annee. Un versement en deux fois fait deux
-          lignes, ce qui est exactement ce que la banque a vu. Le rattachement est fait a la
-          <strong>personne</strong> et non a la fiche d'eleve&nbsp;: un membre change de groupe, part,
-          revient&nbsp;; son identite ne bouge pas.
+          La table <code>cotisation_payee</code> (<code>V43</code>) porte une ligne par paiement constate :
+          <code>student_id</code> (cascade a la suppression de l'eleve, comme son registre),
+          <code>season</code> (l'annee ou la saison commence), <code>marked_at</code> et
+          <code>marked_by_id</code> (mis a <code>null</code> si le moniteur disparait). Une contrainte
+          d'unicite sur <code>(student_id, season)</code> ; l'absence de ligne vaut « non paye », il n'y a
+          pas de troisieme etat. Marquer est idempotent : recocher ne change ni la date ni l'auteur.
         </p>
-
         <p>
-          <strong>La saison n'est pas l'exercice.</strong> La cotisation se compte de septembre a
-          aout, le livre en annee civile. Les deux notions cohabitent sans se confondre — voir
-          <code>Season</code> — parce que le club et le greffe ne comptent pas la meme chose&nbsp;;
-          aligner l'une sur l'autre aurait fausse celle qu'on aligne. Un versement de septembre 2025
-          est une recette de l'exercice 2025 et une cotisation de la saison 2025-2026. Le lien de
-          menu vers les cotisations ne transporte donc <em>pas</em> l'annee de l'exercice&nbsp;:
-          passer 2025 a un ecran qui attend 2025-2026 afficherait la mauvaise saison sans rien
-          signaler.
+          <strong>La saison suivante s'ouvre en juin.</strong> Certains paient la prochaine saison des
+          juin. <code>CotisationService.saisonSuivanteOuverte</code> la propose a partir de trois mois
+          avant son debut (<code>OUVERTURE_ANTICIPEE_MOIS</code>), en plus de la courante et des cinq
+          precedentes ; la courante reste le choix par defaut. Une saison hors de cette liste est
+          refusee a l'ecriture. <code>CotisationSaisonTest</code> fixe les bornes : 31 mai ferme, 1er juin
+          ouvert, 1er septembre referme pour l'annee suivante.
         </p>
-
         <p>
-          <strong>Rien n'est rattache tout seul.</strong> <code>FeeMatcher</code> lit le libelle
-          d'une recette encore a classer et cherche le nom d'un membre&nbsp;; <code>Mutuelles</code> y
-          cherche un nom de mutualite. Ce sont deux signaux independants, et un montant conforme au
-          bareme en fait un troisieme. Un seul signal ne suffit jamais&nbsp;: un patronyme seul n'est
-          propose que flanque d'un autre. Une homonymie produit deux propositions, jamais un choix.
-          La raison est asymetrique&nbsp;: une somme portee sur la mauvaise fiche apparait la ou elle
-          n'a rien a faire <em>et</em> manque la ou on la cherche, et la seconde moitie de l'erreur
-          ne se decouvre qu'a la relecture des comptes.
-        </p>
-
-        <div class="callout attention">
-          <span class="label">Les mutualites ne sont jamais rattachees a une personne</span>
-          <p>Le nom d'une mutualite sert a lire une ligne de banque, le temps de la lire. Il n'est stocke sur aucune fiche&nbsp;: l'affiliation a une mutualite est une donnee de sante, et n'a pas sa place dans un logiciel de club — a fortiori pour des mineurs. Ce qui est conserve, c'est le libelle du virement tel que la banque l'a ecrit&nbsp;: la piece comptable, que le club garde de toute facon. La liste des noms a chercher vit dans <code>Mutuelles.CONNUES</code>, completee par <code>club.mutuelles</code>&nbsp;; c'est une liste de <em>chaines a reconnaitre</em>, pas un annuaire d'affiliations.</p>
-        </div>
-
-        <p>
-          Le reste suit&nbsp;: <code>FeeMatcher</code> est sans dependance, et se teste comme du texte
-          — quatorze cas, dont la sous-chaine (« LEE » ne se reconnait pas dans « COLLEEN »), le nom
-          compose cherche d'un seul tenant, et « CM » qui ne doit pas se lire au milieu d'une
-          reference structuree. Le bareme (<code>fee_rate</code>) ne porte aucun euro&nbsp;: il dit ce
-          qui est attendu. Un eleve qu'aucun tarif ne designe apparait « sans tarif » plutot que
-          compte a zero — une dette oubliee coute plus cher qu'une ligne qui se voit.
+          L'ecran <code>/admin/cotisations</code> (sous <code>/admin/**</code>, donc gerants et
+          sysadmin ; chaque ecriture revérifie <code>requireClubAccess</code> sur le club de l'eleve)
+          liste les eleves actifs du club, plus ceux qui ont paye cette saison et sont partis depuis — une
+          saison passee ne doit pas se lire comme si personne n'avait paye. Le tri Tous / Paye / Non paye
+          se fait cote serveur, avec les compteurs de la liste entiere ; la barre de recherche porte sur le
+          nom. La fiche d'administration de l'eleve porte la meme bascule pour la saison courante et, des
+          juin, la suivante, dans un formulaire a part : le parametre <code>retour</code> n'accepte que
+          <code>fiche</code>, pour ne pas ouvrir de redirection libre. La table est sauvegardee et videe
+          par la remise a zero.
         </p>
 
         <h3>Ouvrir sur un exercice qui porte quelque chose</h3>
@@ -3601,6 +3588,10 @@ mvn spring-boot:run
           <div>
             <h4>On cherche une personne par son nom</h4>
             <p>La première version de la recherche lisait toute la ligne. Sur une liste d'élèves, c'était du bruit : « 04 » ramenait les téléphones, « mardi » le groupe, « complètes » l'état des coordonnées. Le club a demandé que les listes de personnes et d'entités nommées ne cherchent que sur le nom. Plutôt qu'un second mécanisme, chaque ligne concernée porte <code>data-recherche-texte</code> et le script le préfère au texte visible ; une ligne sans lui reste en plein texte, ce qui garde la comptabilité et le programme technique tels quels, où l'on cherche bien un libellé ou une technique.</p>
+          </div>
+          <div>
+            <h4>La cotisation devient un oui ou un non</h4>
+            <p>L'ecran de la comptabilite calculait le paye a partir d'un bareme et des versements rattaches au livre : juste, mais lourd pour un club qui voulait surtout savoir qui n'a pas encore paye. A la demande du club, il est retire au profit d'une case par eleve et par saison, dans l'administration et sur la fiche. Les donnees de l'ancien ecran restent en base, intactes. La saison suivante s'ouvre des juin, parce que des membres paient d'avance.</p>
           </div>
           <div>
             <h4>Réactiver rend la fiche telle quelle</h4>

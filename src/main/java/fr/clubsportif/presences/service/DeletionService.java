@@ -341,6 +341,7 @@ public class DeletionService {
                 // liste incomplete a la lecture, et c'est cette liste qu'on
                 // relit pour savoir ce que la remise a zero efface.
                 "delete from belt_change",
+                "delete from cotisation_payee",
                 "delete from student",
                 // Avant club_membership : la cascade de V28 suffirait, mais
                 // c'est cette liste qu'on relit pour savoir ce que la remise a

@@ -73,6 +73,9 @@ public class BackupService {
             // redevienne une table ordinaire.
             "monitor_extra_group",
             "student",
+            // Qui a paye sa cotisation, saison par saison. Apres student et
+            // monitor, qu'elle reference.
+            "cotisation_payee",
             "belt_change",
             "weekday_pass",
             // Le livre comptable. Apres monitor : chaque mouvement porte son

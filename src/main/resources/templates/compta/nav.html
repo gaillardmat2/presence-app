@@ -16,13 +16,6 @@
     <a th:href="@{/compta/banque(club=${club.id}, annee=${annee})}"
        th:classappend="${active == 'banque'} ? 'active' : ''">Banque</a>
     <!--
-      Les cotisations se comptent en SAISON, pas en exercice : le lien ne
-      transporte donc pas l'année. Passer 2025 à un écran qui attend 2025-2026
-      afficherait la mauvaise saison sans que rien ne le signale.
-    -->
-    <a th:href="@{/compta/cotisations(club=${club.id})}"
-       th:classappend="${active == 'cotisations'} ? 'active' : ''">Cotisations</a>
-    <!--
       Deux feuilles, et elles ne servent pas au meme lecteur : « Comptes » est
       la presentation du club, par libelle, celle qu'on lit a l'assemblee ;
       « Exercice » est l'etat legal, par rubrique du modele belge, celui qu'on

@@ -172,6 +172,42 @@
     </form>
 
     <!--
+      La cotisation, oui ou non, pour la saison courante — et pour la suivante
+      dès le 1er juin, certains payant d'avance. Hors du formulaire principal :
+      cocher « payé » ne doit pas enregistrer en passant une fiche à moitié
+      modifiée. La liste vient du contrôleur ; elle est absente quand le
+      formulaire est réaffiché après une erreur, d'où la double condition.
+    -->
+    <div class="card section" th:if="${studentForm.id != null and cotisations != null}">
+        <div class="card-head">Cotisation</div>
+        <div class="card-body">
+            <div class="contact-box">
+                <div class="contact-row" th:each="c : ${cotisations}">
+                    <span class="contact-label" th:text="|Saison ${c.libelle}|">Saison 2026-2027</span>
+                    <span class="row-inline" style="flex-wrap: wrap; gap: 8px">
+                        <span class="pill pill-accent" th:if="${c.paye}">Payé</span>
+                        <span class="pill pill-danger" th:unless="${c.paye}">Non payé</span>
+                        <span class="stat-note" th:if="${c.paye}" th:text="${c.detail}">le 12/06/2026</span>
+                        <form method="post" class="inline"
+                              th:action="@{/admin/cotisations/{id}(id=${studentForm.id})}">
+                            <input type="hidden" name="saison" th:value="${c.saison}">
+                            <input type="hidden" name="paye" th:value="${!c.paye}">
+                            <input type="hidden" name="retour" value="fiche">
+                            <button class="btn btn-sm" type="submit"
+                                    th:classappend="${c.paye} ? 'btn-ghost' : 'btn-outline'"
+                                    th:text="${c.paye} ? 'Marquer non payé' : 'Marquer payé'">Marquer payé</button>
+                        </form>
+                    </span>
+                </div>
+            </div>
+            <p class="hint" style="margin: 12px 0 0">
+                La liste de tout le club se trouve dans l'onglet
+                <a th:href="@{/admin/cotisations(club=${club.id})}">Cotisations</a>.
+            </p>
+        </div>
+    </div>
+
+    <!--
       Une personne, une fiche. Une monitrice du dimanche peut suivre les cours
       du mardi : les deux fiches restent distinctes — elles ne portent pas les
       mêmes données — mais elles désignent la même personne, et le nom, la date
