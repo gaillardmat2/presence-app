@@ -14,6 +14,11 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
 
     List<Student> findByGroupOrderByLastNameAscFirstNameAsc(TrainingGroup group);
 
+    List<Student> findByGroupAndActiveFalseOrderByLastNameAscFirstNameAsc(TrainingGroup group);
+
+    /** Le filtre par groupe de l'administration : les retires aussi, pour pouvoir les reactiver. */
+    List<Student> findByGroupIdOrderByLastNameAscFirstNameAsc(Long groupId);
+
     List<Student> findByGroupIdAndActiveTrueOrderByLastNameAscFirstNameAsc(Long groupId);
 
     long countByGroupAndActiveTrue(TrainingGroup group);

@@ -365,6 +365,11 @@ public class AccessGuard {
      * Hors interface d'administration, meme un administrateur est limite a son
      * propre groupe : c'est la regle 7 du cahier des charges.
      */
+    public boolean encadre(Long groupId) {
+        MonitorPrincipal principal = currentUser.principal().orElse(null);
+        return principal != null && groupId != null && principal.encadre(groupId);
+    }
+
     public void requireOwnGroup(Long groupId) {
         MonitorPrincipal principal = currentUser.principal().orElse(null);
         if (principal == null || !principal.encadre(groupId)) {

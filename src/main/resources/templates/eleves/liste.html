@@ -70,8 +70,32 @@
         </div>
     </div>
 
+    <!-- Les élèves retirés, repliés : on ne les cherche que pour réparer une
+         erreur, ils n'ont pas à allonger la liste de tous les jours. -->
+    <details class="card" style="margin-top: 16px" th:unless="${retires.isEmpty()}">
+        <summary class="card-body" style="cursor: pointer"
+                 th:text="|Élèves retirés du groupe (${retires.size()})|">Élèves retirés du groupe</summary>
+        <div class="roster">
+            <div class="roster-row" th:each="r : ${retires}">
+                <a class="roster-avatar" th:href="@{'/eleves/' + ${r.id}}">
+                    <img th:if="${r.hasPhoto()}"
+                         th:src="@{/eleves/{id}/photo(id=${r.id}, v=${r.photoVersion})}"
+                         th:alt="${r.fullName}">
+                    <span th:unless="${r.hasPhoto()}" th:text="${r.initials}">LB</span>
+                </a>
+                <div class="roster-main">
+                    <a class="roster-name" th:href="@{'/eleves/' + ${r.id}}" th:text="${r.fullName}">Nom</a>
+                    <span class="roster-note">Historique conservé</span>
+                </div>
+                <form method="post" th:action="@{/eleves/{id}/reactiver(id=${r.id})}" class="inline">
+                    <button class="btn btn-outline btn-sm" type="submit">Remettre dans le groupe</button>
+                </form>
+            </div>
+        </div>
+    </details>
+
     <p class="hint" style="margin-top: 16px">
-        Vous inscrivez et retirez les élèves de votre groupe. La modification d'une fiche existante et le changement de groupe sont réservés au moniteur responsable.
+        Vous inscrivez et retirez les élèves de votre groupe. Un élève retiré par erreur se remet dans le groupe depuis « Élèves retirés », avec tout son historique. La modification d'une fiche existante et le changement de groupe sont réservés au moniteur responsable.
     </p>
 
 </main>

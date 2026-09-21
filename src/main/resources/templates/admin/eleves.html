@@ -89,6 +89,11 @@
                         <button class="btn btn-ghost btn-sm" type="submit">Désactiver</button>
                     </form>
 
+                    <form method="post" th:action="@{'/admin/eleves/' + ${s.id} + '/reactiver'}"
+                          th:unless="${s.active}" class="inline">
+                        <button class="btn btn-outline btn-sm" type="submit">Réactiver</button>
+                    </form>
+
                     <form method="post" th:action="@{'/admin/eleves/' + ${s.id} + '/supprimer'}" class="inline"
                           data-confirmer="Supprimer définitivement cet élève, avec tout son registre de présence et ses alertes ? Les appels passés compteront un élève de moins. Pour garder son historique, désactivez-le plutôt.">
                         <button class="btn btn-danger-outline btn-sm" type="submit">Supprimer</button>
@@ -108,7 +113,8 @@
     </div>
 
     <p class="hint" style="margin-top: 12px">
-        Désactiver retire l'élève des appels et conserve son historique. Supprimer l'efface
+        Désactiver retire l'élève des appels et conserve tout le reste ; <strong>Réactiver</strong>
+        le remet tel qu'il était, registre, grades et coordonnées compris. Supprimer l'efface
         définitivement, <strong>avec son registre de présence</strong> — réservé au gérant du club.
     </p>
 

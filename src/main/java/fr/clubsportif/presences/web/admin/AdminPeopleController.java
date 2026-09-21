@@ -366,7 +366,7 @@ public class AdminPeopleController {
         model.addAttribute("selectedGroupId", groupId);
         model.addAttribute("students", groupId == null
                 ? studentRepository.findByClubId(club.getId())
-                : studentRepository.findByGroupIdAndActiveTrueOrderByLastNameAscFirstNameAsc(groupId));
+                : studentRepository.findByGroupIdOrderByLastNameAscFirstNameAsc(groupId));
         return "admin/eleves";
     }
 
@@ -528,8 +528,26 @@ public class AdminPeopleController {
     @PostMapping("/eleves/{id}/desactiver")
     public String deactivateStudent(@PathVariable Long id, RedirectAttributes redirect) {
         studentService.deactivate(id);
-        redirect.addFlashAttribute("info", "Eleve desactive : son historique est conserve.");
-        return "redirect:/admin/eleves";
+        redirect.addFlashAttribute("info",
+                "Eleve desactive : son historique est conserve, et « Reactiver » le remet tel quel.");
+        return "redirect:/admin/eleves?club=" + clubDeLEleve(id);
+    }
+
+    @PostMapping("/eleves/{id}/reactiver")
+    public String reactivateStudent(@PathVariable Long id, RedirectAttributes redirect) {
+        try {
+            Student student = studentService.reactivate(id);
+            redirect.addFlashAttribute("info", student.getFullName()
+                    + " est reactive, avec son registre, ses grades et ses coordonnees.");
+        } catch (ResponseStatusException e) {
+            redirect.addFlashAttribute("error", e.getReason());
+        }
+        return "redirect:/admin/eleves?club=" + clubDeLEleve(id);
+    }
+
+    /** Revenir sur le club de l'eleve, et non sur le premier club de la liste. */
+    private Long clubDeLEleve(Long id) {
+        return studentService.require(id).getGroup().getClub().getId();
     }
 
     /** Le club du groupe, pour reouvrir un formulaire sur le bon club. */

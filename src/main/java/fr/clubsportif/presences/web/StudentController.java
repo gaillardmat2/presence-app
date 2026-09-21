@@ -65,6 +65,9 @@ public class StudentController {
         TrainingGroup group = groupeChoisi(monitor, groupId);
         model.addAttribute("group", group);
         model.addAttribute("students", studentService.ofGroup(group));
+        // Les retires restent a portee de main : un « Retirer du groupe » pris
+        // pour « Enregistrer » ne doit pas obliger a passer par l'administration.
+        model.addAttribute("retires", studentService.retiresDuGroupe(group));
         model.addAttribute("peutModifier", guard.canEditStudentRecord(group.getId()));
         model.addAttribute("mesGroupes", monitor.getMesGroupes());
         model.addAttribute("groupeCourant", group.getId());
@@ -140,6 +143,9 @@ public class StudentController {
         // statut de responsable : un administrateur du club a le meme.
         model.addAttribute("peutModifier",
                 guard.canEditStudentRecord(student.getGroup().getId()));
+        // Meme droit que pour le retrait : qui encadre le groupe.
+        model.addAttribute("peutReactiver",
+                !student.isActive() && guard.encadre(student.getGroup().getId()));
         grade(model, student, "/eleves/" + student.getId());
         return "eleves/fiche";
     }
@@ -338,6 +344,25 @@ public class StudentController {
                 "Vous avez retire " + student.getFullName() + " du groupe.");
         redirect.addFlashAttribute("info", student.getFullName() + " ne fait plus partie du groupe.");
         return "redirect:/eleves";
+    }
+
+    /** L'inverse exact du retrait, avec la meme garde. */
+    @PostMapping("/{id}/reactiver")
+    public String reactivate(@PathVariable Long id, RedirectAttributes redirect) {
+        guard.requireStudentAccess(id);
+        Student student = studentService.require(id);
+        Long groupId = student.getGroup().getId();
+        guard.requireOwnGroup(groupId);
+        try {
+            studentService.reactivate(id);
+            journal.recordOwn(currentUser.requireMonitor(),
+                    "Vous avez remis " + student.getFullName() + " dans le groupe.");
+            redirect.addFlashAttribute("info", student.getFullName()
+                    + " fait de nouveau partie du groupe, avec tout son historique.");
+        } catch (org.springframework.web.server.ResponseStatusException e) {
+            redirect.addFlashAttribute("error", e.getReason());
+        }
+        return "redirect:/eleves?groupe=" + groupId;
     }
 
     private Monitor requireGroupMonitor() {

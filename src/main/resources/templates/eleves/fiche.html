@@ -33,6 +33,10 @@
         <div class="row-inline">
             <a class="btn btn-accent" th:if="${peutModifier}"
                th:href="@{'/eleves/' + ${student.id} + '/modifier'}">Modifier la fiche</a>
+            <form method="post" th:if="${peutReactiver}"
+                  th:action="@{/eleves/{id}/reactiver(id=${student.id})}">
+                <button class="btn btn-accent" type="submit">Remettre dans le groupe</button>
+            </form>
             <form method="post" th:if="${peutModifier and student.hasPhoto()}"
                   th:action="@{/eleves/{id}/photo/supprimer(id=${student.id})}"
                   data-confirmer="Retirer la photo de cet élève ?">

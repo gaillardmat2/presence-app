@@ -187,12 +187,39 @@ public class StudentService {
         studentRepository.save(student);
     }
 
+    /**
+     * Annule une desactivation faite par erreur.
+     *
+     * <p>Desactiver ne touche qu'un drapeau : presences, grades, alertes,
+     * photo, coordonnees, cotisations et jours d'entrainement restent en place.
+     * Remettre le drapeau rend donc la fiche exactement telle qu'elle etait. Les
+     * seances tenues entre-temps ne gagnent pas l'eleve apres coup : il n'y
+     * etait pas inscrit, et le registre signe ne se reecrit pas.</p>
+     *
+     * <p>Un groupe desactive entre-temps n'a plus d'appel : y remettre l'eleve le
+     * ferait « actif » dans un groupe qui ne se reunit plus, et invisible
+     * partout. Le refus dit quoi faire.</p>
+     */
     @Transactional
-    public void reactivate(Long id) {
+    public Student reactivate(Long id) {
         Student student = require(id);
         guard.requireGroupAccess(student.getGroup().getId());
+        if (student.isActive()) {
+            return student;
+        }
+        if (!student.getGroup().isActive()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Le groupe « " + student.getGroup().getName() + " » est desactive. "
+                            + "Reactivez-le d'abord, ou changez l'eleve de groupe depuis sa fiche.");
+        }
         student.setActive(true);
-        studentRepository.save(student);
+        return studentRepository.save(student);
+    }
+
+    /** Les eleves retires du groupe, pour pouvoir les y remettre. */
+    @Transactional(readOnly = true)
+    public List<Student> retiresDuGroupe(TrainingGroup group) {
+        return studentRepository.findByGroupAndActiveFalseOrderByLastNameAscFirstNameAsc(group);
     }
 
     /**

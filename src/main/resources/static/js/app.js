@@ -186,14 +186,21 @@
             // chaque lettre ferait parcourir tout le tableau à chaque frappe —
             // cinq cents lignes de livre comptable, sur un téléphone.
             var textes = [];
+            var surLeNom = false;
             lignes.forEach(function (ligne) {
-                textes.push(sansAccent(ligne.getAttribute('data-recherche-texte')
-                    || texteSansCommandes(ligne)));
+                // Une valeur lue, jamais un sélecteur : posée par th:attr, elle
+                // disparaît quand le nom est nul, et la ligne retombe alors sur
+                // son texte complet au lieu de devenir introuvable.
+                var nom = ligne.getAttribute('data-recherche-texte');
+                if (nom) {
+                    surLeNom = true;
+                }
+                textes.push(sansAccent(nom || texteSansCommandes(ligne)));
             });
             // Une liste qui ne cherche que sur le nom le dit dans le champ :
             // sinon, taper un numéro de téléphone visible dans le tableau et
             // ne rien trouver passerait pour une panne.
-            if (bloc.querySelector('[data-recherche-ligne][data-recherche-texte]')) {
+            if (surLeNom) {
                 champ.placeholder = 'Rechercher un nom…';
             }
 
