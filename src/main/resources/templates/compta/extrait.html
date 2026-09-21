@@ -45,7 +45,8 @@
                 Aucune ligne n'a été inscrite : toutes étaient déjà présentes.
             </div>
 
-            <div class="table-wrap" th:unless="${lignes.isEmpty()}">
+            <div class="table-wrap" th:unless="${lignes.isEmpty()}" data-recherche>
+                <div th:replace="~{fragments/layout :: recherche('extrait')}"></div>
                 <table>
                     <thead>
                     <tr>
@@ -57,7 +58,7 @@
                     </tr>
                     </thead>
                     <tbody>
-                    <tr th:each="l : ${lignes}">
+                    <tr th:each="l : ${lignes}" data-recherche-ligne>
                         <td th:text="${#temporals.format(l.valueDate, 'dd/MM/yyyy')}">01/01/2026</td>
                         <td>
                             <span th:text="${l.counterpartyName != null} ? ${l.counterpartyName} : '—'">—</span>
@@ -75,6 +76,10 @@
                     </tr>
                     </tbody>
                 </table>
+
+                <div class="empty" data-recherche-vide hidden>
+                    Aucune ligne ne correspond à cette recherche.
+                </div>
             </div>
         </div>
     </div>

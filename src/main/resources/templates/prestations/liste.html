@@ -34,7 +34,8 @@
         Aucune séance encadrée sur ce mois par les moniteurs dont vous répondez.
     </div>
 
-    <div class="table-wrap" th:unless="${moniteurs.isEmpty()}">
+    <div class="table-wrap" th:unless="${moniteurs.isEmpty()}" data-recherche>
+        <div th:replace="~{fragments/layout :: recherche('prestations')}"></div>
         <table>
             <thead>
             <tr>
@@ -46,7 +47,7 @@
             </tr>
             </thead>
             <tbody>
-            <tr th:each="e : ${moniteurs}">
+            <tr th:each="e : ${moniteurs}" data-recherche-ligne>
                 <td>
                     <span th:text="${e.moniteur.fullName}">Nom</span>
                     <span class="pill pill-warn" th:if="${e.sansDuree > 0}"
@@ -62,6 +63,10 @@
             </tr>
             </tbody>
         </table>
+
+        <div class="empty" data-recherche-vide hidden>
+            Aucun moniteur ne correspond à cette recherche.
+        </div>
     </div>
 
     <div class="card section">

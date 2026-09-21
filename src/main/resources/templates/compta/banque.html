@@ -351,7 +351,10 @@
             <div class="empty" th:if="${lignes.isEmpty()}">
                 Aucun mouvement bancaire pour cet exercice.
             </div>
-            <div class="table-wrap" th:unless="${lignes.isEmpty()}">
+            <!-- Retrouver une ligne d'extrait par contrepartie ou par
+                 communication : c'est le geste qui précède tout rapprochement. -->
+            <div class="table-wrap" data-recherche th:unless="${lignes.isEmpty()}">
+                <div th:replace="~{fragments/layout :: recherche('banque-lignes')}"></div>
                 <table>
                     <thead>
                     <tr>
@@ -364,7 +367,7 @@
                     </tr>
                     </thead>
                     <tbody>
-                    <tr th:each="l : ${lignes}">
+                    <tr th:each="l : ${lignes}" data-recherche-ligne>
                         <td th:text="${#temporals.format(l.valueDate, 'dd/MM/yyyy')}">01/01/2026</td>
                         <td>
                             <span th:text="${l.counterpartyName != null} ? ${l.counterpartyName} : '—'">—</span>
@@ -392,6 +395,11 @@
                     </tr>
                     </tbody>
                 </table>
+
+                <div class="empty" data-recherche-vide hidden>
+                    Aucune ligne ne correspond à cette recherche.
+                </div>
+
             </div>
 
             <div class="card-body" style="padding: 0" th:unless="${lignes.isEmpty()}">

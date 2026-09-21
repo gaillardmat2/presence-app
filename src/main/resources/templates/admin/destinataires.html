@@ -22,7 +22,10 @@
 
     <form th:replace="~{fragments/adminnav :: clubpicker('/admin/destinataires')}"></form>
 
-    <div class="table-wrap" style="margin-bottom: 18px">
+    <div class="table-wrap" style="margin-bottom: 18px" data-recherche>
+        <th:block th:unless="${recipients.isEmpty()}">
+            <div th:replace="~{fragments/layout :: recherche('destinataires')}"></div>
+        </th:block>
         <table>
             <thead>
             <tr>
@@ -33,7 +36,7 @@
             </tr>
             </thead>
             <tbody>
-            <tr th:each="r : ${recipients}">
+            <tr th:each="r : ${recipients}" data-recherche-ligne>
                 <td th:text="${r.label}">Libellé</td>
                 <td th:text="${r.email}">e-mail</td>
                 <td>
@@ -49,6 +52,10 @@
             </tr>
             </tbody>
         </table>
+
+        <div class="empty" data-recherche-vide hidden>
+            Aucun destinataire ne correspond à cette recherche.
+        </div>
     </div>
 
     <div class="empty" th:if="${recipients.isEmpty()}" style="margin-bottom: 18px">

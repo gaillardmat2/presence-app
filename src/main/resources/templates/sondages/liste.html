@@ -29,7 +29,8 @@
         et un lien à partager.
     </div>
 
-    <div class="table-wrap" th:unless="${sondages.isEmpty()}">
+    <div class="table-wrap" th:unless="${sondages.isEmpty()}" data-recherche>
+        <div th:replace="~{fragments/layout :: recherche('sondages')}"></div>
         <table>
             <thead>
             <tr>
@@ -41,7 +42,7 @@
             </tr>
             </thead>
             <tbody>
-            <tr th:each="c : ${sondages}">
+            <tr th:each="c : ${sondages}" data-recherche-ligne>
                 <td>
                     <a th:href="@{'/sondages/' + ${c.sondage.id}}" th:text="${c.sondage.title}">Titre</a>
                     <div class="hint" th:if="${c.sondage.closesOn != null}"
@@ -68,6 +69,10 @@
             </tr>
             </tbody>
         </table>
+
+        <div class="empty" data-recherche-vide hidden>
+            Aucun sondage ne correspond à cette recherche.
+        </div>
     </div>
 
     <div class="card section">

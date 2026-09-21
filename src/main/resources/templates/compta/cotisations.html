@@ -150,7 +150,9 @@
                 Aucun élève en activité dans ce club.
             </div>
 
-            <div class="table-wrap" th:unless="${etat.lignes.isEmpty()}">
+            <!-- « Qui n'a pas payé » se pose souvent sur un nom précis. -->
+            <div class="table-wrap" data-recherche th:unless="${etat.lignes.isEmpty()}">
+                <div th:replace="~{fragments/layout :: recherche('cotisations')}"></div>
                 <table>
                     <thead>
                     <tr>
@@ -164,7 +166,7 @@
                     </tr>
                     </thead>
                     <tbody>
-                    <tr th:each="l : ${etat.lignes}">
+                    <tr th:each="l : ${etat.lignes}" data-recherche-ligne>
                         <td th:text="${l.nom}">DUPONT Marie</td>
                         <td th:text="${l.groupe != null} ? ${l.groupe} : '—'">Dimanche</td>
                         <td>
@@ -186,6 +188,10 @@
                     </tr>
                     </tbody>
                 </table>
+
+                <div class="empty" data-recherche-vide hidden>
+                    Aucun membre ne correspond à cette recherche.
+                </div>
             </div>
 
             <p class="hint" style="margin: 14px 0 0">

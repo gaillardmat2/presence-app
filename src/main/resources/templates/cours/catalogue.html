@@ -69,13 +69,14 @@
                 à une attaque.
             </div>
 
-            <div class="table-wrap" th:unless="${attaques.isEmpty()}">
+            <div class="table-wrap" data-recherche th:unless="${attaques.isEmpty()}">
+                <div th:replace="~{fragments/layout :: recherche('cours-attaques')}"></div>
                 <table>
                     <thead>
                     <tr><th>Attaque</th><th>État</th><th>Cours</th><th></th></tr>
                     </thead>
                     <tbody>
-                    <tr th:each="a : ${attaques}">
+                    <tr th:each="a : ${attaques}" data-recherche-ligne>
                         <td th:text="${a.nom}">Saisie de poignet</td>
                         <td>
                             <span class="pill pill-accent" th:if="${a.actif}">au programme</span>
@@ -111,6 +112,10 @@
                     </tr>
                     </tbody>
                 </table>
+
+                <div class="empty" data-recherche-vide hidden>
+                    Aucune attaque ne correspond à cette recherche.
+                </div>
             </div>
         </div>
     </div>
@@ -140,13 +145,14 @@
                 défense peut très bien n'en proposer aucune.
             </div>
 
-            <div class="table-wrap" th:unless="${cles.isEmpty()}">
+            <div class="table-wrap" data-recherche th:unless="${cles.isEmpty()}">
+                <div th:replace="~{fragments/layout :: recherche('cours-cles')}"></div>
                 <table>
                     <thead>
                     <tr><th>Clé finale</th><th>État</th><th>Cours</th><th></th></tr>
                     </thead>
                     <tbody>
-                    <tr th:each="c : ${cles}">
+                    <tr th:each="c : ${cles}" data-recherche-ligne>
                         <td th:text="${c.nom}">Nikkyo au sol</td>
                         <td>
                             <span class="pill pill-accent" th:if="${c.actif}">au programme</span>
@@ -182,6 +188,10 @@
                     </tr>
                     </tbody>
                 </table>
+
+                <div class="empty" data-recherche-vide hidden>
+                    Aucune clé finale ne correspond à cette recherche.
+                </div>
             </div>
         </div>
     </div>
@@ -258,7 +268,8 @@
                 Aucune défense encodée. Une seule suffit pour générer un premier cours.
             </div>
 
-            <div class="table-wrap" th:unless="${techniques.isEmpty()}">
+            <div class="table-wrap" data-recherche th:unless="${techniques.isEmpty()}">
+                <div th:replace="~{fragments/layout :: recherche('cours-techniques')}"></div>
                 <table>
                     <thead>
                     <tr>
@@ -272,7 +283,7 @@
                     </tr>
                     </thead>
                     <tbody>
-                    <tr th:each="t : ${techniques}">
+                    <tr th:each="t : ${techniques}" data-recherche-ligne>
                         <td th:text="${t.niveau.label}">Ceinture blanche</td>
                         <td th:text="${t.attaquesLabel}">Saisie de poignet, coup de poing</td>
                         <td>
@@ -317,6 +328,10 @@
                     </tr>
                     </tbody>
                 </table>
+
+                <div class="empty" data-recherche-vide hidden>
+                    Aucune défense ne correspond à cette recherche.
+                </div>
             </div>
         </div>
     </div>

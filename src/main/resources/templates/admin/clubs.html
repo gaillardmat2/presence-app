@@ -26,7 +26,10 @@
         </div>
     </div>
 
-    <div class="table-wrap">
+    <div class="table-wrap" data-recherche>
+        <th:block th:unless="${clubs.isEmpty()}">
+            <div th:replace="~{fragments/layout :: recherche('admin-clubs')}"></div>
+        </th:block>
         <table>
             <thead>
             <tr>
@@ -39,7 +42,7 @@
             </tr>
             </thead>
             <tbody>
-            <tr th:each="c : ${clubs}">
+            <tr th:each="c : ${clubs}" data-recherche-ligne>
                 <td th:text="${c.name}">Nom</td>
                 <td th:text="${c.city} ?: '—'">Ville</td>
                 <td th:text="${c.contactEmail} ?: '—'">E-mail</td>
@@ -63,6 +66,10 @@
             </tr>
             </tbody>
         </table>
+
+        <div class="empty" data-recherche-vide hidden>
+            Aucun club ne correspond à cette recherche.
+        </div>
     </div>
 
 </main>

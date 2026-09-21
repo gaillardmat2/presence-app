@@ -32,13 +32,16 @@
 
     <div class="card section">
         <div class="card-head">Demandes en attente</div>
-        <div class="card-body">
+        <div class="card-body" data-recherche>
+            <th:block th:unless="${demandes.isEmpty()}">
+                <div th:replace="~{fragments/layout :: recherche('laissez-passer')}"></div>
+            </th:block>
 
             <div class="empty" th:if="${demandes.isEmpty()}">
                 Aucune demande en attente.
             </div>
 
-            <div th:each="d : ${demandes}" class="card" style="margin-bottom: 14px">
+            <div th:each="d : ${demandes}" class="card" style="margin-bottom: 14px" data-recherche-ligne>
                 <div class="card-body">
                     <div class="contact-box">
                         <div class="contact-row">
@@ -78,6 +81,10 @@
                         </div>
                     </form>
                 </div>
+            </div>
+
+            <div class="empty" data-recherche-vide hidden>
+                Aucune demande ne correspond à cette recherche.
             </div>
 
         </div>

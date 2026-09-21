@@ -28,8 +28,12 @@
            th:href="@{/eleves/nouveau(groupe=${group.id})}">Ajouter un élève</a>
     </div>
 
-    <div class="roster">
-        <div class="roster-row" th:each="student : ${students}"
+    <div class="roster" data-recherche>
+        <th:block th:unless="${students.isEmpty()}">
+            <div th:replace="~{fragments/layout :: recherche('eleves')}"></div>
+        </th:block>
+
+        <div class="roster-row" th:each="student : ${students}" data-recherche-ligne
              th:classappend="${!student.contactComplete} ? 'is-flagged' : ''">
 
             <a class="roster-avatar" th:href="@{'/eleves/' + ${student.id}}">
@@ -56,6 +60,12 @@
         <div class="empty" th:if="${students.isEmpty()}">
             Aucun élève dans ce groupe pour l'instant.<br>
             <a href="/eleves/nouveau">Ajouter le premier élève</a>
+        </div>
+
+        <!-- Rendu masqué, et montré par le script : le serveur ne sait pas ce
+             qui sera tapé dans la barre. -->
+        <div class="empty" data-recherche-vide hidden>
+            Aucun élève ne correspond à cette recherche.
         </div>
     </div>
 

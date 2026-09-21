@@ -519,6 +519,19 @@ public class CashBookService {
             return CashEntry.format(cents);
         }
 
+        /**
+         * Le montant brut, pour la barre de recherche.
+         *
+         * <p>Les gabarits lisent des {@code getX()}, y compris sur un record :
+         * l'accesseur canonique {@code cents()} ne suffit pas a SpEL. Sans ce
+         * getteur, l'attribut porterait une chaine vide et les totaux
+         * recalcules sous un filtre tomberaient tous a zero — sans la moindre
+         * erreur pour le dire.</p>
+         */
+        public long getCents() {
+            return cents;
+        }
+
         public boolean isVide() {
             return cents == 0;
         }

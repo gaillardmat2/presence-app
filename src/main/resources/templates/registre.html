@@ -27,7 +27,10 @@
         </div>
     </div>
 
-    <div class="table-wrap">
+    <div class="table-wrap" data-recherche>
+        <th:block th:unless="${rows.isEmpty()}">
+            <div th:replace="~{fragments/layout :: recherche('registre')}"></div>
+        </th:block>
         <table>
             <thead>
             <tr>
@@ -38,7 +41,7 @@
             </tr>
             </thead>
             <tbody>
-            <tr th:each="row : ${rows}">
+            <tr th:each="row : ${rows}" data-recherche-ligne>
                 <td>
                     <a th:href="@{'/eleves/' + ${row.student.id}}" th:text="${row.student.fullName}">Nom</a>
                 </td>
@@ -55,6 +58,10 @@
             </tr>
             </tbody>
         </table>
+
+        <div class="empty" data-recherche-vide hidden>
+            Aucun élève ne correspond à cette recherche.
+        </div>
     </div>
 
     <div class="empty" th:if="${rows.isEmpty()}" style="margin-top: 14px">

@@ -47,7 +47,16 @@
         leur rubrique et leur libellé avant d'éditer cette feuille.
     </div>
 
-    <div class="feuille">
+    <div class="feuille" data-recherche>
+
+        <!-- La barre ne s'imprime pas, et app.js la vide avant l'impression :
+             la feuille déposée porte toujours l'exercice entier. À l'écran, en
+             revanche, elle répond à ce pour quoi cet onglet existe — « combien
+             le souper club a-t-il rapporté cette année » — sans dérouler le
+             livre. Les deux totaux de colonne suivent le filtre ; le solde
+             d'ouverture et le total général, eux, ne sont pas la somme des
+             lignes affichées et s'effacent le temps de la recherche. -->
+        <div th:replace="~{fragments/layout :: recherche('comptes')}"></div>
 
         <header class="feuille-tete">
             <h2 th:text="${club.displayName}">Club</h2>
@@ -67,7 +76,8 @@
                 <h3 class="comptes-titre">Recettes</h3>
                 <table class="comptes-table">
                     <tbody>
-                    <tr th:each="l : ${recettes}">
+                    <tr th:each="l : ${recettes}" data-recherche-ligne
+                        th:attr="data-recherche-montant=${l.cents}">
                         <td th:text="${l.libelle}">Libellé</td>
                         <td class="num" th:text="${l.montant}">0,00</td>
                     </tr>
@@ -78,13 +88,14 @@
                     <tfoot>
                     <tr class="comptes-total">
                         <td>Total recettes</td>
-                        <td class="num" th:text="${totaux.recettes}">0,00</td>
+                        <td class="num" data-recherche-total data-recherche-calcul="recettes"
+                            th:text="${totaux.recettes}">0,00</td>
                     </tr>
-                    <tr>
+                    <tr data-recherche-entier>
                         <td>Disponible au 01/01/<span th:text="${annee}">2025</span></td>
                         <td class="num" th:text="${soldes.ouvertureTotal}">0,00</td>
                     </tr>
-                    <tr class="comptes-general">
+                    <tr class="comptes-general" data-recherche-entier>
                         <td>Total général</td>
                         <td class="num" th:text="${totalGeneral}">0,00</td>
                     </tr>
@@ -96,7 +107,8 @@
                 <h3 class="comptes-titre">Dépenses</h3>
                 <table class="comptes-table">
                     <tbody>
-                    <tr th:each="l : ${depenses}">
+                    <tr th:each="l : ${depenses}" data-recherche-ligne
+                        th:attr="data-recherche-montant=${-l.cents}">
                         <td th:text="${l.libelle}">Libellé</td>
                         <td class="num montant-depense" th:text="'-' + ${l.montant}">-0,00</td>
                     </tr>
@@ -107,13 +119,14 @@
                     <tfoot>
                     <tr class="comptes-total">
                         <td>Total dépenses</td>
-                        <td class="num" th:text="${totaux.depenses}">0,00</td>
+                        <td class="num" data-recherche-total data-recherche-calcul="depenses"
+                            th:text="${totaux.depenses}">0,00</td>
                     </tr>
-                    <tr>
+                    <tr data-recherche-entier>
                         <td>Disponible au 31/12/<span th:text="${annee}">2025</span></td>
                         <td class="num" th:text="${soldes.clotureTotal}">0,00</td>
                     </tr>
-                    <tr class="comptes-general">
+                    <tr class="comptes-general" data-recherche-entier>
                         <td>Total général</td>
                         <td class="num" th:text="${totalGeneral}">0,00</td>
                     </tr>
@@ -122,12 +135,18 @@
             </section>
         </div>
 
+        <div class="empty" data-recherche-vide hidden>
+            Aucun libellé ne correspond à cette recherche.
+        </div>
+
         <p class="feuille-note comptes-pied">
             Résultat de l'exercice :
-            <strong th:classappend="${totaux.deficit} ? 'montant-depense' : 'montant-recette'"
+            <strong data-recherche-total data-recherche-calcul="solde"
+                    th:classappend="${totaux.deficit} ? 'montant-depense' : 'montant-recette'"
                     th:text="${totaux.solde}">0,00</strong>
-            — les deux colonnes tombent sur le même total général : à gauche ce qui est entré
-            et ce qu'il y avait, à droite ce qui est sorti et ce qu'il reste.
+            <span data-recherche-entier>— les deux colonnes tombent sur le même total général : à
+            gauche ce qui est entré et ce qu'il y avait, à droite ce qui est sorti et ce qu'il
+            reste.</span>
         </p>
     </div>
 

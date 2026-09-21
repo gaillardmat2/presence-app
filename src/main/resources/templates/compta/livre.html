@@ -63,7 +63,13 @@
         Plus rien à classer sur cet exercice.
     </div>
 
-    <div class="table-wrap" th:unless="${mouvements.isEmpty()}">
+    <!-- La recherche filtre le livre dans la page, et les totaux du pied
+         suivent : « combien le souper club a-t-il coûté cette année » se lit
+         alors sans ouvrir un autre écran. L'impression et l'export, eux,
+         portent toujours sur l'exercice entier — app.js vide la barre avant
+         d'imprimer, et le classeur .xlsx est écrit par le serveur. -->
+    <div class="table-wrap" data-recherche th:unless="${mouvements.isEmpty()}">
+        <div th:replace="~{fragments/layout :: recherche('livre')}"></div>
         <table>
             <thead>
             <tr>
@@ -78,7 +84,8 @@
             </tr>
             </thead>
             <tbody>
-            <tr th:each="m : ${mouvements}">
+            <tr th:each="m : ${mouvements}" data-recherche-ligne
+                th:attr="data-recherche-montant=${m.signedCents}">
                 <td th:text="${#temporals.format(m.entryDate, 'dd/MM/yyyy')}">01/01/2026</td>
                 <td>
                     <span th:text="${m.label}">Libellé</span>
@@ -112,19 +119,26 @@
             <tfoot>
             <tr>
                 <td colspan="5" style="text-align: right"><strong>Totaux</strong></td>
-                <td class="num" style="text-align: right" th:text="${totaux.recettes}">0,00</td>
-                <td class="num" style="text-align: right" th:text="${totaux.depenses}">0,00</td>
+                <td class="num" style="text-align: right" data-recherche-total
+                    data-recherche-calcul="recettes" th:text="${totaux.recettes}">0,00</td>
+                <td class="num" style="text-align: right" data-recherche-total
+                    data-recherche-calcul="depenses" th:text="${totaux.depenses}">0,00</td>
                 <td></td>
             </tr>
             <tr>
                 <td colspan="5" style="text-align: right"><strong>Résultat de l'exercice</strong></td>
-                <td class="num" colspan="2" style="text-align: right"
+                <td class="num" colspan="2" style="text-align: right" data-recherche-total
+                    data-recherche-calcul="solde"
                     th:classappend="${totaux.deficit} ? 'montant-depense' : 'montant-recette'"
                     th:text="${totaux.solde}">0,00</td>
                 <td></td>
             </tr>
             </tfoot>
         </table>
+
+        <div class="empty" data-recherche-vide hidden>
+            Aucun mouvement ne correspond à cette recherche.
+        </div>
     </div>
 
     <div class="card section">

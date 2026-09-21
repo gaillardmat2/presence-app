@@ -215,8 +215,22 @@
             <span><i class="swatch" style="background: #3a3f4a"></i>E excusé</span>
         </div>
 
-        <div class="roster">
-            <div class="roster-row" th:each="row : ${sheet.students}"
+        <!-- Sur un tapis de trente, retrouver un nom en descendant la liste
+             prend plus de temps que de le taper. La recherche ne masque que
+             l'affichage : les statuts touchés vivent dans la page et repartent
+             tous à la validation, visibles ou non — vérifié, equiperAppel()
+             parcourt les lignes sans regarder si elles sont à l'écran.
+
+             Les compteurs du haut, eux, ne suivent PAS le filtre, et c'est
+             délibéré : « 12 présents » décrit la feuille, pas la recherche. Les
+             voir tomber à 1 en tapant un nom, au moment précis où l'on vérifie
+             que la feuille est complète, serait la pire des confusions. -->
+        <div class="roster" data-recherche>
+            <th:block th:unless="${sheet.students.isEmpty()}">
+                <div th:replace="~{fragments/layout :: recherche('appel')}"></div>
+            </th:block>
+
+            <div class="roster-row" th:each="row : ${sheet.students}" data-recherche-ligne
                  th:classappend="${!row.student.contactComplete} ? 'is-flagged' : ''">
 
                 <!--
@@ -275,6 +289,11 @@
             <div class="empty" th:if="${sheet.students.isEmpty()}">
                 Aucun élève dans ce groupe pour l'instant.
                 <br><a href="/eleves/nouveau">Ajouter le premier élève</a>
+            </div>
+
+            <div class="empty" data-recherche-vide hidden>
+                Aucun élève ne correspond à cette recherche. Videz la barre avant de valider :
+                les statuts déjà touchés sont conservés, mais on valide une feuille entière.
             </div>
         </div>
     </div>

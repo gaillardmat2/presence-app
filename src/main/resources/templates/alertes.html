@@ -51,8 +51,12 @@
 
     <div class="overline" style="margin-bottom: 10px">Alertes de mon groupe</div>
 
-    <div class="stack">
-        <div class="card" th:each="alert : ${alerts}"
+    <div class="stack" data-recherche>
+        <th:block th:unless="${alerts.isEmpty()}">
+            <div th:replace="~{fragments/layout :: recherche('alertes')}"></div>
+        </th:block>
+
+        <div class="card" th:each="alert : ${alerts}" data-recherche-ligne
              th:classappend="${!alert.read} ? 'card-accent' : ''">
             <div class="card-body">
 
@@ -110,6 +114,10 @@
 
         <div class="empty" th:if="${alerts.isEmpty()}">
             Aucune alerte. Vous serez prévenu ici dès qu'un élève de votre groupe cumulera des absences.
+        </div>
+
+        <div class="empty" data-recherche-vide hidden>
+            Aucune alerte ne correspond à cette recherche.
         </div>
     </div>
 

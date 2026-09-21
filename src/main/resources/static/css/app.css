@@ -381,6 +381,68 @@ a.bar-name:hover { color: var(--accent); }
     font-size: 14px;
 }
 
+/* ------------------------------------------------------- barre de recherche
+
+   Elle filtre la liste dans la page — voir equiperRecherche() dans app.js.
+   Sans JavaScript, elle n'est simplement pas rendue par le gabarit : une barre
+   qui ne filtrerait rien serait pire que pas de barre du tout. */
+
+/* Bornée en largeur : un champ de recherche qui traverse un écran de 1100 px
+   a l'air d'un champ de saisie, pas d'un filtre. */
+.recherche { margin-bottom: 14px; max-width: 520px; }
+
+/* Le bloc marqué est souvent .table-wrap, qui défile horizontalement — sans
+   cette règle, la barre partirait sur la droite avec le tableau et ne se
+   retrouverait plus. Collée à gauche, elle reste sous les doigts. */
+.table-wrap > .recherche { position: sticky; left: 0; padding: 0 1px 2px; }
+
+/* Lisible par un lecteur d'ecran, invisible a l'oeil. Le champ porte deja un
+   texte d'invite, mais un placeholder n'est pas une etiquette : il disparait
+   des la premiere lettre, et rien ne dit plus a quoi sert le champ. */
+.sr-only {
+    position: absolute; width: 1px; height: 1px;
+    padding: 0; margin: -1px; overflow: hidden;
+    clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+/* Le pictogramme est en fond plutot qu'en element : il ne doit pas etre
+   lisible par un lecteur d'ecran, qui annonce deja l'etiquette du champ. */
+.recherche-champ {
+    width: 100%; min-height: 44px;
+    padding: 10px 12px 10px 38px;
+    background: var(--surface-input); color: var(--text);
+    border: 1px solid var(--border-strong); border-radius: var(--radius);
+    font-family: var(--sans); font-size: 15px;
+    background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b97a6' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: 11px center;
+    background-size: 17px 17px;
+}
+
+.recherche-champ::placeholder { color: var(--faint); }
+.recherche-champ:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.recherche-compte {
+    display: block; margin-top: 6px;
+    font-size: 13px; color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Un tableau dont les totaux ne portent plus sur l'exercice entier doit le
+   dire, et le dire la ou on lit les chiffres. Le liseré suffit : il apparait
+   des qu'un mot est tape, et disparait des que la barre est vidée. */
+.recherche-active .recherche-compte { color: var(--warn-soft); }
+
+/* A l'ECRAN seulement. Sur papier, rien n'est jamais masqué par la recherche :
+   app.js vide la barre avant l'impression, et si un navigateur ne prévient pas
+   qu'il imprime, les lignes sortent quand même. Écrire la règle ainsi plutôt
+   que de la défaire à l'impression par « display: revert » : revert rendait
+   aux lignes l'affichage par défaut du navigateur, et cassait la mise en page
+   des listes en flex. */
+@media screen {
+    .hors-recherche { display: none !important; }
+}
+
 /* ---------------------------------------------------------------- boutons */
 
 .btn {
@@ -1237,7 +1299,8 @@ td.actions { text-align: right; white-space: nowrap; }
        par défaut, ne montrait rien. */
     html, body { background: #fff !important; color: #000 !important; }
     .topbar, .context-bar, .admin-nav, .bottomnav, .flash-zone,
-    .no-print, .account-notice, .modal-backdrop { display: none !important; }
+    .no-print, .account-notice, .modal-backdrop, .recherche { display: none !important; }
+
     .container { padding: 0 !important; max-width: none !important; }
 
     .feuille-tete h2, .feuille h3 { color: #000 !important; }

@@ -61,7 +61,13 @@
       javadoc), puis celles ajoutees, marquees et accompagnees d'un bouton de
       retrait.
     -->
-    <div class="card section" th:each="entree : ${historique}">
+    <!-- Une seule barre pour toutes les rubriques : on cherche une
+         sous-catégorie sans savoir sous quelle rubrique elle est rangée. Une
+         rubrique dont plus aucune ligne ne correspond s'efface avec elles. -->
+    <div data-recherche>
+    <div th:replace="~{fragments/layout :: recherche('plan-comptable')}"></div>
+
+    <div class="card section" th:each="entree : ${historique}" data-recherche-groupe>
         <div class="card-head" th:text="${entree.key.direction.label} + ' — ' + ${entree.key.label}">Rubrique</div>
         <div class="card-body">
             <div class="table-wrap">
@@ -75,7 +81,7 @@
                     </thead>
                     <tbody>
                     <!-- Les lignes ajoutees depuis un administrateur systeme, seules retirables. -->
-                    <tr th:each="ligne : ${ajoutees}" th:if="${ligne.category == entree.key}">
+                    <tr th:each="ligne : ${ajoutees}" th:if="${ligne.category == entree.key}" data-recherche-ligne>
                         <td th:text="${ligne.label}">Libellé</td>
                         <td><span class="pill pill-accent">Ajoutée</span></td>
                         <td class="actions">
@@ -86,7 +92,7 @@
                         </td>
                     </tr>
                     <!-- Les lignes historiques, celles des comptes 2022 de PlanComptable.java. -->
-                    <tr th:each="libelle : ${entree.value}">
+                    <tr th:each="libelle : ${entree.value}" data-recherche-ligne>
                         <td th:text="${libelle}">Libellé</td>
                         <td><span class="pill pill-muted">Comptes 2022</span></td>
                         <td></td>
@@ -95,6 +101,11 @@
                 </table>
             </div>
         </div>
+    </div>
+
+    <div class="empty" data-recherche-vide hidden>
+        Aucune sous-catégorie ne correspond à cette recherche.
+    </div>
     </div>
 
 </main>

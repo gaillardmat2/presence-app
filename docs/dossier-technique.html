@@ -534,6 +534,60 @@
           défaisait la restauration native de la position de défilement du navigateur ; le script
           sauvegarde donc cette position avant de recharger, et la restitue lui-même ensuite.
         </p>
+
+        <h3>La barre de recherche</h3>
+        <p>
+          Vingt écrans portent une barre qui réduit la liste sous les doigts :
+          élèves, moniteurs, laissez-passer, groupes, clubs, destinataires, sondages,
+          prestations, plan comptable, livre, comptes, cotisations, banque, extraits,
+          programme technique, calendrier des cours, registre, alertes et feuille d'appel.
+          <code>equiperRecherche()</code> filtre <strong>dans la page</strong>, sans
+          requête : aucun écran ne pagine, ce qu'on cherche est donc déjà là, et un
+          aller-retour par lettre tapée coûterait la réactivité sur le réseau du dojo.
+          La recherche ignore la casse et les accents (« gaelle » trouve Gaëlle),
+          plusieurs mots valent ET, et le texte lu est celui de la ligne
+          <em>sans ses boutons</em> — sinon « désactivé » trouvait tous les moniteurs
+          actifs, ceux qui portent un bouton « Désactiver ».
+        </p>
+        <p>
+          Le contrat tient en quelques attributs, tous écrits en dur :
+          <code>data-recherche</code> sur le conteneur qui entoure la barre <em>et</em> les
+          lignes, <code>data-recherche-ligne</code> sur chaque ligne,
+          <code>data-recherche-vide</code> pour le message « aucun résultat »,
+          <code>data-recherche-groupe</code> pour un sous-ensemble — une rubrique, une
+          semaine — qui s'efface avec ses lignes. Le fragment
+          <code>fragments/layout :: recherche(cle)</code> ne prend qu'une chaîne
+          littérale, servant à rendre l'identifiant unique : aucun libellé ne passe entre
+          ses parenthèses. Il est rendu masqué ; le script ne le montre que s'il trouve des
+          lignes à filtrer.
+        </p>
+        <div class="callout attention">
+          <span class="label">Les totaux suivent le filtre, le papier jamais</span>
+          <p>Sur le livre et l'onglet Comptes, les totaux se recalculent sur les lignes
+          visibles : chaque ligne porte <code>data-recherche-montant</code>, en centimes
+          signés, et chaque cellule <code>data-recherche-total</code> dit ce qu'elle somme.
+          Le format est celui de <code>CashEntry.format</code>, au caractère près. Barre
+          vide, le script rend le texte que le serveur avait écrit, <em>sans</em> le
+          recalculer : le livre filtré « à classer » affiche volontairement les totaux de
+          l'exercice entier sous une liste partielle, et les remplacer au chargement les
+          aurait faussés, feuille imprimée comprise. Ce qui n'est pas une somme des lignes
+          — solde d'ouverture, total général — porte <code>data-recherche-entier</code> et
+          s'efface le temps de la recherche plutôt que de ne plus tomber juste.</p>
+          <p>L'impression et l'export portent toujours sur la totalité. Au
+          <code>beforeprint</code> la barre est vidée — lignes, totaux et compteur
+          reviennent d'un coup — puis remise à l'<code>afterprint</code>. Les classeurs
+          .xlsx sont écrits par le serveur, qui ne sait rien de ce qui est tapé. Et
+          <code>.hors-recherche</code> ne masque qu'en <code>@media screen</code> : un
+          navigateur qui ne préviendrait pas qu'il imprime sortirait quand même toutes les
+          lignes.</p>
+        </div>
+        <p>
+          Sur la feuille d'appel, les compteurs de présence ne suivent <strong>pas</strong> le
+          filtre, par exception délibérée : « 12 présents » décrit la feuille, et le voir
+          tomber à 1 en cherchant un nom, au moment où l'on vérifie qu'elle est complète,
+          serait la pire des confusions. Les statuts touchés vivent dans la page et partent
+          tous à la validation, visibles ou non.
+        </p>
       </section>
 
       <section id="modele">
