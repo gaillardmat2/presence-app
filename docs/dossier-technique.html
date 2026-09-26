@@ -966,6 +966,40 @@
           ci-dessous, en fait un usage plus direct.
         </p>
 
+        <h3>La liste des élèves : classeur et papier</h3>
+        <p>
+          Deux sorties, une seule source. <code>StudentExportService</code> lit les élèves
+          <strong>actifs</strong> d'un groupe et leur cotisation de la saison, et rend des
+          <code>Bloc</code> — un groupe, ses lignes — que le classeur et la page d'impression
+          consomment tels quels. Deux lectures séparées auraient fini par afficher deux listes
+          différentes du même groupe le même jour.
+        </p>
+        <p>
+          Le classeur passe par <code>XlsxWriter</code>, déjà écrit pour la paie et les sondages :
+          un onglet par groupe, et un récapitulatif en tête dès qu'il y en a plus d'un — sans lui,
+          compter les élèves d'un club obligerait à ouvrir chaque onglet. Les onglets prennent le
+          nom du groupe, que <code>XlsxWriter</code> tronque et rend unique : Excel refuse d'ouvrir
+          un classeur portant deux onglets de même nom. Le nom du fichier est ramené à l'ASCII —
+          il traverse un navigateur, une messagerie et parfois un partage Windows.
+        </p>
+        <p>
+          <strong>Les gardes ne sont pas les mêmes des deux côtés</strong>, et c'est voulu : la
+          liste porte les coordonnées des familles. Côté moniteur,
+          <code>/eleves/export.xlsx</code> et <code>/eleves/impression</code> passent par
+          <code>groupeChoisi</code>, donc <code>requireOwnGroup</code> : on n'exporte que les
+          groupes qu'on encadre, même en administrant le club. Côté administration,
+          <code>/admin/eleves/export.xlsx</code> sans paramètre <code>groupe</code> prend tout le
+          club ; avec un groupe, celui-ci est vérifié par <code>requireGroupAccess</code>
+          <em>et</em> rattaché au club résolu, sans quoi « mon club + le groupe du voisin » aurait
+          sorti les familles d'un autre club.
+        </p>
+        <p>
+          L'impression réutilise le gabarit <code>eleves/impression</code> pour les deux chemins,
+          avec <code>saut-de-page</code> entre les groupes : la liste du mardi ne commence pas au
+          milieu de la feuille du dimanche. La page n'a ni barre de recherche ni bouton de ligne —
+          ce qui s'imprime est ce qui est affiché.
+        </p>
+
         <h3>Les grades</h3>
         <p>
           Deux cursus, portés par <code>BeltCategory</code>, et treize grades par
@@ -3588,6 +3622,10 @@ mvn spring-boot:run
           <div>
             <h4>On cherche une personne par son nom</h4>
             <p>La première version de la recherche lisait toute la ligne. Sur une liste d'élèves, c'était du bruit : « 04 » ramenait les téléphones, « mardi » le groupe, « complètes » l'état des coordonnées. Le club a demandé que les listes de personnes et d'entités nommées ne cherchent que sur le nom. Plutôt qu'un second mécanisme, chaque ligne concernée porte <code>data-recherche-texte</code> et le script le préfère au texte visible ; une ligne sans lui reste en plein texte, ce qui garde la comptabilité et le programme technique tels quels, où l'on cherche bien un libellé ou une technique.</p>
+          </div>
+          <div>
+            <h4>La liste du groupe, en Excel et sur papier</h4>
+            <p>Le seul export existant portait sur les présences d'une année, en CSV, et n'était accessible qu'à l'administrateur système. Il manquait ce qu'on demande le plus souvent : la liste des élèves d'un groupe. Elle sort maintenant en classeur ou à l'impression, pour son groupe quand on en est le responsable, pour tout un club depuis l'administration — un onglet par groupe. Le service est commun aux deux sorties, et les gardes suivent celles de la fiche élève, parce que la liste porte les coordonnées des familles.</p>
           </div>
           <div>
             <h4>La cotisation devient un oui ou un non</h4>

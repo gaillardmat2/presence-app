@@ -43,6 +43,7 @@ public class AdminPeopleController {
     private final ProfilePhotoService photoService;
     private final PersonService personService;
     private final fr.clubsportif.presences.service.CotisationService cotisationService;
+    private final fr.clubsportif.presences.service.StudentExportService exportService;
 
     public AdminPeopleController(MonitorService monitorService,
                                  StudentService studentService,
@@ -53,7 +54,8 @@ public class AdminPeopleController {
                                  AccessGuard guard,
                                  ProfilePhotoService photoService,
                                  PersonService personService,
-                                 fr.clubsportif.presences.service.CotisationService cotisationService) {
+                                 fr.clubsportif.presences.service.CotisationService cotisationService,
+                                 fr.clubsportif.presences.service.StudentExportService exportService) {
         this.monitorService = monitorService;
         this.studentService = studentService;
         this.clubService = clubService;
@@ -64,6 +66,66 @@ public class AdminPeopleController {
         this.photoService = photoService;
         this.personService = personService;
         this.cotisationService = cotisationService;
+        this.exportService = exportService;
+    }
+
+    // -------------------------------------------------- export des eleves
+
+    /**
+     * La liste des eleves, en classeur : un groupe, ou tout le club.
+     *
+     * <p>Sans parametre {@code groupe}, le fichier reprend TOUS les groupes du
+     * club, un onglet chacun, precede d'un recapitulatif. Le club vient de
+     * {@code support.prepare}, qui verifie deja l'acces ; un groupe demande est
+     * verifie en plus, sans quoi « mon club + le groupe du voisin » sortirait
+     * les coordonnees des familles d'un autre club.</p>
+     */
+    @GetMapping("/eleves/export.xlsx")
+    public org.springframework.http.ResponseEntity<byte[]> exportStudents(
+            @RequestParam(value = "club", required = false) Long clubId,
+            @RequestParam(value = "groupe", required = false) Long groupId,
+            @RequestParam(value = "saison", required = false) Integer saison,
+            Model model) {
+        Club club = support.resolveClub(clubId);
+        int annee = cotisationService.saison(saison);
+        var blocs = blocs(club, groupId, annee);
+        String quoi = groupId == null ? club.getName() : clubService.requireGroup(groupId).getName();
+        return org.springframework.http.ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.parseMediaType(
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .header("Content-Disposition", "attachment; filename=\""
+                        + exportService.nomDeFichier(quoi, annee) + "\"")
+                .body(exportService.classeur(club, blocs, annee));
+    }
+
+    /** La meme liste, mise en page pour le papier. */
+    @GetMapping("/eleves/impression")
+    public String printStudents(@RequestParam(value = "club", required = false) Long clubId,
+                                @RequestParam(value = "groupe", required = false) Long groupId,
+                                @RequestParam(value = "saison", required = false) Integer saison,
+                                Model model) {
+        Club club = support.resolveClub(clubId);
+        int annee = cotisationService.saison(saison);
+        model.addAttribute("club", club);
+        model.addAttribute("blocs", blocs(club, groupId, annee));
+        model.addAttribute("saisonLibelle", fr.clubsportif.presences.domain.Season.label(annee));
+        model.addAttribute("retour", "/admin/eleves?club=" + club.getId()
+                + (groupId == null ? "" : "&groupe=" + groupId));
+        return "eleves/impression";
+    }
+
+    private java.util.List<fr.clubsportif.presences.service.StudentExportService.Bloc> blocs(
+            Club club, Long groupId, int saison) {
+        if (groupId != null) {
+            guard.requireGroupAccess(groupId);
+            var groupe = clubService.requireGroup(groupId);
+            if (!groupe.getClub().getId().equals(club.getId())) {
+                throw new ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,
+                        "Ce groupe n'appartient pas a ce club");
+            }
+            return java.util.List.of(exportService.bloc(groupe, saison));
+        }
+        return exportService.blocs(clubService.groupsOf(club), saison);
     }
 
     // ------------------------------------------------------------ moniteurs

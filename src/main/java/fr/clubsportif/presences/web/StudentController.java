@@ -42,6 +42,8 @@ public class StudentController {
     private final TrainingGroupRepository groupRepository;
     private final AccountJournal journal;
     private final ProfilePhotoService photoService;
+    private final fr.clubsportif.presences.service.StudentExportService exportService;
+    private final fr.clubsportif.presences.service.CotisationService cotisationService;
 
     public StudentController(StudentService studentService,
                              AttendanceService attendanceService,
@@ -49,7 +51,9 @@ public class StudentController {
                              AccessGuard guard,
                              TrainingGroupRepository groupRepository,
                              AccountJournal journal,
-                             ProfilePhotoService photoService) {
+                             ProfilePhotoService photoService,
+                             fr.clubsportif.presences.service.StudentExportService exportService,
+                             fr.clubsportif.presences.service.CotisationService cotisationService) {
         this.studentService = studentService;
         this.attendanceService = attendanceService;
         this.currentUser = currentUser;
@@ -57,6 +61,48 @@ public class StudentController {
         this.groupRepository = groupRepository;
         this.journal = journal;
         this.photoService = photoService;
+        this.exportService = exportService;
+        this.cotisationService = cotisationService;
+    }
+
+    // ------------------------------------------------------------- exports
+
+    /**
+     * La liste du groupe en classeur.
+     *
+     * <p>{@code groupeChoisi} porte la garde : hors administration, on n'exporte
+     * que les groupes qu'on encadre soi-meme — la liste comprend les
+     * coordonnees des familles.</p>
+     */
+    @GetMapping("/export.xlsx")
+    public ResponseEntity<byte[]> exporter(@RequestParam(value = "groupe", required = false) Long groupId,
+                                           @RequestParam(value = "saison", required = false) Integer saison) {
+        Monitor monitor = requireGroupMonitor();
+        TrainingGroup group = groupeChoisi(monitor, groupId);
+        int annee = cotisationService.saison(saison);
+        byte[] classeur = exportService.classeur(group.getClub(),
+                List.of(exportService.bloc(group, annee)), annee);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .header("Content-Disposition", "attachment; filename=\""
+                        + exportService.nomDeFichier(group.getName(), annee) + "\"")
+                .body(classeur);
+    }
+
+    /** La meme liste, mise en page pour le papier. */
+    @GetMapping("/impression")
+    public String imprimer(@RequestParam(value = "groupe", required = false) Long groupId,
+                           @RequestParam(value = "saison", required = false) Integer saison,
+                           Model model) {
+        Monitor monitor = requireGroupMonitor();
+        TrainingGroup group = groupeChoisi(monitor, groupId);
+        int annee = cotisationService.saison(saison);
+        model.addAttribute("club", group.getClub());
+        model.addAttribute("blocs", List.of(exportService.bloc(group, annee)));
+        model.addAttribute("saisonLibelle", fr.clubsportif.presences.domain.Season.label(annee));
+        model.addAttribute("retour", "/eleves?groupe=" + group.getId());
+        return "eleves/impression";
     }
 
     @GetMapping

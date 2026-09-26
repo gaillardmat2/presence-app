@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Liste des élèves')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+
+<main class="container">
+
+    <!--
+      Une page faite pour le papier : pas de barre de recherche, pas de bouton
+      dans les lignes, et chaque groupe sur sa propre feuille. Le même gabarit
+      sert au responsable de groupe (un seul bloc) et à l'administration (tous
+      les groupes du club) : deux pages auraient fini par diverger.
+    -->
+    <div class="page-head no-print">
+        <div>
+            <div class="overline" th:text="${club.name}">Club</div>
+            <h1>Liste des élèves</h1>
+            <div class="subtitle" th:text="|Saison ${saisonLibelle}|">Saison</div>
+        </div>
+        <div class="row-inline">
+            <button class="btn btn-accent" type="button" onclick="window.print()">Imprimer</button>
+            <a class="btn btn-outline" th:href="${retour}">Retour</a>
+        </div>
+    </div>
+
+    <th:block th:each="bloc, iter : ${blocs}">
+        <section th:classappend="${!iter.first} ? 'saut-de-page' : ''" style="margin-bottom: 26px">
+
+            <header class="feuille-tete" style="margin-bottom: 10px">
+                <h2 style="margin: 0" th:text="|${club.name} — ${bloc.groupe.name}|">Club — Groupe</h2>
+                <p style="margin: 4px 0 0">
+                    <span th:text="|Saison ${saisonLibelle}|">Saison</span>
+                    <span th:if="${bloc.groupe.scheduleLabel != null}"
+                          th:text="| · ${bloc.groupe.scheduleLabel}|"></span>
+                    <span th:text="| · ${bloc.nombre} élève(s)|"></span>
+                </p>
+            </header>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Nom</th>
+                        <th>Prénom</th>
+                        <th>Naissance</th>
+                        <th>Grade</th>
+                        <th>Jours</th>
+                        <th>Responsable légal</th>
+                        <th>Téléphone</th>
+                        <th>E-mail</th>
+                        <th>Cotisation</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="l : ${bloc.lignes}">
+                        <td th:text="${l.eleve.lastName}">Nom</td>
+                        <td th:text="${l.eleve.firstName}">Prénom</td>
+                        <td th:text="${l.naissance}">01/01/2015</td>
+                        <td th:text="${l.grade}">Ceinture</td>
+                        <td th:text="${l.jours}">Mardi</td>
+                        <td th:text="${l.responsable}">Responsable</td>
+                        <td th:text="${l.telephone}">Téléphone</td>
+                        <td th:text="${l.courriel}">E-mail</td>
+                        <td th:text="${l.cotisation}">Payée</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="empty" th:if="${bloc.lignes.isEmpty()}">
+                Aucun élève actif dans ce groupe.
+            </div>
+        </section>
+    </th:block>
+
+    <div class="empty" th:if="${blocs.isEmpty()}">
+        Ce club n'a aucun groupe.
+    </div>
+
+    <p class="hint no-print">
+        La liste ne reprend que les élèves actifs, et les coordonnées des familles :
+        une feuille imprimée se range, elle ne se laisse pas traîner.
+    </p>
+
+</main>
+
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

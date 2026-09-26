@@ -14,7 +14,18 @@
             <h1>Élèves</h1>
             <div class="subtitle" th:text="|${club.name} · ${students.size()} élève(s) affiché(s)|">Club</div>
         </div>
-        <a class="btn btn-accent" th:href="@{/admin/eleves/nouveau(club=${club.id})}">Ajouter un élève</a>
+        <div class="row-inline" style="flex-wrap: wrap; gap: 8px">
+            <!--
+              Sans groupe choisi, l'export prend TOUT le club : un onglet par
+              groupe, précédé d'un récapitulatif. Avec un groupe, il s'y limite.
+            -->
+            <a class="btn btn-outline"
+               th:href="@{/admin/eleves/export.xlsx(club=${club.id}, groupe=${selectedGroupId})}"
+               th:text="${selectedGroupId == null} ? 'Exporter le club (Excel)' : 'Exporter le groupe (Excel)'">Exporter</a>
+            <a class="btn btn-outline"
+               th:href="@{/admin/eleves/impression(club=${club.id}, groupe=${selectedGroupId})}">Imprimer</a>
+            <a class="btn btn-accent" th:href="@{/admin/eleves/nouveau(club=${club.id})}">Ajouter un élève</a>
+        </div>
     </div>
 
     <!--

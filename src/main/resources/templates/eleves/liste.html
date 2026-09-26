@@ -24,8 +24,15 @@
           liste du mardi inscrivait l'enfant dans le groupe du dimanche, sans
           rien dire.
         -->
-        <a class="btn btn-accent"
-           th:href="@{/eleves/nouveau(groupe=${group.id})}">Ajouter un élève</a>
+        <div class="row-inline" style="flex-wrap: wrap; gap: 8px">
+            <!-- La liste du groupe, pour le classeur du secrétariat ou pour le papier. -->
+            <a class="btn btn-outline" th:unless="${students.isEmpty()}"
+               th:href="@{/eleves/export.xlsx(groupe=${group.id})}">Exporter (Excel)</a>
+            <a class="btn btn-outline" th:unless="${students.isEmpty()}"
+               th:href="@{/eleves/impression(groupe=${group.id})}">Imprimer</a>
+            <a class="btn btn-accent"
+               th:href="@{/eleves/nouveau(groupe=${group.id})}">Ajouter un élève</a>
+        </div>
     </div>
 
     <div class="roster" data-recherche>
