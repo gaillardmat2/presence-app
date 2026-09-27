@@ -1000,6 +1000,34 @@
           ce qui s'imprime est ce qui est affiché.
         </p>
 
+        <h3>Le registre du club</h3>
+        <p>
+          L'écran <code>/admin/registre</code> et son classeur sortent du même
+          <code>RegisterExportService</code> : trois lectures séparées pour l'écran, le papier et le
+          fichier auraient fini par donner trois registres différents du même mois. Le service lit en
+          JDBC — une requête pour les séances, une pour les élèves, une pour les moniteurs — puis
+          assemble des <code>Bloc</code>, un par groupe.
+        </p>
+        <p>
+          <strong>Les colonnes sont les séances enregistrées</strong>, pas les dates du calendrier :
+          une semaine sans cours ne fait pas de colonne de croix, et le mardi n'a pas les dates du
+          dimanche. Une case vide signifie « rien de saisi » et n'entre pas dans le taux, qui se
+          calcule sur les seules séances saisies ; le retard compte comme une présence, comme partout.
+          Côté moniteurs, <code>UNKNOWN</code> vaut case vide : c'est littéralement ce que dit ce
+          statut, et l'écrire <code>A</code> ferait porter une absence à quelqu'un dont personne n'a
+          rien dit. Les minutes prestées sont totalisées à droite.
+        </p>
+        <p>
+          La requête des élèves reprend les actifs <em>et</em> ceux qui ont une présence dans la
+          période : un registre qui efface un élève parti en janvier ne témoigne plus de ses séances
+          de septembre. La période est libre, bornée à quinze mois — au-delà, le tableau devient
+          illisible et la requête lourde ; deux dates à l'envers sont remises dans l'ordre plutôt que
+          refusées. Le groupe demandé est vérifié par <code>requireGroupAccess</code> <em>et</em>
+          rattaché au club résolu, et l'écran vit sous <code>/admin/**</code> : un registre de club
+          entier montre des groupes qu'on n'encadre pas, ce qui est précisément pourquoi il n'est pas
+          sur l'écran du moniteur, lequel garde son registre de groupe.
+        </p>
+
         <h3>Les grades</h3>
         <p>
           Deux cursus, portés par <code>BeltCategory</code>, et treize grades par
@@ -3622,6 +3650,10 @@ mvn spring-boot:run
           <div>
             <h4>On cherche une personne par son nom</h4>
             <p>La première version de la recherche lisait toute la ligne. Sur une liste d'élèves, c'était du bruit : « 04 » ramenait les téléphones, « mardi » le groupe, « complètes » l'état des coordonnées. Le club a demandé que les listes de personnes et d'entités nommées ne cherchent que sur le nom. Plutôt qu'un second mécanisme, chaque ligne concernée porte <code>data-recherche-texte</code> et le script le préfère au texte visible ; une ligne sans lui reste en plein texte, ce qui garde la comptabilité et le programme technique tels quels, où l'on cherche bien un libellé ou une technique.</p>
+          </div>
+          <div>
+            <h4>Le registre du club, groupe par groupe</h4>
+            <p>Le registre existait par groupe, sur les quatre à vingt-six dernières séances, et n'aidait pas le club à sortir un état de saison. L'administration en a maintenant un, sur une période libre : un bloc par groupe, les élèves puis les moniteurs avec leur temps presté, à l'écran, à l'impression et en classeur. Une même méthode sert les trois sorties, et les colonnes suivent les séances réellement tenues plutôt que le calendrier.</p>
           </div>
           <div>
             <h4>La liste du groupe, en Excel et sur papier</h4>

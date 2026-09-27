@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Registre du club')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{fragments/adminnav :: nav('registre')}"></nav>
+    <form th:replace="~{fragments/adminnav :: clubpicker('/admin/registre')}"></form>
+
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${club.name}">Club</div>
+            <h1>Registre des présences</h1>
+            <div class="subtitle"
+                 th:text="|Du ${#temporals.format(du, 'dd/MM/yyyy')} au ${#temporals.format(au, 'dd/MM/yyyy')}|">
+                Période
+            </div>
+        </div>
+        <div class="row-inline no-print" style="flex-wrap: wrap; gap: 8px">
+            <a class="btn btn-outline"
+               th:href="@{/admin/registre/export.xlsx(club=${club.id}, groupe=${selectedGroupId}, du=${du}, au=${au})}">Exporter (Excel)</a>
+            <button class="btn btn-accent" type="button" onclick="window.print()">Imprimer</button>
+        </div>
+    </div>
+
+    <!--
+      La période est libre : une saison, un trimestre, le mois d'un contrôle.
+      Sans paramètre, c'est la saison en cours jusqu'à aujourd'hui — la réponse
+      à la question qu'on pose le plus souvent.
+    -->
+    <form method="get" th:action="@{/admin/registre}" class="stats-filters no-print" style="margin-bottom: 16px">
+        <input type="hidden" name="club" th:value="${club.id}">
+        <div class="field">
+            <label for="du">Du</label>
+            <input type="date" id="du" name="du" th:value="${du}">
+        </div>
+        <div class="field">
+            <label for="au">Au</label>
+            <input type="date" id="au" name="au" th:value="${au}">
+        </div>
+        <div class="field">
+            <label for="groupe">Groupe</label>
+            <select id="groupe" name="groupe">
+                <option value="">Tous les groupes</option>
+                <option th:each="g : ${groups}" th:value="${g.id}" th:text="${g.name}"
+                        th:selected="${selectedGroupId != null and selectedGroupId == g.id}">Groupe</option>
+            </select>
+        </div>
+        <div class="field" style="display: flex; align-items: flex-end">
+            <button class="btn btn-outline" type="submit">Afficher</button>
+        </div>
+    </form>
+
+    <p class="hint" style="margin-bottom: 18px">
+        <strong>P</strong> présent · <strong>R</strong> retard · <strong>E</strong> absence excusée ·
+        <strong>A</strong> absent · case vide : rien n'a été saisi ce jour-là. Le taux se calcule sur
+        les séances saisies.
+    </p>
+
+    <th:block th:each="bloc, iter : ${blocs}">
+        <section th:classappend="${!iter.first} ? 'saut-de-page' : ''" style="margin-bottom: 26px">
+
+            <header class="feuille-tete" style="margin-bottom: 10px">
+                <h2 style="margin: 0" th:text="|${club.name} — ${bloc.groupe}|">Club — Groupe</h2>
+                <p style="margin: 4px 0 0"
+                   th:text="|Du ${#temporals.format(du, 'dd/MM/yyyy')} au ${#temporals.format(au, 'dd/MM/yyyy')} · ${bloc.nombreSeances} séance(s)|">
+                    Période
+                </p>
+            </header>
+
+            <div class="empty" th:if="${bloc.dates.isEmpty()}">
+                Aucune séance enregistrée pour ce groupe sur cette période.
+            </div>
+
+            <th:block th:unless="${bloc.dates.isEmpty()}">
+                <h3>Élèves</h3>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Élève</th>
+                            <th th:each="d : ${bloc.dates}" style="text-align: center"
+                                th:text="${#temporals.format(d, 'dd/MM')}">01/01</th>
+                            <th>Taux</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="l : ${bloc.eleves}">
+                            <td th:text="${l.nom}">Nom</td>
+                            <td th:each="c : ${l.cases}" style="text-align: center" th:text="${c}">P</td>
+                            <td class="num" th:text="${l.tauxLabel}">80 %</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="empty" th:if="${bloc.eleves.isEmpty()}">Aucun élève dans ce groupe.</div>
+
+                <h3 style="margin-top: 18px">Moniteurs</h3>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Moniteur</th>
+                            <th th:each="d : ${bloc.dates}" style="text-align: center"
+                                th:text="${#temporals.format(d, 'dd/MM')}">01/01</th>
+                            <th>Taux</th>
+                            <th>Temps presté</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="l : ${bloc.moniteurs}">
+                            <td th:text="${l.nom}">Nom</td>
+                            <td th:each="c : ${l.cases}" style="text-align: center" th:text="${c}">P</td>
+                            <td class="num" th:text="${l.tauxLabel}">80 %</td>
+                            <td class="num" th:text="${l.dureeLabel}">12 h 30</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="empty" th:if="${bloc.moniteurs.isEmpty()}">
+                    Aucune présence de moniteur enregistrée sur cette période.
+                </div>
+            </th:block>
+        </section>
+    </th:block>
+
+    <div class="empty" th:if="${blocs.isEmpty()}">
+        Ce club n'a aucun groupe.
+    </div>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>
