@@ -1319,6 +1319,34 @@
           coordonnées des familles — c'est un document à ranger, pas à laisser traîner sur une table.</p>
         </div>
 
+        <h3>Fermer un club, et le remettre en place</h3>
+        <p>
+          Un club ne pouvait pas être supprimé dès qu'il avait servi : l'application refusait, pour ne
+          rien perdre. Désormais, l'administrateur système peut le <strong>fermer</strong> :
+          Administration → Clubs → <strong>Fermer le club</strong>. L'écran annonce ce que la fermeture
+          emporte — groupes, élèves, séances, mouvements du livre, stages, documents du CA — et demande
+          de recopier le nom du club.
+        </p>
+        <p>
+          Une <strong>sauvegarde complète de la base est prise juste avant</strong>, et l'écran suivant
+          propose de la télécharger. Rangez ce fichier ailleurs que dans l'application : c'est lui qui
+          permet de revenir en arrière.
+        </p>
+        <div class="callout">
+          <span class="label">Remettre un club supprimé</span>
+          <p>Administration → Sauvegardes → <strong>Importer une sauvegarde</strong>, choisissez le
+          fichier .json téléchargé, puis <strong>Restaurer</strong>. La restauration <em>ajoute</em> les
+          lignes qui manquent et ne touche jamais à celles qui sont là : ce qui a été créé entre-temps
+          reste. Les sauvegardes importées ne sont pas emportées par la rotation des douze.</p>
+        </div>
+        <div class="callout attention">
+          <span class="label">Ce que la fermeture ne rend pas</span>
+          <p>Les <strong>comptes moniteurs ne sont pas supprimés</strong> : ils quittent simplement le
+          club. Mais leurs présences dans ce club partent avec les séances — éditez la paie et les
+          conventions de volontariat <strong>avant</strong> la fermeture, sinon ces heures ne se lisent
+          plus que dans le fichier de sauvegarde.</p>
+        </div>
+
         <h3>Les stages et événements ponctuels</h3>
         <p>
           Un stage du samedi, un passage de grades, une démonstration : une séance en dehors du

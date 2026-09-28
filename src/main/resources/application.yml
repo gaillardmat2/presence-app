@@ -27,8 +27,11 @@ spring:
       # Celle-ci est la barriere du serveur, volontairement un peu plus haute :
       # atteinte, elle produit une erreur technique sans message utile, alors
       # que les limites applicatives disent quoi faire.
-      max-file-size: 10MB
-      max-request-size: 12MB
+      # Relevee pour deux usages arrives depuis : le depot du conseil
+      # d'administration (15 Mo par document) et l'import d'une sauvegarde
+      # telechargee, qui pese le poids de la base en JSON.
+      max-file-size: 25MB
+      max-request-size: 30MB
   web:
     locale: fr
     locale-resolver: fixed

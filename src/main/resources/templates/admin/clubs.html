@@ -62,6 +62,14 @@
                           data-confirmer="Supprimer ce club ? Cette action est définitive.">
                         <button class="btn btn-danger-outline btn-sm" type="submit">Supprimer</button>
                     </form>
+
+                    <!--
+                      La fermeture d'un club qui a servi : sauvegarde d'abord,
+                      suppression ensuite. « Supprimer » ne vaut que pour un
+                      club vide ; celui-ci sait fermer les autres.
+                    -->
+                    <a class="btn btn-ghost btn-sm" sec:authorize="hasRole('SYSADMIN')"
+                       th:href="@{'/admin/clubs/' + ${c.id} + '/fermer'}">Fermer le club</a>
                 </td>
             </tr>
             </tbody>

@@ -92,6 +92,27 @@
                 ou tout de suite avec le bouton ci-dessus.
             </div>
 
+            <!--
+              Le chemin du retour. Un fichier téléchargé — avant la fermeture
+              d'un club, par exemple — ne servait à rien tant qu'il ne pouvait
+              pas revenir : il revient ici, et se restaure ensuite comme les
+              autres, avec le même aperçu.
+            -->
+            <form method="post" th:action="@{/admin/systeme/sauvegardes/importer}"
+                  enctype="multipart/form-data" style="margin-top: 18px">
+                <div class="field" style="max-width: 460px">
+                    <label for="fichier">Importer une sauvegarde téléchargée</label>
+                    <input type="file" id="fichier" name="fichier" accept="application/json,.json" required>
+                    <span class="hint">
+                        Le fichier .json d'une sauvegarde de cette application. Il redevient une
+                        sauvegarde de la liste ; rien n'est restauré tant que vous ne l'avez pas
+                        demandé sur l'écran suivant. Les sauvegardes importées échappent à la
+                        rotation des douze.
+                    </span>
+                </div>
+                <button class="btn btn-outline" type="submit">Importer</button>
+            </form>
+
         </div>
     </div>
 

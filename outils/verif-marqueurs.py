@@ -87,6 +87,8 @@ ACCEPTES = {
         "disparition voulue : la feuille non modifiable n'accroche pas le script",
     ("templates/admin/reinitialisation.html", "data-mot"):
         "motDeConfirmation est toujours pose par le controleur",
+    ("templates/admin/club-fermeture.html", "data-mot"):
+        "le nom du club recopie ; club.name ne peut pas etre nul",
     ("templates/admin/effacement.html", "data-mot"):
         "motDeConfirmation est toujours pose par le controleur",
     ("templates/compta/doublons.html", "data-mot"):

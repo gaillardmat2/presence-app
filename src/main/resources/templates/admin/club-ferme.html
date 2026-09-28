@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Club fermé')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{fragments/adminnav :: nav('clubs')}"></nav>
+
+    <div class="page-head">
+        <div>
+            <h1 th:text="|${resultat.club()} est fermé|">Club fermé</h1>
+            <div class="subtitle" th:text="|${resultat.lignes()} ligne(s) supprimée(s)|">Lignes</div>
+        </div>
+    </div>
+
+    <div class="card section">
+        <div class="card-head">Votre sauvegarde</div>
+        <div class="card-body">
+            <p style="margin-top: 0">
+                Une sauvegarde complète de la base a été prise <strong>avant</strong> la suppression.
+                Téléchargez-la maintenant et rangez-la ailleurs que dans l'application : c'est le seul
+                moyen de remettre ce club en place.
+            </p>
+            <a class="btn btn-accent btn-lg"
+               th:href="@{'/admin/systeme/sauvegardes/' + ${resultat.backupId()} + '.json'}">
+                Télécharger la sauvegarde
+            </a>
+            <p class="hint" style="margin-top: 14px">
+                Pour remettre le club : Administration → Sauvegardes → <strong>Importer une
+                sauvegarde</strong>, choisir ce fichier, puis <strong>Restaurer</strong>. La
+                restauration ajoute les lignes manquantes et ne touche pas à celles qui sont là.
+            </p>
+            <p class="hint">
+                Elle reste aussi dans la liste des sauvegardes de l'application, mais celle-ci vit
+                dans la même base : si la base disparaît, seul votre fichier subsiste.
+            </p>
+        </div>
+    </div>
+
+    <a class="btn btn-outline" href="/admin/clubs">Retour aux clubs</a>
+
+</main>
+
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

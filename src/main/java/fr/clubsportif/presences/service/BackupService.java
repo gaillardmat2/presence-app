@@ -1,5 +1,6 @@
 package fr.clubsportif.presences.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -216,6 +217,61 @@ public class BackupService {
         return backup;
     }
 
+    /**
+     * Remet dans la base une sauvegarde telechargee.
+     *
+     * <p>Elle n'est pas restauree ici : elle redevient une sauvegarde ordinaire,
+     * qui passera par l'apercu et la confirmation comme les autres. Le fichier
+     * est verifie avant d'etre accepte — un JSON qui n'a pas la forme attendue
+     * ne doit pas attendre l'ecran de restauration pour se signaler.</p>
+     *
+     * @throws IllegalArgumentException si le fichier n'est pas une sauvegarde
+     */
+    @Transactional
+    public Backup importer(String json, String auteur) {
+        if (json == null || json.isBlank()) {
+            throw new IllegalArgumentException("Fichier vide");
+        }
+        JsonNode racine;
+        try {
+            racine = mapper.readTree(json);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalArgumentException("Ce fichier n'est pas du JSON lisible");
+        }
+        JsonNode tables = racine.get("tables");
+        if (!racine.hasNonNull("version") || tables == null || !tables.isArray() || tables.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Ce fichier n'a pas la forme d'une sauvegarde de l'application");
+        }
+
+        int lignes = 0;
+        for (JsonNode table : tables) {
+            JsonNode nom = table.get("table");
+            JsonNode colonnes = table.get("colonnes");
+            JsonNode contenu = table.get("lignes");
+            if (nom == null || colonnes == null || !colonnes.isArray()
+                    || contenu == null || !contenu.isArray()) {
+                throw new IllegalArgumentException(
+                        "Sauvegarde incomplete : la table « " + (nom == null ? "?" : nom.asText())
+                                + " » n'a pas la forme attendue");
+            }
+            lignes += contenu.size();
+        }
+
+        Backup backup = new Backup();
+        backup.setOrigin(Backup.Origin.IMPORTED);
+        backup.setLabel(libelle(Backup.Origin.IMPORTED, lignes));
+        backup.setContent(compresser(json));
+        backup.setRowCount(lignes);
+        backup.setSizeBytes(json.getBytes(StandardCharsets.UTF_8).length);
+        backup.setCreatedBy(auteur);
+        repository.save(backup);
+        log.info("Sauvegarde importee par {} : {} lignes", auteur, lignes);
+        // Pas de purge ici : une archive qu'on vient de televerser est
+        // precisement celle qu'on ne veut pas voir chassee par la rotation.
+        return backup;
+    }
+
     /** Le JSON lisible d'une sauvegarde, decompresse. */
     public String json(Backup backup) {
         return decompresser(backup.getContent());
@@ -282,6 +338,7 @@ public class BackupService {
             case WEEKLY -> "Sauvegarde hebdomadaire — " + lignes + " lignes";
             case MANUAL -> "Sauvegarde manuelle — " + lignes + " lignes";
             case BEFORE_DELETION -> "Avant effacement — " + lignes + " lignes";
+            case IMPORTED -> "Importée — " + lignes + " lignes";
         };
     }
 
@@ -292,7 +349,12 @@ public class BackupService {
      */
     private void purger() {
         List<BackupRepository.Summary> toutes = repository.findAllByOrderByCreatedAtDesc();
-        purger(toutes, s -> s.getOrigin() != Backup.Origin.BEFORE_DELETION);
+        // Les archives IMPORTEES echappent a la rotation : on les a televersees
+        // exprès, souvent pour remettre en place un club supprime, et les voir
+        // chassees par la sauvegarde hebdomadaire suivante serait le contraire
+        // de ce qu'on attend d'elles. Elles se suppriment a la main.
+        purger(toutes, s -> s.getOrigin() == Backup.Origin.WEEKLY
+                || s.getOrigin() == Backup.Origin.MANUAL);
         purger(toutes, s -> s.getOrigin() == Backup.Origin.BEFORE_DELETION);
     }
 

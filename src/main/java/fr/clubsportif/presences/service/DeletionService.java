@@ -241,6 +241,201 @@ public class DeletionService {
     public record ResetResult(int lignes, int sysadmins, Long backupId) {
     }
 
+    // ------------------------------------------------- suppression d'un club
+
+    /** Ce qu'un club emporte avec lui, pour le dire avant de le supprimer. */
+    public record ClubPreview(String club, int groupes, int eleves, int seances,
+                              int mouvements, int stages, int documents, int moniteurs) {
+
+        public int getGroupes() {
+            return groupes;
+        }
+
+        public int getEleves() {
+            return eleves;
+        }
+
+        public int getSeances() {
+            return seances;
+        }
+
+        public int getMouvements() {
+            return mouvements;
+        }
+
+        public int getStages() {
+            return stages;
+        }
+
+        public int getDocuments() {
+            return documents;
+        }
+
+        /** Les moniteurs rattaches. Ils ne sont PAS supprimes : ils quittent le club. */
+        public int getMoniteurs() {
+            return moniteurs;
+        }
+
+        public String getClub() {
+            return club;
+        }
+    }
+
+    public record ClubResult(String club, int lignes, Long backupId) {
+    }
+
+    @Transactional(readOnly = true)
+    public ClubPreview clubPreview(Long clubId) {
+        return new ClubPreview(
+                jdbc.queryForObject("select name from club where id = ?", String.class, clubId),
+                compte("select count(*) from training_group where club_id = ?", clubId),
+                compte("""
+                        select count(*) from student
+                         where group_id in (select id from training_group where club_id = ?)
+                        """, clubId),
+                compte("""
+                        select count(*) from training_session
+                         where group_id in (select id from training_group where club_id = ?)
+                        """, clubId),
+                compte("select count(*) from cash_entry where club_id = ?", clubId),
+                compte("select count(*) from club_event where club_id = ?", clubId),
+                compte("select count(*) from board_document where club_id = ?", clubId),
+                compte("select count(*) from club_membership where club_id = ?", clubId));
+    }
+
+    /**
+     * Supprime un club et tout ce qui lui appartient, apres avoir pris une
+     * sauvegarde complete.
+     *
+     * <h2>Pourquoi ce n'est plus un refus</h2>
+     * Un club ne pouvait pas etre supprime des qu'il avait un livre, un groupe
+     * ou un sondage — c'est-a-dire toujours, passe la premiere semaine. Le
+     * refus protegeait les donnees, mais il interdisait aussi de fermer une
+     * section qui n'existe plus. La sauvegarde prise juste avant remplace le
+     * refus : elle se telecharge, et se remet en place par l'import si l'on
+     * s'est trompe.
+     *
+     * <h2>Ce qui n'est pas supprime</h2>
+     * <strong>Les moniteurs.</strong> Ils quittent le club — leur appartenance
+     * disparait — mais leur compte reste : la meme personne encadre souvent
+     * ailleurs, et son registre sert la paie. Les identites que plus rien ne
+     * reclame partent en dernier, comme a la remise a zero.
+     *
+     * <h2>L'ordre</h2>
+     * Enfants avant parents, comme partout ailleurs dans ce service. Les
+     * cascades de la base suffiraient pour une partie, mais c'est cette liste
+     * qu'on relit pour savoir ce qu'une suppression emporte, et une liste qui
+     * ment est pire qu'une liste longue.
+     */
+    @Transactional
+    public ClubResult supprimerClub(Long clubId, String auteur) {
+        ClubPreview apercu = clubPreview(clubId);
+        Backup filet = backupService.create(Backup.Origin.BEFORE_DELETION, auteur);
+
+        String groupes = "(select id from training_group where club_id = ?)";
+        String eleves = "(select id from student where group_id in " + groupes + ")";
+        String seances = "(select id from training_session where group_id in " + groupes + ")";
+
+        int lignes = 0;
+
+        // Le module Cours : les seances et leurs lignes, puis le programme.
+        lignes += jdbc.update("delete from cours_ligne where seance_id in "
+                + "(select id from cours_seance where group_id in " + groupes + ")", clubId);
+        lignes += jdbc.update("delete from cours_seance where group_id in " + groupes, clubId);
+        lignes += jdbc.update("delete from cours_technique_cle where technique_id in "
+                + "(select id from cours_technique where club_id = ?)", clubId);
+        lignes += jdbc.update("delete from cours_technique_attaque where technique_id in "
+                + "(select id from cours_technique where club_id = ?)", clubId);
+        lignes += jdbc.update("delete from cours_technique where club_id = ?", clubId);
+        lignes += jdbc.update("delete from cours_cle_finale where club_id = ?", clubId);
+        lignes += jdbc.update("delete from cours_attaque where club_id = ?", clubId);
+        lignes += jdbc.update("delete from cours_coherence where club_id = ?", clubId);
+
+        // Les stages et le depot du conseil.
+        lignes += jdbc.update("delete from club_event_participant where event_id in "
+                + "(select id from club_event where club_id = ?)", clubId);
+        lignes += jdbc.update("delete from club_event where club_id = ?", clubId);
+        lignes += jdbc.update("delete from board_document where club_id = ?", clubId);
+
+        // Les sondages, enfants avant parents.
+        lignes += jdbc.update("delete from survey_answer where response_id in "
+                + "(select r.id from survey_response r join survey s on s.id = r.survey_id "
+                + "where s.club_id = ?)", clubId);
+        lignes += jdbc.update("delete from survey_response where survey_id in "
+                + "(select id from survey where club_id = ?)", clubId);
+        lignes += jdbc.update("delete from survey_participation where survey_id in "
+                + "(select id from survey where club_id = ?)", clubId);
+        lignes += jdbc.update("delete from survey_question where survey_id in "
+                + "(select id from survey where club_id = ?)", clubId);
+        lignes += jdbc.update("delete from survey where club_id = ?", clubId);
+
+        // Les alertes : le vu de chacun avant l'alerte.
+        lignes += jdbc.update("delete from alert_popup_seen where alert_id in "
+                + "(select id from alert where club_id = ?)", clubId);
+        lignes += jdbc.update("delete from alert where club_id = ?", clubId);
+        lignes += jdbc.update("delete from alert_recipient where club_id = ?", clubId);
+
+        // Les presences, puis les seances.
+        lignes += jdbc.update("delete from student_attendance where session_id in " + seances, clubId);
+        lignes += jdbc.update("delete from monitor_attendance where session_id in " + seances, clubId);
+        lignes += jdbc.update("delete from training_session where group_id in " + groupes, clubId);
+
+        // Les eleves et ce qui les suit.
+        lignes += jdbc.update("delete from student_attendance where student_id in " + eleves, clubId);
+        lignes += jdbc.update("delete from cotisation_payee where student_id in " + eleves, clubId);
+        lignes += jdbc.update("delete from belt_change where student_id in " + eleves, clubId);
+        lignes += jdbc.update("delete from student_photo where student_id in " + eleves, clubId);
+        lignes += jdbc.update("delete from student where group_id in " + groupes, clubId);
+
+        // La comptabilite : les pieces et les lignes de banque avant les
+        // mouvements, qu'elles referencent.
+        lignes += jdbc.update("delete from cash_document where entry_id in "
+                + "(select id from cash_entry where club_id = ?)", clubId);
+        lignes += jdbc.update("delete from bank_transaction where club_id = ?", clubId);
+        lignes += jdbc.update("delete from bank_statement where club_id = ?", clubId);
+        lignes += jdbc.update("delete from bank_csv_mapping where club_id = ?", clubId);
+        lignes += jdbc.update("delete from cash_entry where club_id = ?", clubId);
+        lignes += jdbc.update("delete from opening_balance where club_id = ?", clubId);
+        lignes += jdbc.update("delete from fee_rate where club_id = ?", clubId);
+
+        // Les laissez-passer et les groupes encadres en plus, avant les groupes.
+        lignes += jdbc.update("delete from weekday_pass where group_id in " + groupes, clubId);
+        lignes += jdbc.update("delete from monitor_extra_group where group_id in " + groupes, clubId);
+        lignes += jdbc.update("delete from monitor_extra_group where membership_id in "
+                + "(select id from club_membership where club_id = ?)", clubId);
+        lignes += jdbc.update("delete from club_membership where club_id = ?", clubId);
+
+        // Le responsable est detache avant la suppression du groupe : la cle
+        // etrangere le retiendrait, et elle ne dit pas pourquoi.
+        jdbc.update("update training_group set responsible_monitor_id = null where club_id = ?", clubId);
+        lignes += jdbc.update("delete from training_group_horaire where group_id in " + groupes, clubId);
+        lignes += jdbc.update("delete from training_group where club_id = ?", clubId);
+
+        // Le club courant de ceux qui y etaient : sans cela, leur prochaine
+        // connexion ouvrirait un club qui n'existe plus.
+        jdbc.update("update monitor set active_club_id = null where active_club_id = ?", clubId);
+        lignes += jdbc.update("delete from club where id = ?", clubId);
+
+        // Les identites que plus rien ne reclame. Un moniteur d'un autre club,
+        // une inscription ailleurs ou une cotisation au livre d'un autre club
+        // la retiennent — et c'est tant mieux.
+        lignes += jdbc.update("""
+                delete from person
+                 where id not in (select person_id from monitor where person_id is not null)
+                   and id not in (select person_id from student where person_id is not null)
+                   and id not in (select person_id from cash_entry where person_id is not null)
+                """);
+
+        log.warn("Club « {} » supprime par {} : {} lignes. Sauvegarde {} prise avant.",
+                apercu.club(), auteur, lignes, filet.getId());
+        return new ClubResult(apercu.club(), lignes, filet.getId());
+    }
+
+    private int compte(String sql, Long clubId) {
+        Integer n = jdbc.queryForObject(sql, Integer.class, clubId);
+        return n == null ? 0 : n;
+    }
+
     @Transactional(readOnly = true)
     public ResetPreview resetPreview() {
         return new ResetPreview(

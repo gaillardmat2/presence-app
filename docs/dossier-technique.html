@@ -1000,6 +1000,37 @@
           ce qui s'imprime est ce qui est affiché.
         </p>
 
+        <h3>Fermer un club</h3>
+        <p>
+          <code>ClubService.deleteClub</code> refusait dès qu'il restait un groupe, un livre, un
+          barème, un sondage ou un programme technique — c'est-à-dire toujours, passé la première
+          semaine. Le refus protégeait les données <em>et</em> interdisait de fermer une section qui
+          n'existe plus. <code>DeletionService.supprimerClub</code> remplace le refus par une
+          sauvegarde : filet <code>BEFORE_DELETION</code> pris dans la même transaction, puis
+          suppression en cascade écrite table par table, enfants avant parents — la liste vaut
+          documentation de ce que la fermeture emporte, et c'est elle qu'on relit. Le bouton reste
+          réservé au sysadmin, derrière un écran qui chiffre les pertes et fait recopier le nom du
+          club.
+        </p>
+        <p>
+          <strong>Ce qui survit</strong> : les comptes moniteurs, qui quittent le club sans disparaître
+          — la même personne encadre souvent ailleurs ; <code>active_club_id</code> est remis à
+          <code>null</code>, sans quoi leur prochaine connexion ouvrirait un club qui n'existe plus. Les
+          identités que plus rien ne réclame (ni <code>monitor</code>, ni <code>student</code>, ni
+          <code>cash_entry</code>) partent en dernier, comme à la remise à zéro. En revanche les
+          <em>présences</em> des moniteurs sur les séances de ce club partent avec elles : l'écran le
+          dit, et invite à éditer la paie avant.
+        </p>
+        <p>
+          <strong>Le chemin du retour.</strong> Une sauvegarde téléchargée ne servait à rien : rien ne
+          savait la relire. <code>BackupService.importer</code> accepte le fichier, en vérifie la forme
+          (version, tables, colonnes, lignes) et le réinscrit comme une sauvegarde ordinaire d'origine
+          <code>IMPORTED</code> ; la restauration existante fait le reste, avec son aperçu et son
+          principe inchangé — elle <em>ajoute</em> les lignes absentes et n'écrase jamais. Les archives
+          importées échappent à la rotation des douze : on les a téléversées exprès. La limite de
+          téléversement passe à 25 Mo, ce qu'exigeaient aussi les documents du CA.
+        </p>
+
         <h3>Les stages, et le conseil d'administration</h3>
         <p>
           <strong>Un rôle qui n'est pas un échelon.</strong> Siéger au conseil d'administration ne se
@@ -3699,6 +3730,10 @@ mvn spring-boot:run
           <div>
             <h4>On cherche une personne par son nom</h4>
             <p>La première version de la recherche lisait toute la ligne. Sur une liste d'élèves, c'était du bruit : « 04 » ramenait les téléphones, « mardi » le groupe, « complètes » l'état des coordonnées. Le club a demandé que les listes de personnes et d'entités nommées ne cherchent que sur le nom. Plutôt qu'un second mécanisme, chaque ligne concernée porte <code>data-recherche-texte</code> et le script le préfère au texte visible ; une ligne sans lui reste en plein texte, ce qui garde la comptabilité et le programme technique tels quels, où l'on cherche bien un libellé ou une technique.</p>
+          </div>
+          <div>
+            <h4>Un refus qui empêchait de fermer boutique</h4>
+            <p>Interdire la suppression d'un club qui a servi paraissait prudent ; en pratique, cela rendait impossible de fermer une section dissoute, et laissait dans les listes un club que plus personne ne fréquentait. La prudence est déplacée : sauvegarde complète juste avant, téléchargeable, et import d'un fichier pour revenir en arrière — une restauration qui n'écrase rien. Le refus n'a pas disparu pour autant : il vaut toujours pour le bouton « Supprimer » ordinaire, et renvoie maintenant vers la fermeture avec archive.</p>
           </div>
           <div>
             <h4>Un stage n'est pas une séance, un PV n'est pas une pièce comptable</h4>

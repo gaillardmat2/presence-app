@@ -30,7 +30,17 @@ public class Backup {
         MANUAL("Manuelle"),
 
         /** Prise juste avant un effacement, comme filet. */
-        BEFORE_DELETION("Avant effacement");
+        BEFORE_DELETION("Avant effacement"),
+
+        /**
+         * Televersee par un administrateur systeme.
+         *
+         * <p>C'est le chemin du retour : une archive telechargee avant la
+         * suppression d'un club — ou avant une remise a zero — revient dans la
+         * base par ce biais, et se restaure ensuite comme n'importe quelle
+         * sauvegarde. Sans lui, un fichier telecharge n'etait qu'un souvenir.</p>
+         */
+        IMPORTED("Importée");
 
         private final String label;
 

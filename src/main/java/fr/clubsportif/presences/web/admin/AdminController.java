@@ -33,6 +33,7 @@ public class AdminController {
     private final AdminSupport support;
     private final CurrentUser currentUser;
     private final AccessGuard guard;
+    private final fr.clubsportif.presences.service.DeletionService deletionService;
 
     public AdminController(ClubService clubService,
                            MonitorService monitorService,
@@ -40,7 +41,8 @@ public class AdminController {
                            StudentRepository studentRepository,
                            AdminSupport support,
                            CurrentUser currentUser,
-                           AccessGuard guard) {
+                           AccessGuard guard,
+                           fr.clubsportif.presences.service.DeletionService deletionService) {
         this.clubService = clubService;
         this.monitorService = monitorService;
         this.studentService = studentService;
@@ -48,6 +50,7 @@ public class AdminController {
         this.support = support;
         this.currentUser = currentUser;
         this.guard = guard;
+        this.deletionService = deletionService;
     }
 
     @GetMapping
@@ -114,26 +117,74 @@ public class AdminController {
         // pour une case a cocher.
         try {
             if (form.getId() == null) {
-                Club cree = clubService.createClub(form);
+                clubService.createClub(form);
                 redirect.addFlashAttribute("info", "Club cree.");
-                return "redirect:/admin/clubs/" + cree.getId();
             } else {
                 clubService.updateClub(form.getId(), form);
                 redirect.addFlashAttribute("info", "Club mis a jour.");
-                return "redirect:/admin/clubs/" + form.getId();
             }
         } catch (org.springframework.web.server.ResponseStatusException e) {
             model.addAttribute("error", e.getReason() == null
                     ? "Le club n'a pas pu etre enregistre." : e.getReason());
             return "admin/club-formulaire";
         }
+        return "redirect:/admin/clubs";
     }
 
     @PostMapping("/clubs/{id}/supprimer")
     public String deleteClub(@PathVariable Long id, RedirectAttributes redirect) {
-        clubService.deleteClub(id);
-        redirect.addFlashAttribute("info", "Club supprime.");
+        try {
+            clubService.deleteClub(id);
+            redirect.addFlashAttribute("info", "Club supprime.");
+        } catch (org.springframework.web.server.ResponseStatusException e) {
+            // Le refus n'est plus un cul-de-sac : il renvoie vers la fermeture
+            // avec archive, qui sait supprimer un club qui a servi.
+            redirect.addFlashAttribute("error", e.getReason()
+                    + " Pour le fermer malgre tout, utilisez « Fermer le club » : "
+                    + "une sauvegarde est prise et telechargeable avant la suppression.");
+        }
         return "redirect:/admin/clubs";
+    }
+
+    // ------------------------------------------- fermeture d'un club qui a servi
+
+    /**
+     * L'ecran de confirmation. Il dit ce que la fermeture emporte, chiffre par
+     * chiffre, et demande de recopier le nom du club : un club se ferme une
+     * fois, et le geste doit couter plus qu'un clic reflexe.
+     */
+    @GetMapping("/clubs/{id}/fermer")
+    public String closeClubPage(@PathVariable Long id, Model model) {
+        guard.requireSysadmin();
+        model.addAttribute("club", clubService.requireClub(id));
+        model.addAttribute("apercu", deletionService.clubPreview(id));
+        return "admin/club-fermeture";
+    }
+
+    @PostMapping("/clubs/{id}/fermer")
+    public String closeClub(@PathVariable Long id,
+                            @RequestParam(value = "confirmation", required = false) String confirmation,
+                            RedirectAttributes redirect) {
+        guard.requireSysadmin();
+        var club = clubService.requireClub(id);
+        if (confirmation == null || !confirmation.trim().equalsIgnoreCase(club.getName())) {
+            redirect.addFlashAttribute("error",
+                    "Le nom recopie ne correspond pas : rien n'a ete supprime.");
+            return "redirect:/admin/clubs/" + id + "/fermer";
+        }
+        var resultat = deletionService.supprimerClub(id, currentUser.requireMonitor().getFullName());
+        redirect.addFlashAttribute("resultat", resultat);
+        return "redirect:/admin/clubs/ferme";
+    }
+
+    /** L'ecran d'apres : ce qui a ete supprime, et le lien de la sauvegarde. */
+    @GetMapping("/clubs/ferme")
+    public String closedClub(Model model) {
+        guard.requireSysadmin();
+        if (!model.containsAttribute("resultat")) {
+            return "redirect:/admin/clubs";
+        }
+        return "admin/club-ferme";
     }
 
     // --------------------------------------------------------------- groupes
@@ -248,8 +299,7 @@ public class AdminController {
         if (reserve != null) {
             redirect.addFlashAttribute("error", reserve);
         }
-        // Meme page logique que le formulaire : la fiche du groupe, pas la liste.
-        return "redirect:/admin/groupes/" + saved.getId();
+        return "redirect:/admin/groupes" + support.clubParam(saved.getClub());
     }
 
     /**

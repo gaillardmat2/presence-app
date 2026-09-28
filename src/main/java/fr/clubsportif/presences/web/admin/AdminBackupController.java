@@ -111,6 +111,36 @@ public class AdminBackupController {
                 .body(corps);
     }
 
+    /**
+     * Remet dans la base une sauvegarde telechargee.
+     *
+     * <p>C'est le chemin du retour apres la fermeture d'un club : le fichier
+     * redevient une sauvegarde ordinaire, puis se restaure par l'apercu. Il
+     * n'est pas restaure ici — televerser n'est pas decider.</p>
+     */
+    @PostMapping("/sauvegardes/importer")
+    public String importer(@RequestParam("fichier") org.springframework.web.multipart.MultipartFile fichier,
+                           RedirectAttributes redirect) {
+        guard.requireSysadmin();
+        if (fichier == null || fichier.isEmpty()) {
+            redirect.addFlashAttribute("error", "Aucun fichier n'a ete choisi.");
+            return "redirect:/admin/systeme/sauvegardes";
+        }
+        try {
+            String json = new String(fichier.getBytes(), StandardCharsets.UTF_8);
+            Backup importee = backupService.importer(json,
+                    currentUser.requireMonitor().getFullName());
+            redirect.addFlashAttribute("info", "Sauvegarde importee : " + importee.getRowCount()
+                    + " lignes. Ouvrez « Restaurer » pour voir ce qu'elle remettrait en place.");
+            return "redirect:/admin/systeme/sauvegardes/" + importee.getId() + "/restaurer";
+        } catch (IllegalArgumentException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        } catch (java.io.IOException e) {
+            redirect.addFlashAttribute("error", "Fichier illisible.");
+        }
+        return "redirect:/admin/systeme/sauvegardes";
+    }
+
     // ----------------------------------------------------------- restauration
 
     /**
