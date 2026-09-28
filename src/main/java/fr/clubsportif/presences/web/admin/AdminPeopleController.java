@@ -233,7 +233,7 @@ public class AdminPeopleController {
                                    RedirectAttributes redirect) {
         monitorService.removeMembership(id, clubId);
         redirect.addFlashAttribute("info", "Moniteur retire du club.");
-        return "redirect:/admin/moniteurs";
+        return "redirect:/admin/moniteurs/" + id;
     }
 
     /** Clubs ou le moniteur n'est pas encore, et que l'on a le droit d'ouvrir. */
@@ -332,7 +332,9 @@ public class AdminPeopleController {
         if (avertissement != null) {
             redirect.addFlashAttribute("error", avertissement);
         }
-        return "redirect:/admin/moniteurs" + support.clubParam(club);
+        // On reste sur la fiche moniteur (cree ou mise a jour), pas sur la liste.
+        return "redirect:/admin/moniteurs/" + monitor.getId()
+                + (club.getId() == null ? "" : "?club=" + club.getId());
     }
 
     /**
@@ -381,19 +383,24 @@ public class AdminPeopleController {
     }
 
     @PostMapping("/moniteurs/{id}/invitation")
-    public String resendInvitation(@PathVariable Long id, RedirectAttributes redirect) {
+    public String resendInvitation(@PathVariable Long id,
+                                   @RequestParam(value = "club", required = false) Long clubId,
+                                   RedirectAttributes redirect) {
         monitorService.resendInvitation(id, currentUser.requireMonitor());
         redirect.addFlashAttribute("info", "Lien d'inscription renvoye.");
-        return "redirect:/admin/moniteurs";
+        return "redirect:/admin/moniteurs/" + id + (clubId == null ? "" : "?club=" + clubId);
     }
 
     @PostMapping("/moniteurs/{id}/actif")
     public String toggleMonitor(@PathVariable Long id,
                                 @RequestParam("actif") boolean enabled,
+                                @RequestParam(value = "club", required = false) Long clubId,
+                                jakarta.servlet.http.HttpServletRequest request,
                                 RedirectAttributes redirect) {
         monitorService.setEnabled(id, enabled);
         redirect.addFlashAttribute("info", enabled ? "Compte reactive." : "Compte desactive.");
-        return "redirect:/admin/moniteurs";
+        return fr.clubsportif.presences.web.Redirections.apresEnregistrement(request,
+                "/admin/moniteurs/" + id + (clubId == null ? "" : "?club=" + clubId));
     }
 
     @PostMapping("/moniteurs/{id}/supprimer")
@@ -577,9 +584,8 @@ public class AdminPeopleController {
                         "La fiche est enregistree, mais la photo a ete refusee : " + ex.getMessage());
             }
         }
-        // On revient sur le club de l'eleve : rester sur celui d'avant donnerait
-        // l'impression que l'enregistrement n'a rien fait.
-        return "redirect:/admin/eleves?club=" + student.getGroup().getClub().getId();
+        // On revient sur la fiche de l'eleve (cree ou mis a jour), pas la liste.
+        return "redirect:/admin/eleves/" + student.getId();
     }
 
     @PostMapping("/eleves/{id}/supprimer")
@@ -594,15 +600,20 @@ public class AdminPeopleController {
     }
 
     @PostMapping("/eleves/{id}/desactiver")
-    public String deactivateStudent(@PathVariable Long id, RedirectAttributes redirect) {
+    public String deactivateStudent(@PathVariable Long id,
+                                    jakarta.servlet.http.HttpServletRequest request,
+                                    RedirectAttributes redirect) {
         studentService.deactivate(id);
         redirect.addFlashAttribute("info",
                 "Eleve desactive : son historique est conserve, et « Reactiver » le remet tel quel.");
-        return "redirect:/admin/eleves?club=" + clubDeLEleve(id);
+        return fr.clubsportif.presences.web.Redirections.apresEnregistrement(request,
+                "/admin/eleves?club=" + clubDeLEleve(id));
     }
 
     @PostMapping("/eleves/{id}/reactiver")
-    public String reactivateStudent(@PathVariable Long id, RedirectAttributes redirect) {
+    public String reactivateStudent(@PathVariable Long id,
+                                    jakarta.servlet.http.HttpServletRequest request,
+                                    RedirectAttributes redirect) {
         try {
             Student student = studentService.reactivate(id);
             redirect.addFlashAttribute("info", student.getFullName()
@@ -610,7 +621,8 @@ public class AdminPeopleController {
         } catch (ResponseStatusException e) {
             redirect.addFlashAttribute("error", e.getReason());
         }
-        return "redirect:/admin/eleves?club=" + clubDeLEleve(id);
+        return fr.clubsportif.presences.web.Redirections.apresEnregistrement(request,
+                "/admin/eleves?club=" + clubDeLEleve(id));
     }
 
     /** Revenir sur le club de l'eleve, et non sur le premier club de la liste. */

@@ -92,6 +92,34 @@
         </a>
 
         <!--
+          Les stages et événements ponctuels. Visible de tout moniteur : la
+          création est réservée aux gérants, mais la feuille se tient sur le
+          tapis, par celui qui y est.
+        -->
+        <a class="icon-button" href="/stages" title="Stages et événements">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="16" rx="2"></rect>
+                <path d="M8 3v4M16 3v4M3 11h18"></path>
+                <path d="m12 14 1.2 2.4 2.6.4-1.9 1.8.4 2.6-2.3-1.2-2.3 1.2.4-2.6L8.2 16.8l2.6-.4Z"></path>
+            </svg>
+        </a>
+
+        <!--
+          Le dépôt du conseil d'administration, pour ses seuls membres. Le rôle
+          est indépendant des autres : ce n'est pas parce qu'on administre le
+          logiciel qu'on siège au conseil.
+        -->
+        <a class="icon-button" href="/ca" sec:authorize="hasAnyRole('BOARD','SYSADMIN')"
+           title="Dépôt du conseil d'administration">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H10l2 2.5h6.5A1.5 1.5 0 0 1 20 8v10a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18Z"></path>
+                <path d="M8 13h8M8 16.5h5"></path>
+            </svg>
+        </a>
+
+        <!--
           La documentation. Un livre ouvert, à côté de la cloche : la question
           « comment on fait, déjà ? » se pose pendant l'appel, pas devant une
           boîte mail où l'on chercherait un lien reçu un jour.

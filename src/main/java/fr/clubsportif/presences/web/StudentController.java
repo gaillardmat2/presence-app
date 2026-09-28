@@ -44,6 +44,7 @@ public class StudentController {
     private final ProfilePhotoService photoService;
     private final fr.clubsportif.presences.service.StudentExportService exportService;
     private final fr.clubsportif.presences.service.CotisationService cotisationService;
+    private final fr.clubsportif.presences.service.SharedPageVersionService pageVersions;
 
     public StudentController(StudentService studentService,
                              AttendanceService attendanceService,
@@ -53,7 +54,8 @@ public class StudentController {
                              AccountJournal journal,
                              ProfilePhotoService photoService,
                              fr.clubsportif.presences.service.StudentExportService exportService,
-                             fr.clubsportif.presences.service.CotisationService cotisationService) {
+                             fr.clubsportif.presences.service.CotisationService cotisationService,
+                             fr.clubsportif.presences.service.SharedPageVersionService pageVersions) {
         this.studentService = studentService;
         this.attendanceService = attendanceService;
         this.currentUser = currentUser;
@@ -63,6 +65,7 @@ public class StudentController {
         this.photoService = photoService;
         this.exportService = exportService;
         this.cotisationService = cotisationService;
+        this.pageVersions = pageVersions;
     }
 
     // ------------------------------------------------------------- exports
@@ -118,6 +121,8 @@ public class StudentController {
         model.addAttribute("mesGroupes", monitor.getMesGroupes());
         model.addAttribute("groupeCourant", group.getId());
         model.addAttribute("selecteurAction", "/eleves");
+        model.addAttribute("liveEmpreinte", pageVersions.elevesDuGroupe(group.getId()));
+        model.addAttribute("liveUrl", "/live/eleves?groupe=" + group.getId());
         return "eleves/liste";
     }
 
@@ -176,7 +181,8 @@ public class StudentController {
             redirect.addFlashAttribute("error", souci);
         }
         redirect.addFlashAttribute("info", student.getFullName() + " a ete ajoute au groupe.");
-        return "redirect:/eleves?groupe=" + group.getId();
+        // Apres creation, la fiche de l'eleve est la page logique du formulaire.
+        return "redirect:/eleves/" + student.getId();
     }
 
     @GetMapping("/{id}")
@@ -193,6 +199,8 @@ public class StudentController {
         model.addAttribute("peutReactiver",
                 !student.isActive() && guard.encadre(student.getGroup().getId()));
         grade(model, student, "/eleves/" + student.getId());
+        model.addAttribute("liveEmpreinte", pageVersions.ficheEleve(student.getId()));
+        model.addAttribute("liveUrl", "/live/eleves/" + student.getId());
         return "eleves/fiche";
     }
 

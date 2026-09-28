@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Stages')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+
+    <div class="page-head">
+        <div>
+            <h1>Stages et événements</h1>
+            <div class="subtitle">
+                Les séances hors calendrier de vos clubs : stage, passage de grades, démonstration.
+            </div>
+        </div>
+    </div>
+
+    <div class="table-wrap" data-recherche>
+        <th:block th:unless="${stages.isEmpty()}">
+            <div th:replace="~{fragments/layout :: recherche('stages')}"></div>
+        </th:block>
+        <table>
+            <thead>
+            <tr>
+                <th>Stage</th>
+                <th>Date</th>
+                <th>Club</th>
+                <th>Participants</th>
+                <th>Prix</th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="s : ${stages}" data-recherche-ligne th:attr="data-recherche-texte=${s.title}">
+                <td>
+                    <a th:href="@{/stages/{id}(id=${s.id})}" th:text="${s.title}">Stage</a>
+                    <div class="stat-note" th:if="${s.place != null}" th:text="${s.place}">Lieu</div>
+                </td>
+                <td th:text="${#temporals.format(s.eventDate, 'dd/MM/yyyy')}">01/01/2026</td>
+                <td th:text="${s.club.name}">Club</td>
+                <td th:text="${s.participants.size()}">0</td>
+                <td>
+                    <span th:if="${s.payant}" th:text="|${s.feeLabel} EUR|">15,00 EUR</span>
+                    <span th:unless="${s.payant}">Gratuit</span>
+                </td>
+                <td class="actions">
+                    <a class="btn btn-outline btn-sm" th:href="@{/stages/{id}(id=${s.id})}">Ouvrir la feuille</a>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+
+        <div class="empty" data-recherche-vide hidden>
+            Aucun stage ne correspond à cette recherche.
+        </div>
+    </div>
+
+    <div class="empty" th:if="${stages.isEmpty()}" style="margin-top: 14px">
+        Aucun stage pour l'instant. Un gérant du club en crée depuis Administration → Stages.
+    </div>
+
+    <p class="hint" style="margin-top: 12px">
+        Un stage se crée dans l'administration, par un gérant du club. Une fois créé, tout moniteur
+        du club en tient la feuille : présences, paiements, inscriptions de dernière minute.
+    </p>
+
+</main>
+
+<nav th:replace="~{fragments/layout :: bottomnav('')}"></nav>
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

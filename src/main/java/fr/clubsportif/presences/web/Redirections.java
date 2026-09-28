@@ -1,5 +1,9 @@
 package fr.clubsportif.presences.web;
 
+import jakarta.servlet.http.HttpServletRequest;
+
+import java.net.URI;
+
 /**
  * La regle de securite des parametres de retour, ecrite une seule fois.
  *
@@ -23,6 +27,12 @@ package fr.clubsportif.presences.web;
  * <p>Les deux-points sont refuses avec : ils ouvrent un schema
  * ({@code javascript:}, {@code data:}) et n'ont rien a faire au debut d'un
  * chemin interne.</p>
+ *
+ * <h2>Apres un enregistrement</h2>
+ * On revient sur la page qui contenait le formulaire : champ cache
+ * {@code retour} s'il est interne, sinon Referer s'il pointe vers l'application,
+ * sinon le repli fourni par le controleur (souvent la fiche qu'on vient
+ * d'editer).
  */
 public final class Redirections {
 
@@ -40,5 +50,58 @@ public final class Redirections {
     /** Le chemin s'il est interne, sinon le repli. */
     public static String interneOu(String cible, String repli) {
         return interne(cible) ? cible : repli;
+    }
+
+    /**
+     * Redirection Post-Redirect-Get vers la page d'origine du formulaire.
+     *
+     * @param request la requete POST
+     * @param repli   destination si ni {@code retour} ni Referer ne conviennent
+     * @return une chaine {@code redirect:...}
+     */
+    public static String apresEnregistrement(HttpServletRequest request, String repli) {
+        String cible = null;
+        if (request != null) {
+            cible = request.getParameter("retour");
+            if (!interne(cible)) {
+                cible = cheminReferer(request);
+            }
+        }
+        return "redirect:" + interneOu(cible, repli);
+    }
+
+    /**
+     * Chemin relatif tire du Referer, uniquement s'il reste dans l'application.
+     */
+    public static String cheminReferer(HttpServletRequest request) {
+        if (request == null) {
+            return null;
+        }
+        String referer = request.getHeader("Referer");
+        if (referer == null || referer.isBlank()) {
+            return null;
+        }
+        try {
+            URI uri = URI.create(referer);
+            String path = uri.getRawPath();
+            if (path == null || path.isBlank()) {
+                return null;
+            }
+            String contexte = request.getContextPath();
+            if (contexte != null && !contexte.isEmpty()) {
+                if (!path.startsWith(contexte)) {
+                    return null;
+                }
+                path = path.substring(contexte.length());
+                if (path.isEmpty()) {
+                    path = "/";
+                }
+            }
+            String query = uri.getRawQuery();
+            String cible = query == null || query.isBlank() ? path : path + "?" + query;
+            return interne(cible) ? cible : null;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 }

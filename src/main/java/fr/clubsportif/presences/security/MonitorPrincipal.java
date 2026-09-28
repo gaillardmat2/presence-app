@@ -32,6 +32,8 @@ public class MonitorPrincipal implements UserDetails {
     private final boolean groupResponsible;
     private final boolean enabled;
     private final boolean statsAllGroups;
+    /** Siege au conseil d'administration : ouvre le depot du CA, rien d'autre. */
+    private final boolean boardMember;
     /** Version de la photo de profil : sert de parametre d'URL, null si aucune photo. */
     private final Long photoVersion;
 
@@ -106,6 +108,7 @@ public class MonitorPrincipal implements UserDetails {
         this.groupResponsible = monitor.isGroupResponsible();
         this.enabled = monitor.isEnabled() && monitor.isRegistered();
         this.statsAllGroups = monitor.isStatsAllGroups();
+        this.boardMember = monitor.isBoardMember();
         this.photoVersion = monitor.getPhotoUpdatedAt() == null
                 ? null
                 : monitor.getPhotoUpdatedAt().toEpochMilli();
@@ -174,6 +177,12 @@ public class MonitorPrincipal implements UserDetails {
         }
         if (plusHaut != Role.MONITOR) {
             authorities.add(new SimpleGrantedAuthority(Role.MONITOR.authority()));
+        }
+        // Le conseil d'administration n'est pas un echelon de la hierarchie
+        // — on n'est pas « plus » qu'un gerant parce qu'on y siege — mais une
+        // autorite a part, qui n'ouvre que le depot.
+        if (boardMember || plusHaut == Role.SYSADMIN) {
+            authorities.add(new SimpleGrantedAuthority("ROLE_BOARD"));
         }
         return authorities;
     }
@@ -359,6 +368,10 @@ public class MonitorPrincipal implements UserDetails {
 
     public boolean isStatsAllGroups() {
         return statsAllGroups;
+    }
+
+    public boolean isBoardMember() {
+        return boardMember;
     }
 
     /**

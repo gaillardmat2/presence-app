@@ -387,6 +387,51 @@ public class MonitorService {
                 : "Vous n'etes plus administrateur systeme.");
     }
 
+    /**
+     * Accorde ou retire le siege au conseil d'administration.
+     *
+     * <p>Accorde par un gerant du club ou un administrateur systeme : le CA est
+     * l'affaire de l'ASBL, et son secretaire ne devrait pas avoir a demander a
+     * l'informaticien d'ouvrir le depot a un nouvel elu. Le role n'ouvre que le
+     * depot, et le depot ne montre que les clubs de la personne.</p>
+     */
+    @Transactional
+    public void setBoardMember(Long monitorId, boolean membre) {
+        Monitor monitor = requireManageable(monitorId);
+        if (monitor.isBoardMember() == membre) {
+            return;
+        }
+        monitor.setBoardMember(membre);
+        monitorRepository.save(monitor);
+        journal.recordAdmin(monitor, membre
+                ? "Vous siegez desormais au conseil d'administration : le depot du CA vous est ouvert."
+                : "Vous ne siegez plus au conseil d'administration.");
+    }
+
+    /** Les membres du conseil, pour l'ecran des administrateurs. */
+    @Transactional(readOnly = true)
+    public List<Monitor> membresDuCa() {
+        List<Monitor> membres = new ArrayList<>();
+        for (Monitor monitor : monitorRepository.findAllByOrderByLastNameAscFirstNameAsc()) {
+            if (monitor.isBoardMember() && !monitor.isArchive()) {
+                membres.add(monitor);
+            }
+        }
+        return membres;
+    }
+
+    /** Ceux qu'on peut encore y nommer : les comptes actifs qui n'y sont pas. */
+    @Transactional(readOnly = true)
+    public List<Monitor> nommablesCa() {
+        List<Monitor> nommables = new ArrayList<>();
+        for (Monitor monitor : monitorRepository.findAllByOrderByLastNameAscFirstNameAsc()) {
+            if (!monitor.isBoardMember() && monitor.isEnabled() && !monitor.isArchive()) {
+                nommables.add(monitor);
+            }
+        }
+        return nommables;
+    }
+
     /** Places d'administrateur systeme encore disponibles. */
     @Transactional(readOnly = true)
     public long sysadminSlotsLeft() {

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Journal d’activité')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{fragments/adminnav :: nav('journal')}"></nav>
+
+    <div class="page-head">
+        <div>
+            <div class="overline">Administrateur système</div>
+            <h1>Journal d'activité</h1>
+            <div class="subtitle">
+                Interactions et erreurs de l'application. Les interactions sans code HTTP
+                sont effacées chaque lundi ; les erreurs et les lignes portant un code HTTP
+                sont conservées. Fuseau&nbsp;: <span th:text="${fuseau}">Europe/Brussels</span>.
+            </div>
+        </div>
+        <div class="page-actions">
+            <a class="btn btn-accent" th:href="@{/admin/systeme/journal.csv}">Télécharger (CSV)</a>
+            <a class="btn btn-outline" th:href="@{/admin/systeme}">Retour aux paramètres</a>
+        </div>
+    </div>
+
+    <p class="hint" th:if="${logs.isEmpty()}">
+        Aucune entrée pour le moment. Les actions de la journée apparaîtront ici.
+    </p>
+
+    <div class="table-wrap" th:if="${!logs.isEmpty()}">
+        <table>
+            <thead>
+            <tr>
+                <th>Date</th>
+                <th>Nature</th>
+                <th>Code</th>
+                <th>Méthode</th>
+                <th>Chemin</th>
+                <th>Acteur</th>
+                <th>Message</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="l : ${logs}">
+                <td th:text="${#temporals.format(l.createdAt, 'dd/MM/yyyy HH:mm:ss')}">date</td>
+                <td>
+                    <span class="pill"
+                          th:classappend="${l.erreur} ? 'pill-warn' : 'pill-muted'"
+                          th:text="${l.kind.label}">Interaction</span>
+                </td>
+                <td class="num" th:text="${l.httpStatus != null ? l.httpStatus : '—'}">—</td>
+                <td th:text="${l.httpMethod} ?: '—'">GET</td>
+                <td th:text="${l.path} ?: '—'">/chemin</td>
+                <td>
+                    <span th:if="${l.actorId != null}">
+                        #<span th:text="${l.actorId}">1</span>
+                        <span th:if="${l.actorRole != null}"
+                              th:text="${' (' + l.actorRole + ')'}"> (SYSADMIN)</span>
+                    </span>
+                    <span th:if="${l.actorId == null}">—</span>
+                </td>
+                <td th:text="${l.message}">message</td>
+            </tr>
+            </tbody>
+        </table>
+        <p class="hint" style="margin-top: 10px"
+           th:if="${logs.size() >= limite}"
+           th:text="|Affichage des ${limite} entrées les plus récentes. Téléchargez le CSV pour un extrait plus large.|">
+            Limite
+        </p>
+    </div>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

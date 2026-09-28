@@ -1000,6 +1000,55 @@
           ce qui s'imprime est ce qui est affiché.
         </p>
 
+        <h3>Les stages, et le conseil d'administration</h3>
+        <p>
+          <strong>Un rôle qui n'est pas un échelon.</strong> Siéger au conseil d'administration ne se
+          déduit d'aucun autre rôle : le trésorier d'une ASBL n'encadre pas forcément un groupe, et
+          celui qui tient les sauvegardes ne siège pas forcément au conseil. <code>Role</code> reste
+          donc une hiérarchie à trois barreaux, et le CA est un drapeau à part
+          (<code>monitor.board_member</code>, <code>V44</code>) que <code>MonitorPrincipal</code>
+          traduit en autorité <code>ROLE_BOARD</code>. Il n'ouvre qu'une chose,
+          <code>/ca/**</code> ; le club, lui, se vérifie dans le service — un membre du CA voit le
+          dépôt des clubs dont il est membre, un sysadmin tous. Le rôle s'accorde par un gérant, pas
+          par l'administrateur système : un secrétaire d'ASBL n'a pas à téléphoner à l'informaticien
+          après chaque élection.
+        </p>
+        <p>
+          <strong>Le dépôt.</strong> <code>board_document</code> garde les octets en base, comme les
+          pièces justificatives : un lien vers un fichier posé sur l'ordinateur d'un administrateur
+          disparaît avec son mandat. La liste passe par une projection
+          (<code>BoardDocumentResume</code>) qui ne charge <em>pas</em> le contenu — sinon tout le
+          dépôt passerait en mémoire à chaque ouverture de la page. Les types acceptés sont une liste
+          fermée et la taille est plafonnée à 15 Mo : un dépôt qui accepte tout devient un hébergement
+          gratuit. Ce qu'un navigateur sait afficher part en <code>inline</code>, le reste en
+          <code>attachment</code> — proposer d'ouvrir un .docx dans un onglet donne un écran vide. Le
+          nom de fichier est nettoyé avant de repartir dans un en-tête HTTP, et la réponse porte
+          <code>no-store</code> : un PV n'a rien à faire dans le cache d'un poste partagé. La table est
+          <strong>hors sauvegarde</strong>, pour la raison qui exclut déjà <code>cash_document</code>.
+        </p>
+        <p>
+          <strong>Les stages.</strong> <code>club_event</code> appartient au club et non à un groupe,
+          puisqu'il en réunit plusieurs — et parfois des gens de l'extérieur. Un
+          <code>club_event_participant</code> porte donc <em>soit</em> un élève, <em>soit</em> un nom
+          libre, ce qu'une contrainte <code>check</code> impose ; créer une fiche d'élève pour un
+          visiteur d'un jour encombrerait les appels de gens qu'on ne reverra pas. Le prix vit sur
+          l'événement, le montant dû sur le participant (nul = le tarif du stage), ce qui permet un
+          tarif réduit sans toucher au tarif affiché.
+        </p>
+        <p>
+          <strong>Créer et tenir ne demandent pas les mêmes droits</strong>, à la demande du club :
+          créer, fixer le prix, supprimer et reporter au livre engagent le club et vivent sous
+          <code>/admin/stages</code> ; tenir la feuille — cocher les présents, encaisser, inscrire
+          quelqu'un le jour même — est ouvert à tout moniteur du club sous <code>/stages</code>
+          (<code>exigerAccesTenue</code> : appartenir au club ; <code>exigerAccesGestion</code> :
+          <code>requireClubAccess</code>). C'est celui qui est sur le tapis qui fait l'appel, et il n'a
+          pas à être gérant pour cela. Le report au livre écrit <strong>une</strong> recette en
+          « Autres recettes » — vingt lignes de quinze euros rendraient le livre illisible — et la
+          suppression d'un stage déjà reporté est refusée, faute de quoi le livre garderait une recette
+          sans origine. <code>ClubService.deleteClub</code> gagne deux contrôles, les deux nouvelles
+          tables tenant le club par une clé étrangère sans cascade.
+        </p>
+
         <h3>Le registre du club</h3>
         <p>
           L'écran <code>/admin/registre</code> et son classeur sortent du même
@@ -3650,6 +3699,10 @@ mvn spring-boot:run
           <div>
             <h4>On cherche une personne par son nom</h4>
             <p>La première version de la recherche lisait toute la ligne. Sur une liste d'élèves, c'était du bruit : « 04 » ramenait les téléphones, « mardi » le groupe, « complètes » l'état des coordonnées. Le club a demandé que les listes de personnes et d'entités nommées ne cherchent que sur le nom. Plutôt qu'un second mécanisme, chaque ligne concernée porte <code>data-recherche-texte</code> et le script le préfère au texte visible ; une ligne sans lui reste en plein texte, ce qui garde la comptabilité et le programme technique tels quels, où l'on cherche bien un libellé ou une technique.</p>
+          </div>
+          <div>
+            <h4>Un stage n'est pas une séance, un PV n'est pas une pièce comptable</h4>
+            <p>Deux besoins que l'application ne couvrait pas : la journée hors calendrier, qui réunit plusieurs groupes et des visiteurs, et les documents de l'ASBL, qui vivaient dans la boîte mail du secrétaire. Le premier devient un objet du club avec sa propre liste de participants — élèves ou noms libres — tenue par n'importe quel moniteur une fois le stage créé par un gérant. Le second devient un dépôt réservé à un rôle nouveau, celui de membre du conseil, volontairement indépendant des droits informatiques.</p>
           </div>
           <div>
             <h4>Le registre du club, groupe par groupe</h4>

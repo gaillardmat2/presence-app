@@ -143,6 +143,14 @@ public class BackupService {
             "cours_seance",
             "cours_ligne",
             "cours_coherence",
+            // Les stages et leurs participants. Apres club, student et monitor,
+            // qu'ils referencent. Le DEPOT DU CA n'y est pas, et c'est la meme
+            // limite assumee que pour les pieces justificatives : une sauvegarde
+            // est un JSON stocke dans la meme base, et y verser les documents la
+            // ferait grossir de leur poids a chaque prise. Voir
+            // outils/verif-sauvegarde.py, ou l'exclusion est ecrite.
+            "club_event",
+            "club_event_participant",
             "system_setting");
 
     /** Sauvegardes conservees. Au-dela, les plus anciennes sont effacees. */

@@ -46,15 +46,18 @@ public class SurveyController {
     private final SurveyExportService export;
     private final ClubService clubService;
     private final CurrentUser currentUser;
+    private final fr.clubsportif.presences.service.SharedPageVersionService pageVersions;
 
     public SurveyController(SurveyService sondages,
                             SurveyExportService export,
                             ClubService clubService,
-                            CurrentUser currentUser) {
+                            CurrentUser currentUser,
+                            fr.clubsportif.presences.service.SharedPageVersionService pageVersions) {
         this.sondages = sondages;
         this.export = export;
         this.clubService = clubService;
         this.currentUser = currentUser;
+        this.pageVersions = pageVersions;
     }
 
     // ----------------------------------------------------------------- liste
@@ -183,6 +186,8 @@ public class SurveyController {
         model.addAttribute("lienPublic", sondage.getPublicToken() == null
                 ? null : base + "/s/" + sondage.getPublicToken());
         model.addAttribute("lienInterne", base + "/repondre/" + sondage.getId());
+        model.addAttribute("liveEmpreinte", pageVersions.sondage(id));
+        model.addAttribute("liveUrl", "/live/sondages/" + id);
         return "sondages/questions";
     }
 
@@ -321,6 +326,8 @@ public class SurveyController {
         contexte(model, resultats.getSondage().getClub(), clubsVisibles());
         model.addAttribute("sondage", resultats.getSondage());
         model.addAttribute("resultats", resultats);
+        model.addAttribute("liveEmpreinte", pageVersions.sondage(id));
+        model.addAttribute("liveUrl", "/live/sondages/" + id);
         return "sondages/resultats";
     }
 

@@ -86,6 +86,16 @@ public class Monitor {
     private boolean sysadmin = false;
 
     /**
+     * Membre du conseil d'administration de l'ASBL.
+     *
+     * <p>Independant des autres roles, et volontairement : le tresorier n'encadre
+     * pas forcement un groupe, et celui qui tient les sauvegardes ne siege pas
+     * forcement au conseil. Ce drapeau n'ouvre qu'une chose, le depot du CA.</p>
+     */
+    @Column(name = "board_member", nullable = false)
+    private boolean boardMember = false;
+
+    /**
      * La personne derriere le compte. L'identite vit la : une personne peut
      * etre monitrice ici et eleve ailleurs, et n'a pas a exister deux fois.
      *

@@ -497,13 +497,23 @@ public class SurveyService {
     }
 
     /**
+     * Resultat d'une tentative de reponse : creee, ou deja prise en compte.
+     *
+     * <p>{@code dejaPrise} est vrai quand un second envoi (double-clic, retour
+     * arriere) retrouve une participation deja enregistree. Ce n'est pas une
+     * erreur metier : la premiere reponse compte, la seconde est un no-op.</p>
+     */
+    public record ResultatReponse(SurveyResponse reponse, boolean dejaPrise) {
+    }
+
+    /**
      * Enregistre une reponse complete.
      *
      * @param valeurs par identifiant de question, les valeurs saisies
      * @param auteur  la personne connectee, ou null pour une reponse publique
      */
     @Transactional
-    public SurveyResponse repondre(Survey sondage, Map<Long, List<String>> valeurs, Monitor auteur) {
+    public ResultatReponse repondre(Survey sondage, Map<Long, List<String>> valeurs, Monitor auteur) {
         if (!sondage.isOuvertMaintenant()) {
             throw new IllegalArgumentException("Ce sondage n'accepte pas de réponse.");
         }
@@ -513,11 +523,22 @@ public class SurveyService {
                         "Ce sondage est réservé aux personnes connectées");
             }
             if (aDejaRepondu(sondage.getId(), auteur.getId())) {
-                throw new IllegalArgumentException("Vous avez déjà répondu à ce sondage.");
+                return new ResultatReponse(null, true);
             }
         }
 
         List<SurveyQuestion> liste = questions.findBySurveyIdOrderByPositionAsc(sondage.getId());
+
+        // Valider d'abord : une faute de saisie ne doit pas poser de
+        // participation (sinon la personne ne pourrait plus reessayer).
+        Map<Long, String> retenues = new LinkedHashMap<>();
+        for (SurveyQuestion question : liste) {
+            List<String> brutes = valeurs.getOrDefault(question.getId(), List.of());
+            String valeur = valider(question, brutes);
+            if (valeur != null) {
+                retenues.put(question.getId(), valeur);
+            }
+        }
 
         SurveyResponse reponse = new SurveyResponse();
         reponse.setSurvey(sondage);
@@ -528,8 +549,7 @@ public class SurveyService {
         responses.save(reponse);
 
         for (SurveyQuestion question : liste) {
-            List<String> brutes = valeurs.getOrDefault(question.getId(), List.of());
-            String valeur = valider(question, brutes);
+            String valeur = retenues.get(question.getId());
             if (valeur == null) {
                 continue;
             }
@@ -540,14 +560,17 @@ public class SurveyService {
             answers.save(reponseQuestion);
         }
 
-        // La participation, separee de la reponse. Elle empeche la seconde
-        // reponse et permet la relance, sans jamais dire qui a repondu quoi.
+        // La participation en dernier : sa cle primaire bloque le second POST
+        // concurrent. Si elle echoue, toute la transaction (reponse comprise)
+        // est annulee — le controleur traite alors le cas comme « deja repondu ».
+        // Ne pas l'attraper ici : Spring marquerait la transaction en echec
+        // et le return « dejaPrise » exploserait au commit.
         if (sondage.getAudience() == SurveyAudience.CONNECTES && auteur != null) {
             participations.save(new SurveyParticipation(sondage.getId(), auteur.getId()));
         }
 
         prevenirLAuteur(sondage, auteur);
-        return reponse;
+        return new ResultatReponse(reponse, false);
     }
 
     /**
@@ -664,8 +687,17 @@ public class SurveyService {
 
     // ------------------------------------------------------------- resultats
 
+    /**
+     * Palette des tranches de graphique. Ordre fixe pour qu'une meme proposition
+     * garde la meme teinte d'une vue a l'autre (tableau, barres, camembert).
+     */
+    private static final String[] COULEURS_GRAPHIQUE = {
+            "#c3f53c", "#4aa8ff", "#ffb020", "#ff5d47",
+            "#7fa83a", "#b18cff", "#56d4c8", "#ff8b7a"
+    };
+
     /** Une valeur et le nombre de fois qu'elle a ete donnee. */
-    public record Compte(String valeur, long combien, int pourcent) {
+    public record Compte(String valeur, long combien, int pourcent, String couleur) {
 
         public String getValeur() {
             return valeur;
@@ -677,6 +709,10 @@ public class SurveyService {
 
         public int getPourcent() {
             return pourcent;
+        }
+
+        public String getCouleur() {
+            return couleur;
         }
     }
 
@@ -704,6 +740,41 @@ public class SurveyService {
 
         public boolean isComptable() {
             return question.getType().isComptable();
+        }
+
+        /**
+         * Style CSS {@code conic-gradient} du camembert, ou chaine vide si
+         * la question n'est pas comptable.
+         */
+        public String getCamembertStyle() {
+            if (!isComptable() || comptes.isEmpty()) {
+                return "";
+            }
+            long total = 0;
+            for (Compte compte : comptes) {
+                total += compte.combien();
+            }
+            if (total == 0) {
+                return "conic-gradient(#1d242e 0 100%)";
+            }
+            StringBuilder css = new StringBuilder("conic-gradient(");
+            double debut = 0;
+            for (int i = 0; i < comptes.size(); i++) {
+                Compte compte = comptes.get(i);
+                double fin = debut + (compte.combien() * 100.0 / total);
+                if (i > 0) {
+                    css.append(", ");
+                }
+                css.append(compte.couleur()).append(' ')
+                        .append(formatPourcent(debut)).append("% ")
+                        .append(formatPourcent(fin)).append('%');
+                debut = fin;
+            }
+            return css.append(')').toString();
+        }
+
+        private static String formatPourcent(double valeur) {
+            return String.format(java.util.Locale.ROOT, "%.2f", valeur);
         }
     }
 
@@ -806,9 +877,12 @@ public class SurveyService {
                 tally.merge(valeur, 1L, Long::sum);
             }
             long donnees = valeurs.size();
+            int rang = 0;
             for (Map.Entry<String, Long> ligne : tally.entrySet()) {
                 int pourcent = donnees == 0 ? 0 : (int) Math.round(ligne.getValue() * 100.0 / donnees);
-                comptes.add(new Compte(ligne.getKey(), ligne.getValue(), pourcent));
+                String couleur = COULEURS_GRAPHIQUE[rang % COULEURS_GRAPHIQUE.length];
+                comptes.add(new Compte(ligne.getKey(), ligne.getValue(), pourcent, couleur));
+                rang++;
             }
         } else {
             textes.addAll(valeurs);

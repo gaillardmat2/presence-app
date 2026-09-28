@@ -146,7 +146,41 @@ public class AdminSettingsController {
                 guard.isSysadmin() ? monitorService.nommablesSysadmin() : java.util.List.of());
         model.addAttribute("sysadminLimit", MonitorService.SYSADMIN_LIMIT);
         model.addAttribute("sysadminSlotsLeft", monitorService.sysadminSlotsLeft());
+
+        // Le conseil d'administration de l'ASBL. Ni un echelon de plus dans la
+        // hierarchie, ni une liste de gerants : un role a part, qui n'ouvre que
+        // le depot du CA. Il se donne par un gerant du club, sans passer par
+        // l'administrateur systeme — le secretaire d'une ASBL n'a pas a
+        // telephoner a l'informaticien apres chaque election.
+        model.addAttribute("membresCa", monitorService.membresDuCa());
+        model.addAttribute("nommablesCa", monitorService.nommablesCa());
         return "admin/administrateurs";
+    }
+
+    @PostMapping("/administrateurs/conseil")
+    public String nommerAuConseil(@RequestParam("monitorId") Long monitorId,
+                                  @RequestParam(value = "club", required = false) Long clubId,
+                                  RedirectAttributes redirect) {
+        try {
+            monitorService.setBoardMember(monitorId, true);
+            redirect.addFlashAttribute("info", "Siege au conseil accorde : le depot du CA lui est ouvert.");
+        } catch (org.springframework.web.server.ResponseStatusException e) {
+            redirect.addFlashAttribute("error", e.getReason());
+        }
+        return "redirect:/admin/administrateurs" + (clubId == null ? "" : "?club=" + clubId);
+    }
+
+    @PostMapping("/administrateurs/conseil/{id}/retirer")
+    public String retirerDuConseil(@PathVariable Long id,
+                                   @RequestParam(value = "club", required = false) Long clubId,
+                                   RedirectAttributes redirect) {
+        try {
+            monitorService.setBoardMember(id, false);
+            redirect.addFlashAttribute("info", "Siege au conseil retire.");
+        } catch (org.springframework.web.server.ResponseStatusException e) {
+            redirect.addFlashAttribute("error", e.getReason());
+        }
+        return "redirect:/admin/administrateurs" + (clubId == null ? "" : "?club=" + clubId);
     }
 
     /**

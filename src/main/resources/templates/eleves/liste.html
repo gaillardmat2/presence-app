@@ -6,7 +6,9 @@
 <header th:replace="~{fragments/layout :: topbar}"></header>
 <div th:replace="~{fragments/layout :: flash}"></div>
 
-<main class="container">
+<main class="container"
+      th:attr="data-live-url=${liveUrl}, data-live-empreinte=${liveEmpreinte}"
+      data-live-auto="oui">
 
     <div th:replace="~{fragments/groupes :: selecteur}"></div>
 

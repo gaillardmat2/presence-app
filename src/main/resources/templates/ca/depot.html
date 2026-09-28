@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Dépôt du CA')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${club.name}">Club</div>
+            <h1>Dépôt du conseil d'administration</h1>
+            <div class="subtitle">
+                Réservé aux membres du CA. Les documents restent dans l'application, pas sur
+                l'ordinateur de celui qui les a déposés.
+            </div>
+        </div>
+    </div>
+
+    <!-- Un membre du CA de deux ASBL passe de l'une à l'autre ici. -->
+    <form method="get" th:action="@{/ca}" th:if="${plusieursClubs}" style="margin-bottom: 16px">
+        <div class="field" style="max-width: 320px; margin: 0">
+            <label for="club-picker">Club</label>
+            <select id="club-picker" name="club" onchange="this.form.submit()">
+                <option th:each="c : ${clubs}" th:value="${c.id}" th:text="${c.name}"
+                        th:selected="${c.id == club.id}">Club</option>
+            </select>
+        </div>
+    </form>
+
+    <div class="card section">
+        <div class="card-head">Déposer un document</div>
+        <div class="card-body">
+            <form method="post" th:action="@{/ca/documents}" enctype="multipart/form-data" class="form-grid">
+                <input type="hidden" name="club" th:value="${club.id}">
+                <div class="field">
+                    <label for="titre">Titre</label>
+                    <input type="text" id="titre" name="titre" maxlength="200" required
+                           placeholder="PV du conseil du 12 juin 2026">
+                </div>
+                <div class="field">
+                    <label for="categorie">Catégorie</label>
+                    <select id="categorie" name="categorie">
+                        <option th:each="c : ${categories}" th:value="${c.name()}" th:text="${c.label}">PV</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="date">Date du document</label>
+                    <input type="date" id="date" name="date">
+                </div>
+                <div class="field">
+                    <label for="fichier">Fichier</label>
+                    <input type="file" id="fichier" name="fichier" required>
+                    <span class="hint" th:text="|PDF, Word, Excel, PowerPoint, OpenDocument, image ou texte · ${tailleMax} Mo au maximum|">
+                        Formats acceptés
+                    </span>
+                </div>
+                <div class="field" style="grid-column: 1 / -1">
+                    <label for="notes">Note (facultatif)</label>
+                    <input type="text" id="notes" name="notes" maxlength="500"
+                           placeholder="Approuvé à l'unanimité, à relire avant l'AG">
+                </div>
+                <div class="form-actions" style="grid-column: 1 / -1">
+                    <button class="btn btn-accent" type="submit">Déposer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="table-wrap" data-recherche>
+        <th:block th:unless="${documents.isEmpty()}">
+            <div th:replace="~{fragments/layout :: recherche('ca')}"></div>
+        </th:block>
+        <table>
+            <thead>
+            <tr>
+                <th>Document</th>
+                <th>Catégorie</th>
+                <th>Date</th>
+                <th>Déposé</th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="d : ${documents}" data-recherche-ligne th:attr="data-recherche-texte=${d.title}">
+                <td>
+                    <a th:href="@{/ca/documents/{id}(id=${d.id})}"
+                       th:target="${d.lisibleEnLigne} ? '_blank' : null" th:text="${d.title}">Titre</a>
+                    <div class="stat-note">
+                        <span th:text="${d.fileName}">fichier.pdf</span>
+                        <span th:text="| · ${d.tailleLabel}|"></span>
+                        <span th:unless="${d.lisibleEnLigne}"> · se télécharge</span>
+                    </div>
+                    <div class="stat-note" th:if="${d.notes != null}" th:text="${d.notes}">Note</div>
+                </td>
+                <td th:text="${d.category.label}">PV</td>
+                <td th:text="${d.docDate != null} ? ${#temporals.format(d.docDate, 'dd/MM/yyyy')} : '—'">—</td>
+                <td>
+                    <div th:text="${#temporals.format(d.uploadedAt, 'dd/MM/yyyy')}">01/01/2026</div>
+                    <div class="stat-note" th:if="${d.uploadedBy != null}"
+                         th:text="${d.uploadedBy.fullName}">Nom</div>
+                </td>
+                <td class="actions">
+                    <a class="btn btn-outline btn-sm" th:href="@{/ca/documents/{id}(id=${d.id})}"
+                       th:text="${d.lisibleEnLigne} ? 'Ouvrir' : 'Télécharger'">Ouvrir</a>
+                    <form method="post" th:action="@{/ca/documents/{id}/supprimer(id=${d.id})}" class="inline"
+                          data-confirmer="Supprimer définitivement ce document du dépôt ?">
+                        <input type="hidden" name="club" th:value="${club.id}">
+                        <button class="btn btn-danger-outline btn-sm" type="submit">Supprimer</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+
+        <div class="empty" data-recherche-vide hidden>
+            Aucun document ne correspond à cette recherche.
+        </div>
+    </div>
+
+    <div class="empty" th:if="${documents.isEmpty()}" style="margin-top: 14px">
+        Le dépôt est vide. Le premier document se dépose ci-dessus.
+    </div>
+
+    <p class="hint" style="margin-top: 12px">
+        Les PDF, les images et les fichiers texte s'ouvrent directement dans le navigateur.
+        Word, Excel et les autres se téléchargent : un navigateur ne sait pas les afficher.
+    </p>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

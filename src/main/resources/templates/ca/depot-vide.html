@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Dépôt du CA')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <div class="page-head">
+        <div>
+            <h1>Dépôt du conseil d'administration</h1>
+        </div>
+    </div>
+
+    <div class="empty">
+        Vous siégez au conseil, mais votre compte n'est rattaché à aucun club :
+        le dépôt suit les clubs dont vous êtes membre.<br>
+        Demandez à un gérant de vous rattacher au club concerné.
+    </div>
+</main>
+
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+</body>
+</html>

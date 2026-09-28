@@ -1233,6 +1233,95 @@
 
     surveillerActivite();
 
+    // ------------------------------------------ ecrans partages (auto)
+    //
+    // Listes eleves, fiches, resultats de sondage : pas de saisie locale a
+    // proteger, donc un rechargement automatique quand l'empreinte change.
+    // Une seule fois par cycle de page — pas de boucle : apres reload, la
+    // nouvelle empreinte devient la reference.
+
+    function surveillerPagesPartagees() {
+        var page = document.querySelector('[data-live-url][data-live-empreinte]');
+        if (!page) {
+            return;
+        }
+        var url = page.getAttribute('data-live-url');
+        var empreinte = page.getAttribute('data-live-empreinte') || '';
+        var auto = page.getAttribute('data-live-auto') === 'oui';
+        if (!url || !empreinte) {
+            return;
+        }
+        var enCours = false;
+
+        function verifier() {
+            if (enCours || document.hidden || !navigator.onLine) {
+                return;
+            }
+            window.fetch(url, { headers: { 'Accept': 'application/json' } })
+                .then(function (reponse) {
+                    return reponse.ok ? reponse.json() : null;
+                })
+                .then(function (donnees) {
+                    if (!donnees || donnees.empreinte === empreinte) {
+                        return;
+                    }
+                    enCours = true;
+                    if (auto) {
+                        window.location.reload();
+                    }
+                })
+                .catch(function () {
+                    // Reseau absent : on retentera.
+                });
+        }
+
+        window.setInterval(verifier, INTERVALLE_ACTIVITE);
+        document.addEventListener('visibilitychange', function () {
+            if (!document.hidden) {
+                verifier();
+            }
+        });
+    }
+
+    surveillerPagesPartagees();
+
+    // ------------------------------------------ anti double envoi
+    //
+    // Un double-clic (ou Entree repete) sur un bouton d'enregistrement envoie
+    // deux POST. Le second cree parfois une seconde ligne — surtout sur les
+    // sondages. Des le premier submit reel (pas une confirmation interceptee),
+    // on bloque le formulaire et ses boutons.
+
+    function equiperAntiDoubleEnvoi() {
+        document.querySelectorAll('form').forEach(function (formulaire) {
+            if (formulaire.getAttribute('method')
+                    && formulaire.getAttribute('method').toLowerCase() !== 'post') {
+                return;
+            }
+            // Les selecteurs qui changent de filtre ne sont pas des creations.
+            if (formulaire.querySelector('select[onchange*="submit"]')
+                    && !formulaire.querySelector('button[type=submit], input[type=submit]')) {
+                return;
+            }
+            formulaire.addEventListener('submit', function (evenement) {
+                if (evenement.defaultPrevented) {
+                    return;
+                }
+                if (formulaire.dataset.envoi === '1') {
+                    evenement.preventDefault();
+                    return;
+                }
+                formulaire.dataset.envoi = '1';
+                formulaire.querySelectorAll('button[type=submit], input[type=submit]').forEach(
+                    function (bouton) {
+                        bouton.disabled = true;
+                    });
+            });
+        });
+    }
+
+    equiperAntiDoubleEnvoi();
+
     // -------------------------------------- bascule de module et saisie en cours
     //
     // Le bouton de bascule de l'en-tête est une navigation : il emporte ce qui
@@ -1446,5 +1535,31 @@
     }
 
     equiperLecturePiece();
+
+    // ------------------------------------------------------ sondages resultats
+    //
+    // Tableau / barres / camembert : un selecteur unique bascule toutes les
+    // questions comptables. Les reponses libres restent en liste (pas de
+    // data-vue sur elles). Sans ce script, la vue « barres » reste visible —
+    // c'est aussi la valeur par defaut du select.
+
+    function equiperVuesSondage() {
+        document.querySelectorAll('[data-sondage-vue]').forEach(function (bloc) {
+            var choix = bloc.querySelector('[data-sondage-vue-choix]');
+            if (!choix) {
+                return;
+            }
+            function appliquer() {
+                var vue = choix.value;
+                document.querySelectorAll('.sondage-vue[data-vue]').forEach(function (panneau) {
+                    panneau.hidden = panneau.getAttribute('data-vue') !== vue;
+                });
+            }
+            choix.addEventListener('change', appliquer);
+            appliquer();
+        });
+    }
+
+    equiperVuesSondage();
 
 })();

@@ -82,6 +82,61 @@
       Les administrateurs système ne dépendent d'aucun club : ils administrent
       tout. Leur nombre est plafonné, d'où le compteur de places restantes.
     -->
+    <!--
+      Le conseil d'administration de l'ASBL. Visible de tout gérant : ce n'est
+      pas un droit informatique mais un mandat, et c'est le club qui l'accorde.
+    -->
+    <div class="card section">
+        <div class="card-head">Conseil d'administration</div>
+        <div class="card-body">
+
+            <p class="hint" style="margin: 0 0 14px">
+                Ce rôle est indépendant des autres : siéger au conseil n'est pas administrer le
+                logiciel, et l'inverse non plus. Il ouvre une seule chose, le
+                <a href="/ca">dépôt du CA</a> — PV, statuts, budgets, courriers — pour les clubs
+                dont la personne est membre.
+            </p>
+
+            <div class="roster">
+                <div class="roster-row" th:each="m : ${membresCa}">
+                    <span class="roster-avatar">
+                        <img th:if="${m.hasPhoto()}"
+                             th:src="@{/photos/moniteur/{id}(id=${m.id}, v=${m.photoVersion})}"
+                             th:alt="${m.fullName}">
+                        <span th:unless="${m.hasPhoto()}" th:text="${m.initials}">CA</span>
+                    </span>
+                    <div class="roster-main">
+                        <span class="roster-name" th:text="${m.fullName}">Nom</span>
+                        <span class="roster-note" th:text="${m.email}">e-mail</span>
+                    </div>
+                    <form method="post" class="inline"
+                          th:action="@{/admin/administrateurs/conseil/{id}/retirer(id=${m.id})}"
+                          data-confirmer="Retirer cette personne du conseil ? Elle n'aura plus accès au dépôt du CA.">
+                        <input type="hidden" name="club" th:value="${club.id}">
+                        <button class="btn btn-danger-outline btn-sm" type="submit">Retirer</button>
+                    </form>
+                </div>
+                <div class="empty" th:if="${membresCa.isEmpty()}">
+                    Personne ne siège au conseil pour l'instant.
+                </div>
+            </div>
+
+            <form method="post" th:action="@{/admin/administrateurs/conseil}" style="margin-top: 16px"
+                  th:unless="${nommablesCa.isEmpty()}">
+                <input type="hidden" name="club" th:value="${club.id}">
+                <div class="field" style="max-width: 420px">
+                    <label for="caId">Ajouter au conseil</label>
+                    <select id="caId" name="monitorId" required>
+                        <option th:each="m : ${nommablesCa}" th:value="${m.id}"
+                                th:text="${m.nameWithClubs}">Prénom Nom — Club</option>
+                    </select>
+                </div>
+                <button class="btn btn-accent" type="submit">Ajouter</button>
+            </form>
+
+        </div>
+    </div>
+
     <div class="card section" sec:authorize="hasRole('SYSADMIN')">
         <div class="card-head">Administrateurs système</div>
         <div class="card-body">

@@ -31,6 +31,8 @@ public class ClubService {
     private final fr.clubsportif.presences.repository.OpeningBalanceRepository openingBalanceRepository;
     private final fr.clubsportif.presences.repository.CoursAttaqueRepository coursAttaqueRepository;
     private final fr.clubsportif.presences.repository.CoursSeanceRepository coursSeanceRepository;
+    private final fr.clubsportif.presences.repository.ClubEventRepository clubEventRepository;
+    private final fr.clubsportif.presences.repository.BoardDocumentRepository boardDocumentRepository;
     private final AccessGuard guard;
 
     public ClubService(ClubRepository clubRepository,
@@ -44,6 +46,8 @@ public class ClubService {
                        fr.clubsportif.presences.repository.OpeningBalanceRepository openingBalanceRepository,
                        fr.clubsportif.presences.repository.CoursAttaqueRepository coursAttaqueRepository,
                        fr.clubsportif.presences.repository.CoursSeanceRepository coursSeanceRepository,
+                       fr.clubsportif.presences.repository.ClubEventRepository clubEventRepository,
+                       fr.clubsportif.presences.repository.BoardDocumentRepository boardDocumentRepository,
                        AccessGuard guard) {
         this.clubRepository = clubRepository;
         this.groupRepository = groupRepository;
@@ -56,6 +60,8 @@ public class ClubService {
         this.openingBalanceRepository = openingBalanceRepository;
         this.coursAttaqueRepository = coursAttaqueRepository;
         this.coursSeanceRepository = coursSeanceRepository;
+        this.clubEventRepository = clubEventRepository;
+        this.boardDocumentRepository = boardDocumentRepository;
         this.guard = guard;
     }
 
@@ -132,6 +138,18 @@ public class ClubService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Ce club a un programme technique (module Cours). "
                             + "Supprimez-le d'abord ou desactivez le club.");
+        }
+        // Les stages et le depot du CA tiennent au club par leur cle etrangere,
+        // sans cascade : sans ces deux controles, la suppression repartait en
+        // violation de cle etrangere, avec un message de PostgreSQL brut.
+        if (clubEventRepository.countByClub_Id(club.getId()) > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Ce club a des stages. Supprimez-les d'abord ou desactivez le club.");
+        }
+        if (boardDocumentRepository.countByClub_Id(club.getId()) > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Ce club a un depot du conseil d'administration. "
+                            + "Videz-le d'abord ou desactivez le club.");
         }
         clubRepository.delete(club);
     }

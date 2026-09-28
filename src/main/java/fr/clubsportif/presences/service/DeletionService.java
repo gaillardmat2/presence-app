@@ -342,6 +342,11 @@ public class DeletionService {
                 // relit pour savoir ce que la remise a zero efface.
                 "delete from belt_change",
                 "delete from cotisation_payee",
+                // Les stages et le depot du CA : ils tiennent au club, et le
+                // club part plus bas. Les participants avant les stages.
+                "delete from club_event_participant",
+                "delete from club_event",
+                "delete from board_document",
                 "delete from student",
                 // Avant club_membership : la cascade de V28 suffirait, mais
                 // c'est cette liste qu'on relit pour savoir ce que la remise a

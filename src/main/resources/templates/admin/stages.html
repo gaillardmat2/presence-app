@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Stages')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{fragments/adminnav :: nav('stages')}"></nav>
+    <form th:replace="~{fragments/adminnav :: clubpicker('/admin/stages')}"></form>
+
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${club.name}">Club</div>
+            <h1>Stages et événements</h1>
+            <div class="subtitle">
+                Séances hors calendrier : stage, passage de grades, démonstration. Une fois créées,
+                elles se tiennent par n'importe quel moniteur du club.
+            </div>
+        </div>
+    </div>
+
+    <div class="card section">
+        <div class="card-head">Créer un stage</div>
+        <div class="card-body">
+            <form method="post" th:action="@{/admin/stages}" class="form-grid">
+                <input type="hidden" name="club" th:value="${club.id}">
+                <div class="field">
+                    <label for="titre">Nom</label>
+                    <input type="text" id="titre" name="titre" maxlength="160" required
+                           placeholder="Stage de printemps">
+                </div>
+                <div class="field">
+                    <label for="date">Date</label>
+                    <input type="date" id="date" name="date" required>
+                </div>
+                <div class="field">
+                    <label for="lieu">Lieu</label>
+                    <input type="text" id="lieu" name="lieu" maxlength="160" placeholder="Dojo de Ciney">
+                </div>
+                <div class="field">
+                    <label for="prix">Participation par personne</label>
+                    <input type="text" id="prix" name="prix" inputmode="decimal" placeholder="15,00">
+                    <span class="hint">Vide ou zéro : stage gratuit.</span>
+                </div>
+                <div class="field" style="grid-column: 1 / -1">
+                    <label for="notes">Notes</label>
+                    <input type="text" id="notes" name="notes" maxlength="1000"
+                           placeholder="Kimono et carnet ; repas de midi prévu">
+                </div>
+                <div class="form-actions" style="grid-column: 1 / -1">
+                    <button class="btn btn-accent" type="submit">Créer le stage</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="table-wrap" data-recherche>
+        <th:block th:unless="${stages.isEmpty()}">
+            <div th:replace="~{fragments/layout :: recherche('admin-stages')}"></div>
+        </th:block>
+        <table>
+            <thead>
+            <tr>
+                <th>Stage</th>
+                <th>Date</th>
+                <th>Participants</th>
+                <th>Prix</th>
+                <th>Recette</th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="s : ${stages}" data-recherche-ligne th:attr="data-recherche-texte=${s.title}">
+                <td>
+                    <a th:href="@{/stages/{id}(id=${s.id})}" th:text="${s.title}">Stage</a>
+                    <div class="stat-note" th:if="${s.place != null}" th:text="${s.place}">Lieu</div>
+                </td>
+                <td>
+                    <div th:text="${#temporals.format(s.eventDate, 'dd/MM/yyyy')}">01/01/2026</div>
+                    <span class="pill pill-accent" th:unless="${s.passe}">À venir</span>
+                </td>
+                <td th:text="${s.participants.size()}">0</td>
+                <td>
+                    <span th:if="${s.payant}" th:text="|${s.feeLabel} EUR|">15,00 EUR</span>
+                    <span th:unless="${s.payant}">Gratuit</span>
+                </td>
+                <td>
+                    <span class="pill pill-accent" th:if="${s.reporte}">Au livre</span>
+                    <span class="pill pill-muted" th:unless="${s.reporte}">Pas reportée</span>
+                </td>
+                <td class="actions">
+                    <a class="btn btn-outline btn-sm" th:href="@{/stages/{id}(id=${s.id})}">Feuille</a>
+
+                    <!--
+                      Une seule recette pour tout le stage : vingt lignes de
+                      quinze euros pour une journée rendraient le livre illisible.
+                      Le détail de qui a payé reste sur la feuille.
+                    -->
+                    <form method="post" th:action="@{/admin/stages/{id}/reporter(id=${s.id})}" class="inline"
+                          th:if="${s.payant and !s.reporte}"
+                          data-confirmer="Inscrire au livre une recette égale au total encaissé sur ce stage ?">
+                        <input type="hidden" name="club" th:value="${club.id}">
+                        <button class="btn btn-ghost btn-sm" type="submit">Reporter au livre</button>
+                    </form>
+
+                    <form method="post" th:action="@{/admin/stages/{id}/supprimer(id=${s.id})}" class="inline"
+                          data-confirmer="Supprimer ce stage et sa liste de participants ? Les présences du stage seront perdues.">
+                        <input type="hidden" name="club" th:value="${club.id}">
+                        <button class="btn btn-danger-outline btn-sm" type="submit">Supprimer</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+
+        <div class="empty" data-recherche-vide hidden>
+            Aucun stage ne correspond à cette recherche.
+        </div>
+    </div>
+
+    <div class="empty" th:if="${stages.isEmpty()}" style="margin-top: 14px">
+        Aucun stage pour ce club.
+    </div>
+
+    <p class="hint" style="margin-top: 12px">
+        « Reporter au livre » inscrit une recette unique, en rubrique <strong>Autres recettes</strong>,
+        égale au total coché comme payé sur la feuille. Un stage déjà reporté ne peut plus être
+        supprimé tant que sa recette est au livre : le livre garderait une recette sans origine.
+    </p>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

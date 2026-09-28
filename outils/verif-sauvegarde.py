@@ -35,6 +35,7 @@ EXCLUSIONS = {
     'password_reset_token': "secret a duree de vie courte",
     'cash_document': "les pieces justificatives doubleraient le poids de la sauvegarde",
     'backup': "les sauvegardes elles-memes ne se sauvegardent pas",
+    'board_document': "les documents du CA doubleraient le poids de la sauvegarde",
 }
 
 ENTITE = re.compile(r'@Entity\b')

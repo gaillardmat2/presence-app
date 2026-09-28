@@ -95,6 +95,17 @@
         </div>
     </div>
 
+    <div class="card section">
+        <div class="card-head">Journal d’activité</div>
+        <div class="card-body">
+            <p class="hint" style="margin: 0 0 14px">
+                Consulter et télécharger les interactions et erreurs enregistrées.
+                Les interactions sans code HTTP sont effacées chaque lundi.
+            </p>
+            <a class="btn btn-accent" th:href="@{/admin/systeme/journal}">Ouvrir</a>
+        </div>
+    </div>
+
 </main>
 
 <div th:replace="~{fragments/layout :: popup}"></div>

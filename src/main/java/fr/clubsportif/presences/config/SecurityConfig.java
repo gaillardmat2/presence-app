@@ -72,6 +72,12 @@ public class SecurityConfig {
                                 // interroger les parents, qui n'en ont pas.
                                 "/s/**"
                         ).permitAll()
+                        // Le depot du conseil d'administration. Le role de
+                        // gerant n'ouvre rien ici : diriger le logiciel n'est
+                        // pas sieger au conseil. Le club concerne est verifie
+                        // dans le service, une URL ne sachant pas de quel club
+                        // on parle.
+                        .requestMatchers("/ca/**").hasAnyRole("BOARD", "SYSADMIN")
                         .requestMatchers("/admin/systeme/**").hasRole("SYSADMIN")
                         .requestMatchers("/admin/**").hasAnyRole("CLUB_ADMIN", "SYSADMIN")
                         // La comptabilite est affaire de gestion, pas

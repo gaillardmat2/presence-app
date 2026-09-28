@@ -28,6 +28,19 @@
         Aucune réponse pour l'instant.
     </div>
 
+    <!--
+      Le sélecteur ne s'applique qu'aux questions comptables (choix, oui/non).
+      Les textes libres restent en liste : un graphique n'y aurait aucun sens.
+    -->
+    <div class="sondage-vue-outils" th:if="${resultats.nombre > 0}" data-sondage-vue>
+        <label for="sondage-vue-choix">Affichage des résultats</label>
+        <select id="sondage-vue-choix" data-sondage-vue-choix>
+            <option value="barres" selected>Barres</option>
+            <option value="tableau">Tableau</option>
+            <option value="camembert">Camembert</option>
+        </select>
+    </div>
+
     <!-- La synthèse, question par question. -->
     <div class="card section" th:each="s : ${resultats.syntheses}" th:if="${resultats.nombre > 0}">
         <div class="card-head">
@@ -41,16 +54,69 @@
               graphique se lirait comme un oubli.
             -->
             <div th:if="${s.comptable}">
-                <div class="sondage-barre" th:each="c : ${s.comptes}">
-                    <div class="sondage-barre-tete">
-                        <span th:text="${c.valeur}">Proposition</span>
-                        <span class="num">
-                            <span th:text="${c.combien}">0</span>
-                            (<span th:text="${c.pourcent}">0</span>&nbsp;%)
-                        </span>
+                <div class="sondage-vue" data-vue="barres">
+                    <div class="sondage-barre" th:each="c : ${s.comptes}">
+                        <div class="sondage-barre-tete">
+                            <span>
+                                <span class="sondage-legende-point"
+                                      th:style="'background:' + ${c.couleur}"></span>
+                                <span th:text="${c.valeur}">Proposition</span>
+                            </span>
+                            <span class="num">
+                                <span th:text="${c.combien}">0</span>
+                                (<span th:text="${c.pourcent}">0</span>&nbsp;%)
+                            </span>
+                        </div>
+                        <div class="sondage-jauge">
+                            <div class="sondage-jauge-part"
+                                 th:style="'width:' + ${c.pourcent} + '%;background:' + ${c.couleur}"></div>
+                        </div>
                     </div>
-                    <div class="sondage-jauge">
-                        <div class="sondage-jauge-part" th:style="'width:' + ${c.pourcent} + '%'"></div>
+                </div>
+
+                <div class="sondage-vue" data-vue="tableau" hidden>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                            <tr>
+                                <th>Réponse</th>
+                                <th class="num" style="text-align: right">Nombre</th>
+                                <th class="num" style="text-align: right">%</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="c : ${s.comptes}">
+                                <td>
+                                    <span class="sondage-legende-point"
+                                          th:style="'background:' + ${c.couleur}"></span>
+                                    <span th:text="${c.valeur}">Proposition</span>
+                                </td>
+                                <td class="num" style="text-align: right" th:text="${c.combien}">0</td>
+                                <td class="num" style="text-align: right"
+                                    th:text="${c.pourcent} + ' %'">0 %</td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="sondage-vue" data-vue="camembert" hidden>
+                    <div class="sondage-camembert-bloc">
+                        <div class="sondage-camembert"
+                             th:style="'background:' + ${s.camembertStyle}"
+                             role="img"
+                             th:attr="aria-label=|Répartition de ${s.question.label}|"></div>
+                        <ul class="sondage-camembert-legende">
+                            <li th:each="c : ${s.comptes}">
+                                <span class="sondage-legende-point"
+                                      th:style="'background:' + ${c.couleur}"></span>
+                                <span th:text="${c.valeur}">Proposition</span>
+                                <span class="num">
+                                    <span th:text="${c.combien}">0</span>
+                                    (<span th:text="${c.pourcent}">0</span>&nbsp;%)
+                                </span>
+                            </li>
+                        </ul>
                     </div>
                 </div>
             </div>
@@ -64,16 +130,18 @@
         </div>
     </div>
 
-    <!-- Le détail, une ligne par réponse. -->
+    <!-- Le détail, une ligne par personne. -->
     <div class="card section" th:if="${resultats.nombre > 0}">
-        <div class="card-head">Réponse par réponse</div>
+        <div class="card-head">Résultats par personne</div>
         <div class="card-body">
             <div class="table-wrap">
                 <table>
                     <thead>
                     <tr>
                         <th>Envoyée le</th>
-                        <th th:unless="${sondage.reellementAnonyme}">Répondant</th>
+                        <th th:unless="${sondage.reellementAnonyme}">Nom</th>
+                        <th th:unless="${sondage.reellementAnonyme}">Prénom</th>
+                        <th th:unless="${sondage.reellementAnonyme}">E-mail</th>
                         <th th:each="q : ${resultats.questions}" th:text="${q.label}">Question</th>
                     </tr>
                     </thead>
@@ -81,7 +149,11 @@
                     <tr th:each="r : ${resultats.reponses}">
                         <td th:text="${#temporals.format(r.submittedAt, 'dd/MM/yyyy HH:mm')}">01/01/2026 10:00</td>
                         <td th:unless="${sondage.reellementAnonyme}"
-                            th:text="${r.monitor != null} ? ${r.monitor.fullName} : '—'">Nom</td>
+                            th:text="${r.monitor != null} ? ${r.monitor.lastName} : '—'">Nom</td>
+                        <td th:unless="${sondage.reellementAnonyme}"
+                            th:text="${r.monitor != null} ? ${r.monitor.firstName} : '—'">Prénom</td>
+                        <td th:unless="${sondage.reellementAnonyme}"
+                            th:text="${r.monitor != null} ? ${r.monitor.email} : '—'">email@exemple.be</td>
                         <td th:each="q : ${resultats.questions}"
                             th:text="${resultats.valeur(r.id, q.id)}">Réponse</td>
                     </tr>
@@ -89,7 +161,7 @@
                 </table>
             </div>
             <p class="hint" style="margin: 12px 0 0" th:if="${sondage.reellementAnonyme}">
-                Il n'y a pas de colonne « répondant », et il n'y en aura jamais : sur un sondage
+                Il n'y a pas de colonnes d'identité, et il n'y en aura jamais : sur un sondage
                 anonyme, aucun auteur n'est enregistré. Ce n'est pas un masquage à l'affichage.
             </p>
         </div>

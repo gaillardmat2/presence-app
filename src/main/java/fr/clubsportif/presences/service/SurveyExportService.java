@@ -16,12 +16,12 @@ import java.util.Locale;
  *
  * <h2>Deux feuilles, deux usages</h2>
  * « Synthese » se lit&nbsp;: combien ont repondu quoi, question par question.
- * « Reponses » se travaille&nbsp;: une ligne par reponse, une colonne par
+ * « Par personne » se travaille&nbsp;: une ligne par repondant, une colonne par
  * question, de quoi filtrer et croiser dans un tableur. Les deux dans le meme
  * fichier, parce qu'on ne sait jamais d'avance laquelle on voudra.
  *
  * <h2>L'anonymat traverse l'export</h2>
- * La colonne « Repondant » n'existe pas sur un sondage anonyme. Ce n'est pas une
+ * Les colonnes d'identite n'existent pas sur un sondage anonyme. Ce n'est pas une
  * precaution supplementaire&nbsp;: il n'y a rien a ecrire, l'auteur n'a jamais
  * ete enregistre. La colonne serait vide, et une colonne vide invite a chercher
  * ce qui devrait y etre.
@@ -40,7 +40,7 @@ public class SurveyExportService {
     public byte[] classeur(SurveyService.Resultats resultats) {
         XlsxWriter classeur = new XlsxWriter();
         synthese(classeur, resultats);
-        reponses(classeur, resultats);
+        parPersonne(classeur, resultats);
         return classeur.enOctets();
     }
 
@@ -79,24 +79,33 @@ public class SurveyExportService {
         }
     }
 
-    private void reponses(XlsxWriter classeur, SurveyService.Resultats resultats) {
+    private void parPersonne(XlsxWriter classeur, SurveyService.Resultats resultats) {
         boolean anonyme = resultats.getSondage().isReellementAnonyme();
         List<SurveyQuestion> questions = resultats.getQuestions();
 
-        int[] largeurs = new int[questions.size() + (anonyme ? 2 : 3)];
+        // Identite : Nom, Prenom, E-mail — uniquement ce que la reponse stocke.
+        int colonnesIdentite = anonyme ? 0 : 3;
+        int[] largeurs = new int[questions.size() + 2 + colonnesIdentite];
         largeurs[0] = 6;
         largeurs[1] = 18;
-        for (int i = 2; i < largeurs.length; i++) {
+        if (!anonyme) {
+            largeurs[2] = 16;
+            largeurs[3] = 16;
+            largeurs[4] = 28;
+        }
+        for (int i = 2 + colonnesIdentite; i < largeurs.length; i++) {
             largeurs[i] = 26;
         }
 
-        XlsxWriter.Feuille feuille = classeur.feuille("Reponses").largeurs(largeurs);
+        XlsxWriter.Feuille feuille = classeur.feuille("Par personne").largeurs(largeurs);
 
         List<String> entetes = new ArrayList<>();
         entetes.add("N°");
-        entetes.add("Envoyee le");
+        entetes.add("Envoyée le");
         if (!anonyme) {
-            entetes.add("Repondant");
+            entetes.add("Nom");
+            entetes.add("Prénom");
+            entetes.add("E-mail");
         }
         for (SurveyQuestion question : questions) {
             entetes.add(question.getPosition() + ". " + question.getLabel());
@@ -110,8 +119,15 @@ public class SurveyExportService {
             ligne.add(Cell.texte(reponse.getSubmittedAt()
                     .atZone(ZoneId.systemDefault()).format(QUAND)));
             if (!anonyme) {
-                ligne.add(Cell.texte(reponse.getMonitor() == null
-                        ? "" : reponse.getMonitor().getFullName()));
+                if (reponse.getMonitor() == null) {
+                    ligne.add(Cell.texte(""));
+                    ligne.add(Cell.texte(""));
+                    ligne.add(Cell.texte(""));
+                } else {
+                    ligne.add(Cell.texte(reponse.getMonitor().getLastName()));
+                    ligne.add(Cell.texte(reponse.getMonitor().getFirstName()));
+                    ligne.add(Cell.texte(reponse.getMonitor().getEmail()));
+                }
             }
             for (SurveyQuestion question : questions) {
                 ligne.add(Cell.texte(resultats.valeur(reponse.getId(), question.getId())));

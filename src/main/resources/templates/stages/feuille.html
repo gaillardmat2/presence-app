@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Feuille du stage')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${stage.club.name}">Club</div>
+            <h1 th:text="${stage.title}">Stage</h1>
+            <div class="subtitle">
+                <span th:text="${#temporals.format(stage.eventDate, 'dd/MM/yyyy')}">01/01/2026</span>
+                <span th:if="${stage.place != null}" th:text="| · ${stage.place}|"></span>
+                <span th:if="${stage.payant}" th:text="| · ${stage.feeLabel} EUR par participant|"></span>
+                <span th:unless="${stage.payant}"> · gratuit</span>
+            </div>
+        </div>
+        <a class="btn btn-outline no-print" href="/stages">Tous les stages</a>
+    </div>
+
+    <p class="hint" th:if="${stage.notes != null}" th:text="${stage.notes}">Notes</p>
+
+    <div class="stat-grid" style="margin-bottom: 18px">
+        <div class="stat">
+            <span class="stat-value" th:text="${stage.participants.size()}">0</span>
+            <span class="stat-label">Inscrits</span>
+        </div>
+        <div class="stat stat-accent">
+            <span class="stat-value"
+                  th:text="${#lists.size(stage.participants.?[present])}">0</span>
+            <span class="stat-label">Présents</span>
+        </div>
+        <div class="stat" th:if="${stage.payant}">
+            <span class="stat-value" th:text="|${#numbers.formatDecimal(encaisse / 100.0, 1, 'POINT', 2, 'COMMA')} €|">0 €</span>
+            <span class="stat-label">Encaissé</span>
+        </div>
+    </div>
+
+    <!--
+      Deux façons de remplir la feuille : un groupe entier d'un coup, pour la
+      préparation, et un nom libre, pour celui qui se présente le samedi matin.
+    -->
+    <div class="card section no-print">
+        <div class="card-head">Ajouter des participants</div>
+        <div class="card-body">
+            <form method="post" th:action="@{/stages/{id}/groupe(id=${stage.id})}" class="form-grid">
+                <div class="field">
+                    <label for="groupe">Tous les élèves actifs d'un groupe</label>
+                    <select id="groupe" name="groupe" required>
+                        <option th:each="g : ${groupes}" th:value="${g.id}" th:text="${g.name}">Groupe</option>
+                    </select>
+                </div>
+                <div class="field" style="display: flex; align-items: flex-end">
+                    <button class="btn btn-outline" type="submit">Ajouter le groupe</button>
+                </div>
+            </form>
+
+            <form method="post" th:action="@{/stages/{id}/exterieur(id=${stage.id})}" class="form-grid"
+                  style="margin-top: 12px">
+                <div class="field">
+                    <label for="nom">Participant extérieur</label>
+                    <input type="text" id="nom" name="nom" maxlength="160" required
+                           placeholder="Nom et prénom, club d'origine">
+                </div>
+                <div class="field" style="display: flex; align-items: flex-end">
+                    <button class="btn btn-outline" type="submit">Ajouter</button>
+                </div>
+            </form>
+            <p class="hint" style="margin: 12px 0 0">
+                Un participant extérieur n'est qu'un nom sur cette feuille : aucune fiche d'élève
+                n'est créée, et il n'apparaîtra dans aucun appel.
+            </p>
+        </div>
+    </div>
+
+    <div class="table-wrap" data-recherche>
+        <th:block th:unless="${stage.participants.isEmpty()}">
+            <div th:replace="~{fragments/layout :: recherche('stage')}"></div>
+        </th:block>
+        <table>
+            <thead>
+            <tr>
+                <th>Participant</th>
+                <th>Groupe</th>
+                <th>Présence</th>
+                <th th:if="${stage.payant}">Montant</th>
+                <th th:if="${stage.payant}">Paiement</th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="p : ${stage.participants}" data-recherche-ligne
+                th:attr="data-recherche-texte=${p.nom}">
+                <td>
+                    <span th:text="${p.nom}">Nom</span>
+                    <span class="pill pill-muted" th:if="${p.exterieur}">Extérieur</span>
+                </td>
+                <td th:text="${p.groupe}">Groupe</td>
+                <td>
+                    <form method="post" class="inline"
+                          th:action="@{/stages/{id}/participants/{p}/presence(id=${stage.id}, p=${p.id})}">
+                        <input type="hidden" name="present" th:value="${!p.present}">
+                        <button class="btn btn-sm" type="submit"
+                                th:classappend="${p.present} ? 'btn-accent' : 'btn-outline'"
+                                th:text="${p.present} ? 'Présent' : 'Absent'">Absent</button>
+                    </form>
+                </td>
+                <td th:if="${stage.payant}">
+                    <form method="post" class="inline"
+                          th:action="@{/stages/{id}/participants/{p}/montant(id=${stage.id}, p=${p.id})}">
+                        <input type="text" name="montant" inputmode="decimal" style="width: 90px"
+                               th:value="${p.duLabel}" th:placeholder="${stage.feeLabel}">
+                        <button class="btn btn-ghost btn-sm" type="submit">Fixer</button>
+                    </form>
+                </td>
+                <td th:if="${stage.payant}">
+                    <form method="post" class="inline"
+                          th:action="@{/stages/{id}/participants/{p}/paiement(id=${stage.id}, p=${p.id})}">
+                        <input type="hidden" name="paye" th:value="${!p.paid}">
+                        <button class="btn btn-sm" type="submit"
+                                th:classappend="${p.paid} ? 'btn-accent' : 'btn-outline'"
+                                th:text="${p.paid} ? 'Payé' : 'Non payé'">Non payé</button>
+                    </form>
+                </td>
+                <td class="actions">
+                    <form method="post" class="inline"
+                          th:action="@{/stages/{id}/participants/{p}/retirer(id=${stage.id}, p=${p.id})}"
+                          data-confirmer="Retirer ce participant du stage ?">
+                        <button class="btn btn-danger-outline btn-sm" type="submit">Retirer</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+
+        <div class="empty" data-recherche-vide hidden>
+            Aucun participant ne correspond à cette recherche.
+        </div>
+    </div>
+
+    <div class="empty" th:if="${stage.participants.isEmpty()}" style="margin-top: 14px">
+        Personne n'est encore inscrit à ce stage.
+    </div>
+
+    <p class="hint" style="margin-top: 12px" th:if="${peutGerer}">
+        Le prix, la date et le report de la recette au livre se règlent dans
+        <a th:href="@{/admin/stages(club=${stage.club.id})}">Administration → Stages</a>.
+    </p>
+    <p class="hint" style="margin-top: 12px" th:unless="${peutGerer}">
+        Le prix et la date du stage se modifient par un gérant du club. Vous tenez la feuille :
+        présences, paiements et inscriptions de dernière minute.
+    </p>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>

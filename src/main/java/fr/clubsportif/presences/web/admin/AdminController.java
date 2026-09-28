@@ -114,18 +114,19 @@ public class AdminController {
         // pour une case a cocher.
         try {
             if (form.getId() == null) {
-                clubService.createClub(form);
+                Club cree = clubService.createClub(form);
                 redirect.addFlashAttribute("info", "Club cree.");
+                return "redirect:/admin/clubs/" + cree.getId();
             } else {
                 clubService.updateClub(form.getId(), form);
                 redirect.addFlashAttribute("info", "Club mis a jour.");
+                return "redirect:/admin/clubs/" + form.getId();
             }
         } catch (org.springframework.web.server.ResponseStatusException e) {
             model.addAttribute("error", e.getReason() == null
                     ? "Le club n'a pas pu etre enregistre." : e.getReason());
             return "admin/club-formulaire";
         }
-        return "redirect:/admin/clubs";
     }
 
     @PostMapping("/clubs/{id}/supprimer")
@@ -247,7 +248,8 @@ public class AdminController {
         if (reserve != null) {
             redirect.addFlashAttribute("error", reserve);
         }
-        return "redirect:/admin/groupes" + support.clubParam(saved.getClub());
+        // Meme page logique que le formulaire : la fiche du groupe, pas la liste.
+        return "redirect:/admin/groupes/" + saved.getId();
     }
 
     /**

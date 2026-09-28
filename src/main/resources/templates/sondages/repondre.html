@@ -48,7 +48,9 @@
         À renvoyer avant le <strong th:text="${#temporals.format(sondage.closesOn, 'dd/MM/yyyy')}">30/06/2026</strong>.
     </div>
 
-    <form method="post" th:action="@{${action}}">
+    <form method="post" th:action="@{${action}}" data-anti-double>
+
+        <input type="hidden" name="jetonEnvoi" th:value="${jetonEnvoi}">
 
         <div class="card section" th:each="q : ${questions}">
             <div class="card-body">
