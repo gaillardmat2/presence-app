@@ -23,6 +23,9 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
 
     long countByGroupAndActiveTrue(TrainingGroup group);
 
+    /** Eleves actifs d'un club (tous groupes confondus). */
+    long countByGroup_Club_IdAndActiveTrue(Long clubId);
+
     /** Tous les eleves du groupe, desactives compris : c'est la cle etrangere qui compte. */
     long countByGroup(TrainingGroup group);
 

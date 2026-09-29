@@ -452,16 +452,44 @@
             // vit dans le même formulaire, et n'a donc pas à recharger la page.
             // Deux champs à l'écran, une seule valeur envoyée : le serveur
             // stocke des minutes, l'utilisateur pense en heures et minutes.
+            // Heures écrites + absent ⇒ présent (même règle que le serveur).
             var heures = ligne.querySelector('input[name=dureeHeures]');
             var minutes = ligne.querySelector('input[name=dureeMinutes]');
+
+            function appliquerPresentSiHeures(totalMinutes) {
+                if (!(totalMinutes > 0)) {
+                    return;
+                }
+                choix[cle] = 'PRESENT';
+                boutons.forEach(function (autre) {
+                    autre.classList.remove('on-present', 'on-absent', 'on-late', 'on-excused');
+                });
+                var present = ligne.querySelector('button[value=PRESENT]');
+                if (present) {
+                    present.classList.add('on-present');
+                }
+                recompter();
+            }
+
+            function totalDuree() {
+                if (!heures || !minutes) {
+                    return 0;
+                }
+                if (heures.value === '' && minutes.value === '') {
+                    return 0;
+                }
+                return (parseInt(heures.value, 10) || 0) * 60
+                    + (parseInt(minutes.value, 10) || 0);
+            }
+
             if (heures && minutes) {
                 var noterTemps = function () {
                     if (heures.value === '' && minutes.value === '') {
                         delete choix['duree_' + cible];
                     } else {
-                        choix['duree_' + cible] =
-                            String((parseInt(heures.value, 10) || 0) * 60
-                                + (parseInt(minutes.value, 10) || 0));
+                        var total = totalDuree();
+                        choix['duree_' + cible] = String(total);
+                        appliquerPresentSiHeures(total);
                     }
                     annoncer();
                 };
@@ -472,12 +500,20 @@
             boutons.forEach(function (bouton) {
                 bouton.type = 'button';
                 bouton.addEventListener('click', function () {
-                    choix[cle] = bouton.value;
+                    var valeur = bouton.value;
+                    // Heures déjà saisies : « Absent » rebascule sur Présent.
+                    if (valeur === 'ABSENT' && totalDuree() > 0) {
+                        valeur = 'PRESENT';
+                    }
+                    choix[cle] = valeur;
                     boutons.forEach(function (autre) {
                         autre.classList.remove('on-present', 'on-absent', 'on-late', 'on-excused');
                     });
-                    if (CLASSES[bouton.value]) {
-                        bouton.classList.add(CLASSES[bouton.value]);
+                    var cibleBouton = valeur === bouton.value
+                        ? bouton
+                        : ligne.querySelector('button[value="' + valeur + '"]');
+                    if (cibleBouton && CLASSES[valeur]) {
+                        cibleBouton.classList.add(CLASSES[valeur]);
                     }
                     annoncer();
                     recompter();
@@ -1312,6 +1348,28 @@
                     return;
                 }
                 formulaire.dataset.envoi = '1';
+
+                // Un bouton disabled n'est plus un « successful control » : son
+                // name=value disparait du POST. Or la bascule de module (accueil
+                // et barre de contexte) n'envoie le module QUE via le bouton
+                // clique — sans lui, POST /module repond 400. On recopie donc
+                // le submitter en champ cache avant de verrouiller les boutons.
+                var soumis = evenement.submitter;
+                if (!soumis && document.activeElement
+                        && document.activeElement.form === formulaire
+                        && document.activeElement.name
+                        && (document.activeElement.type === 'submit'
+                            || document.activeElement.type === 'image')) {
+                    soumis = document.activeElement;
+                }
+                if (soumis && soumis.name && !soumis.disabled) {
+                    var miroir = document.createElement('input');
+                    miroir.type = 'hidden';
+                    miroir.name = soumis.name;
+                    miroir.value = soumis.value;
+                    formulaire.appendChild(miroir);
+                }
+
                 formulaire.querySelectorAll('button[type=submit], input[type=submit]').forEach(
                     function (bouton) {
                         bouton.disabled = true;
@@ -1345,24 +1403,22 @@
         }
 
         var saisie = document.querySelector('form[data-saisie-en-cours]');
-        if (!saisie) {
-            return;
-        }
-
-        var champModule = saisie.querySelector('[data-module-cible]');
-        if (!champModule) {
-            return;
-        }
+        var champModule = saisie ? saisie.querySelector('[data-module-cible]') : null;
 
         // Le formulaire porte-t-il vraiment quelque chose ? Sur la feuille
         // d'appel, la question a déjà sa réponse — le compteur de saisies en
         // attente. Ailleurs, on observe la frappe : un formulaire jamais
         // touché ne mérite pas de retenir la bascule.
         var touche = false;
-        saisie.addEventListener('input', function () { touche = true; });
-        saisie.addEventListener('change', function () { touche = true; });
+        if (saisie) {
+            saisie.addEventListener('input', function () { touche = true; });
+            saisie.addEventListener('change', function () { touche = true; });
+        }
 
         function enCours() {
+            if (!saisie || !champModule) {
+                return false;
+            }
             if (saisie.id === 'form-validation') {
                 return saisieEnAttente() > 0;
             }
@@ -1371,14 +1427,20 @@
 
         bascule.querySelectorAll('button[name=module]').forEach(function (bouton) {
             bouton.addEventListener('click', function (evenement) {
+                // Deja sur ce module : rester sur la page. Sans cela, recliquer
+                // « Presences » depuis l'admin (ou l'appel) renvoyait un POST
+                // inutile — et, avant le correctif anti-double-envoi, un 400.
+                if (bouton.classList.contains('active')) {
+                    evenement.preventDefault();
+                    return;
+                }
+
                 // requestSubmit déclenche l'évènement « submit » ; submit() ne
                 // le déclenche pas, et la feuille d'appel y perdrait ses
                 // statuts, qui sont justement ajoutés à ce moment-là. Sans
                 // requestSubmit on ne détourne donc rien : la bascule a lieu
                 // normalement, et le garde-fou du navigateur prévient.
-                if (bouton.classList.contains('active')
-                        || !enCours()
-                        || typeof saisie.requestSubmit !== 'function') {
+                if (!enCours() || typeof saisie.requestSubmit !== 'function') {
                     return;
                 }
                 evenement.preventDefault();

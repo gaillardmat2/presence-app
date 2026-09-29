@@ -180,8 +180,14 @@
     -->
     <form class="module-switch" method="post" th:action="@{/module}"
           th:if="${me.plusieursModules and moduleCourant != null}">
+        <!--
+          En administration, aucun module metier n'est « ouvert » a l'ecran :
+          marquer Presences comme actif etait trompeur (l'adresse /admin
+          retombe sur Presences par defaut) et invitait a recliquer pour rien.
+          La bascule reste visible ; seul le surlignage suit le cote admin.
+        -->
         <button th:each="m : ${me.modules}" type="submit" name="module" th:value="${m.name()}"
-                th:classappend="${m == moduleCourant} ? 'active' : ''"
+                th:classappend="${!adminSide and m == moduleCourant} ? 'active' : ''"
                 th:title="${m.description}" th:text="${m.label}">Module</button>
     </form>
 

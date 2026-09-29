@@ -4,6 +4,7 @@ import fr.clubsportif.presences.domain.Club;
 import fr.clubsportif.presences.domain.Durees;
 import fr.clubsportif.presences.domain.Monitor;
 import fr.clubsportif.presences.domain.MonitorAttendance;
+import fr.clubsportif.presences.domain.MonitorPresence;
 import fr.clubsportif.presences.repository.ClubRepository;
 import fr.clubsportif.presences.repository.MonitorAttendanceRepository;
 import fr.clubsportif.presences.repository.MonitorRepository;
@@ -300,6 +301,10 @@ public class PrestationService {
                 continue;
             }
             ligne.setMinutes(voulue);
+            // Meme regle que la feuille d'appel : des heures forcees present.
+            if (voulue != null && voulue > 0 && ligne.getStatus() != MonitorPresence.PRESENT) {
+                ligne.setStatus(MonitorPresence.PRESENT);
+            }
             ligne.setMinutesCorrectedBy(auteur);
             ligne.setMinutesCorrectedAt(Instant.now());
             attendances.save(ligne);

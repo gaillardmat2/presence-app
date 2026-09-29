@@ -19,7 +19,9 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Administration : tableau de bord, clubs et groupes. */
 @Controller
@@ -80,7 +82,13 @@ public class AdminController {
                 visibles.add(club);
             }
         }
+        Map<Long, Long> elevesParClub = new LinkedHashMap<>();
+        for (Club club : visibles) {
+            elevesParClub.put(club.getId(),
+                    studentRepository.countByGroup_Club_IdAndActiveTrue(club.getId()));
+        }
         model.addAttribute("clubs", visibles);
+        model.addAttribute("elevesParClub", elevesParClub);
         model.addAttribute("isSysadmin", currentUser.requirePrincipal().isSysadmin());
         return "admin/clubs";
     }
@@ -192,7 +200,15 @@ public class AdminController {
     @GetMapping("/groupes")
     public String groups(@RequestParam(value = "club", required = false) Long clubId, Model model) {
         Club club = support.prepare(model, clubId);
-        model.addAttribute("groups", clubService.groupsOf(club));
+        var groups = clubService.groupsOf(club);
+        Map<Long, Long> elevesParGroupe = new LinkedHashMap<>();
+        for (TrainingGroup group : groups) {
+            elevesParGroupe.put(group.getId(), studentRepository.countByGroupAndActiveTrue(group));
+        }
+        model.addAttribute("groups", groups);
+        model.addAttribute("elevesParGroupe", elevesParGroupe);
+        model.addAttribute("elevesDuClub",
+                studentRepository.countByGroup_Club_IdAndActiveTrue(club.getId()));
         return "admin/groupes";
     }
 

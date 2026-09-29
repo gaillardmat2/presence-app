@@ -133,9 +133,13 @@ public class AttendanceService {
         List<AttendanceSheet.MonitorRow> monitorRows = new ArrayList<>();
         for (Monitor monitor : monitors) {
             MonitorAttendance record = byMonitor.get(monitor.getId());
+            // Pas de valeur saisie = absent (comme pour les eleves). Heures
+            // encodees + statut absent : on affiche present, coheremment avec
+            // la regle d'enregistrement.
+            MonitorPresence statut = statutMoniteurAffiche(record);
             monitorRows.add(new AttendanceSheet.MonitorRow(
                     monitor,
-                    record == null ? MonitorPresence.UNKNOWN : record.getStatus(),
+                    statut,
                     record == null ? null : record.getReason(),
                     monitor.getId().equals(responsibleId),
                     record != null && record.isDeclaredInAdvance(),
@@ -268,6 +272,12 @@ public class AttendanceService {
                     return created;
                 });
 
+        // Heures deja encodees : absent (ou non renseigne) passe a present.
+        // On ne touche pas aux heures.
+        if (aDesHeures(record) && status != MonitorPresence.PRESENT) {
+            status = MonitorPresence.PRESENT;
+        }
+
         boolean becomesAbsent = status == MonitorPresence.ABSENT && record.getStatus() != MonitorPresence.ABSENT;
 
         record.setStatus(status);
@@ -328,12 +338,14 @@ public class AttendanceService {
                     MonitorAttendance created = new MonitorAttendance();
                     created.setSession(session);
                     created.setMonitor(monitor);
-                    created.setStatus(MonitorPresence.UNKNOWN);
+                    created.setStatus(MonitorPresence.ABSENT);
                     created.setRecordedBy(author);
                     created.setRecordedAt(Instant.now());
                     return created;
                 });
         record.setMinutes(minutes == null || minutes <= 0 ? null : minutes);
+        // Des heures ecrites forcent present, meme si la ligne etait a absent.
+        forcerPresentSiHeures(record);
         monitorAttendanceRepository.save(record);
     }
 
@@ -347,16 +359,18 @@ public class AttendanceService {
     private static final String PREFIXE_DUREE = "duree_";
 
     /**
-     * Ecriture de toute la feuille en un envoi, a la validation.
+     * Ecriture de toute la feuille en un envoi, a la validation ou a
+     * l'enregistrement.
      *
-     * Le navigateur retient les statuts touches et les poste avec la
-     * validation, sous la forme {@code eleve_12=PRESENT} ou
-     * {@code moniteur_3=ABSENT}. Les lignes non touchees ne sont pas
-     * transmises, et ne sont donc pas ecrites — exactement comme lorsque chaque
-     * bouton envoyait sa propre requete.
+     * <p>Le navigateur retient les statuts touches et les poste sous la forme
+     * {@code eleve_12=PRESENT} ou {@code moniteur_3=ABSENT}. Les lignes non
+     * touchees ne sont pas transmises : elles sont alors completees en
+     * <strong>absent</strong> pour toute personne qui figure sur la feuille et
+     * n'a pas encore de statut enregistre. Ce n'est pas « hors groupe » : seuls
+     * les eleves et moniteurs de cette seance sont concernes.</p>
      *
-     * Les parametres qui ne portent pas l'un des deux prefixes sont ignores :
-     * {@code groupe} voyage dans le meme formulaire.
+     * <p>Si un moniteur a des heures encodees, son statut est force a present
+     * meme s'il avait ete marque absent.</p>
      *
      * @return le nombre de lignes ecrites
      */
@@ -366,30 +380,121 @@ public class AttendanceService {
         requireEditable(session);
         int lignes = 0;
         Map<Long, Integer> temps = new HashMap<>();
+        Map<Long, AttendanceStatus> eleves = new HashMap<>();
+        Map<Long, MonitorPresence> moniteurs = new HashMap<>();
 
         for (Map.Entry<String, String> saisie : saisies.entrySet()) {
             String cle = saisie.getKey();
             if (cle.startsWith(PREFIXE_ELEVE)) {
-                setStudentStatus(session, identifiant(cle, PREFIXE_ELEVE),
-                        statutEleve(saisie.getValue()), null, author);
-                lignes++;
+                eleves.put(identifiant(cle, PREFIXE_ELEVE), statutEleve(saisie.getValue()));
             } else if (cle.startsWith(PREFIXE_DUREE)) {
-                // Les temps voyagent dans le meme envoi que les presences ; ils
-                // n'ont de sens qu'une fois la ligne du moniteur ecrite, d'ou
-                // le second passage plus bas.
                 temps.put(identifiant(cle, PREFIXE_DUREE), minutes(saisie.getValue()));
             } else if (cle.startsWith(PREFIXE_MONITEUR)) {
-                setMonitorStatus(session, identifiant(cle, PREFIXE_MONITEUR),
-                        statutMoniteur(saisie.getValue()), null, author, inAdvance);
-                lignes++;
+                moniteurs.put(identifiant(cle, PREFIXE_MONITEUR), statutMoniteur(saisie.getValue()));
             }
         }
 
+        // Heures d'abord : ainsi un statut « absent » poste en meme temps que
+        // des heures voit deja le temps et bascule sur present, sans lever
+        // d'alerte d'absence a tort.
         for (Map.Entry<Long, Integer> saisie : temps.entrySet()) {
             setMonitorMinutes(session, saisie.getKey(), saisie.getValue(), author);
             lignes++;
         }
+        for (Map.Entry<Long, AttendanceStatus> saisie : eleves.entrySet()) {
+            setStudentStatus(session, saisie.getKey(), saisie.getValue(), null, author);
+            lignes++;
+        }
+        for (Map.Entry<Long, MonitorPresence> saisie : moniteurs.entrySet()) {
+            setMonitorStatus(session, saisie.getKey(), saisie.getValue(), null, author, inAdvance);
+            lignes++;
+        }
+
+        lignes += completerAbsents(session, author, inAdvance);
         return lignes;
+    }
+
+    /**
+     * Persiste « absent » pour chaque eleve ou moniteur de la feuille qui n'a
+     * encore aucune valeur de presence. N'alerte pas sur les absences moniteur :
+     * c'est le defaut d'une case vide, pas une declaration.
+     */
+    private int completerAbsents(TrainingSession session, Monitor author, boolean inAdvance) {
+        TrainingGroup group = session.getGroup();
+        LocalDate date = session.getDate();
+        int lignes = 0;
+
+        List<Student> eleves = studentRepository
+                .findByGroupAndActiveTrueOrderByLastNameAscFirstNameAsc(group).stream()
+                .filter(eleve -> eleve.trainsOn(date.getDayOfWeek()))
+                .toList();
+        for (Student eleve : eleves) {
+            if (studentAttendanceRepository.findBySessionAndStudent(session, eleve).isEmpty()) {
+                ecrirePresenceEleve(session, eleve.getId(), AttendanceStatus.ABSENT, null, author);
+                lignes++;
+            }
+        }
+
+        List<Monitor> moniteurs = monitorRepository.findEncadrantsDuGroupe(group).stream()
+                .filter(m -> encadreCeJour(m, group, date))
+                .toList();
+        for (Monitor moniteur : moniteurs) {
+            MonitorAttendance record = monitorAttendanceRepository
+                    .findBySessionAndMonitor(session, moniteur)
+                    .orElse(null);
+            if (record == null) {
+                record = new MonitorAttendance();
+                record.setSession(session);
+                record.setMonitor(moniteur);
+                record.setStatus(MonitorPresence.ABSENT);
+                record.setDeclaredInAdvance(inAdvance);
+                record.setRecordedBy(author);
+                record.setRecordedAt(Instant.now());
+                forcerPresentSiHeures(record);
+                monitorAttendanceRepository.save(record);
+                lignes++;
+            } else if (record.getStatus() == null || record.getStatus() == MonitorPresence.UNKNOWN) {
+                record.setStatus(MonitorPresence.ABSENT);
+                record.setRecordedBy(author);
+                record.setRecordedAt(Instant.now());
+                forcerPresentSiHeures(record);
+                monitorAttendanceRepository.save(record);
+                lignes++;
+            } else if (forcerPresentSiHeures(record)) {
+                monitorAttendanceRepository.save(record);
+                lignes++;
+            }
+        }
+        return lignes;
+    }
+
+    /** Statut montre sur la feuille : vide = absent ; heures + absent = present. */
+    private static MonitorPresence statutMoniteurAffiche(MonitorAttendance record) {
+        if (record == null || record.getStatus() == null || record.getStatus() == MonitorPresence.UNKNOWN) {
+            return MonitorPresence.ABSENT;
+        }
+        if (aDesHeures(record) && record.getStatus() == MonitorPresence.ABSENT) {
+            return MonitorPresence.PRESENT;
+        }
+        return record.getStatus();
+    }
+
+    private static boolean aDesHeures(MonitorAttendance record) {
+        return record != null && record.getMinutes() != null && record.getMinutes() > 0;
+    }
+
+    /**
+     * Heures encodees ⇒ present. Ne concentre pas les heures ; corrige seulement
+     * le statut contradictoire (absent / non renseigne).
+     *
+     * @return true si le statut a change
+     */
+    private static boolean forcerPresentSiHeures(MonitorAttendance record) {
+        if (!aDesHeures(record) || record.getStatus() == MonitorPresence.PRESENT) {
+            return false;
+        }
+        record.setStatus(MonitorPresence.PRESENT);
+        return true;
     }
 
     /** Vide vaut « effacer », et non zero. */

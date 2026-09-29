@@ -12,7 +12,8 @@
     <div class="page-head">
         <div>
             <h1>Groupes</h1>
-            <div class="subtitle" th:text="${club.name}">Club</div>
+            <div class="subtitle"
+                 th:text="|${club.name} · ${elevesDuClub} élève(s)|">Club</div>
         </div>
         <a class="btn btn-accent" th:href="@{/admin/groupes/nouveau(club=${club.id})}">Nouveau groupe</a>
     </div>
@@ -27,6 +28,7 @@
             <thead>
             <tr>
                 <th>Groupe</th>
+                <th>Élèves</th>
                 <th>Horaire</th>
                 <th>Lieu</th>
                 <th>Responsable</th>
@@ -37,6 +39,7 @@
             <tbody>
             <tr th:each="group : ${groups}" data-recherche-ligne th:attr="data-recherche-texte=${group.name}">
                 <td th:text="${group.name}">Groupe</td>
+                <td th:text="|${elevesParGroupe.get(group.id)} élève(s)|">12 élève(s)</td>
                 <td th:text="${group.scheduleLabel}">Mardi · 18h30 – 20h</td>
                 <td th:text="${group.location} ?: '—'">Lieu</td>
                 <td>

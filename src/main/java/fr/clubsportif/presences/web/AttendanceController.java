@@ -165,15 +165,14 @@ public class AttendanceController {
         guard.requireSessionAccess(group, date);
         TrainingSession session = attendanceService.getOrCreateSession(group, date);
         Monitor auteur = currentUser.requireMonitor();
-        attendanceService.setMonitorStatus(session, monitorId, status, reason,
-                auteur, date.isAfter(LocalDate.now()));
 
-        // Sans JavaScript, le temps voyage avec le bouton de statut : les champs
-        // ne sont rendus qu'a ceux qui ont le droit de les remplir, et le
-        // service revalide ce droit de toute facon.
+        // Heures d'abord : ainsi « absent » + temps bascule sur present sans
+        // lever d'alerte d'absence a tort (meme regle que applyBatch).
         if (heures != null || minutes != null) {
             attendanceService.setMonitorMinutes(session, monitorId, enMinutes(heures, minutes), auteur);
         }
+        attendanceService.setMonitorStatus(session, monitorId, status, reason,
+                auteur, date.isAfter(LocalDate.now()));
         return redirectToSheet(date, groupId);
     }
 

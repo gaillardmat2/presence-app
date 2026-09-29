@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
  * La bascule d'un module a l'autre.
@@ -37,9 +38,21 @@ public class ModuleSwitchController {
     // meme adresse.
 
     @PostMapping("/module")
-    public String basculer(@RequestParam("module") String nom,
+    public String basculer(@RequestParam(value = "module", required = false) String nom,
                            @RequestParam(value = "retour", required = false) String retour,
-                           HttpServletRequest request) {
+                           HttpServletRequest request,
+                           RedirectAttributes redirect) {
+        // Sans « module », Spring repondait 400 (parametre requis manquant).
+        // Cela arrivait quand un script desactivait le bouton submit avant
+        // l'envoi : le name=value du bouton ne partait plus — tant depuis
+        // l'accueil (cartes) que depuis la barre de contexte. On redirige
+        // plutot que de laisser une page d'erreur.
+        if (nom == null || nom.isBlank()) {
+            redirect.addFlashAttribute("error",
+                    "Choisissez une application pour continuer.");
+            String repli = Redirections.cheminReferer(request);
+            return "redirect:" + Redirections.interneOu(repli, "/");
+        }
         return "redirect:" + modules.basculer(nom, retour, request);
     }
 }
