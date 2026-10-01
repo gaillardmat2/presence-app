@@ -2,7 +2,6 @@ package fr.clubsportif.presences.web.admin;
 
 import fr.clubsportif.presences.domain.Club;
 import fr.clubsportif.presences.domain.Season;
-import fr.clubsportif.presences.domain.Student;
 import fr.clubsportif.presences.security.AccessGuard;
 import fr.clubsportif.presences.security.CurrentUser;
 import fr.clubsportif.presences.service.ClubService;
@@ -22,7 +21,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
  *
  * <p>Sous {@code /admin/**}, donc reserve aux gerants de club et a
  * l'administrateur systeme par {@code SecurityConfig} ; chaque geste verifie en
- * plus le club de l'eleve concerne.</p>
+ * plus le club de la personne concernee.</p>
  */
 @Controller
 @RequestMapping("/admin/cotisations")
@@ -71,23 +70,32 @@ public class AdminCotisationController {
     }
 
     /**
-     * Coche ou decoche un eleve.
+     * Coche ou decoche.
      *
-     * <p>{@code retour} ne prend que deux valeurs connues : une adresse de retour
-     * libre ferait de ce formulaire une redirection ouverte.</p>
+     * <p>{@code cible} dit si {@code id} est une personne, un eleve ou un
+     * moniteur. La fiche eleve n'envoie rien : c'est alors l'eleve, comme
+     * avant. {@code retour} ne prend que deux valeurs connues : une adresse
+     * de retour libre ferait de ce formulaire une redirection ouverte.</p>
      */
     @PostMapping("/{id}")
     public String marquer(@PathVariable Long id,
                           @RequestParam("saison") Integer saison,
                           @RequestParam("paye") boolean paye,
+                          @RequestParam(value = "cible", required = false) String cible,
+                          @RequestParam(value = "club", required = false) Long clubId,
                           @RequestParam(value = "retour", required = false) String retour,
                           @RequestParam(value = "groupe", required = false) Long groupId,
                           @RequestParam(value = "filtre", required = false) String filtre,
                           RedirectAttributes redirect) {
-        Student eleve;
+        CotisationService.Marque marque;
         try {
-            eleve = cotisations.marquer(id, saison, paye, currentUser.requireMonitor());
-            redirect.addFlashAttribute("info", eleve.getFullName() + (paye
+            var auteur = currentUser.requireMonitor();
+            marque = switch (cible == null ? "eleve" : cible) {
+                case "personne" -> cotisations.marquerPersonne(id, clubId, saison, paye, auteur);
+                case "moniteur" -> cotisations.marquerMoniteur(id, clubId, saison, paye, auteur);
+                default -> cotisations.marquer(id, saison, paye, auteur);
+            };
+            redirect.addFlashAttribute("info", marque.nom() + (paye
                     ? " : cotisation " + Season.label(saison) + " payée."
                     : " : cotisation " + Season.label(saison) + " remise à non payée."));
         } catch (ResponseStatusException e) {
@@ -98,11 +106,11 @@ public class AdminCotisationController {
             return "redirect:/admin/cotisations";
         }
 
-        if ("fiche".equals(retour)) {
-            return "redirect:/admin/eleves/" + eleve.getId();
+        if ("fiche".equals(retour) && marque.studentId() != null) {
+            return "redirect:/admin/eleves/" + marque.studentId();
         }
         StringBuilder adresse = new StringBuilder("redirect:/admin/cotisations?club=")
-                .append(eleve.getGroup().getClub().getId())
+                .append(marque.clubId())
                 .append("&saison=").append(saison)
                 .append("&filtre=").append(CotisationService.Filtre.parse(filtre).getCle());
         if (groupId != null) {

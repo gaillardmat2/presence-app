@@ -32,19 +32,13 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
     @Query("select s from Student s where s.group.club.id = :clubId order by s.lastName asc, s.firstName asc")
     List<Student> findByClubId(@Param("clubId") Long clubId);
 
-    /**
-     * Les eleves en activite d'un club, dans l'ordre de lecture.
-     *
-     * <p>C'est la population qui doit une cotisation. Les fiches desactivees en
-     * sont exclues : reclamer une cotisation a quelqu'un qui a quitte le club
-     * ferait une liste de retardataires que personne ne pourrait solder.</p>
-     */
+    /** Toutes les inscriptions du club, retirees comprises, avec leur groupe. */
     @Query("""
             select s from Student s
-             where s.group.club.id = :clubId and s.active = true
-             order by s.lastName asc, s.firstName asc
+              join fetch s.group g
+             where g.club.id = :clubId
             """)
-    List<Student> actifsDuClub(@Param("clubId") Long clubId);
+    List<Student> inscritsDuClub(@Param("clubId") Long clubId);
 
     /** Les inscriptions de cette personne comme eleve, tous groupes confondus. */
     List<Student> findByPerson_Id(Long personId);

@@ -1,10 +1,15 @@
 package fr.clubsportif.presences.service;
 
+import fr.clubsportif.presences.domain.Club;
 import fr.clubsportif.presences.domain.CotisationPayee;
 import fr.clubsportif.presences.domain.Monitor;
+import fr.clubsportif.presences.domain.Person;
 import fr.clubsportif.presences.domain.Season;
 import fr.clubsportif.presences.domain.Student;
+import fr.clubsportif.presences.repository.ClubRepository;
 import fr.clubsportif.presences.repository.CotisationPayeeRepository;
+import fr.clubsportif.presences.repository.MonitorRepository;
+import fr.clubsportif.presences.repository.PersonRepository;
 import fr.clubsportif.presences.repository.StudentRepository;
 import fr.clubsportif.presences.security.AccessGuard;
 import org.springframework.http.HttpStatus;
@@ -19,9 +24,10 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Qui a paye sa cotisation, saison par saison : un oui ou un non.
@@ -31,6 +37,11 @@ import java.util.Map;
  * qui deduisait le « paye » des versements du livre. Pas de montant, pas de
  * rapprochement bancaire : une ligne dans {@code cotisation_payee} dit « paye »,
  * son absence dit « non ».
+ *
+ * <h2>Tout le monde paie</h2>
+ * Eleve, moniteur, administrateur : une personne du club doit une cotisation,
+ * qu'elle ait un groupe ou non. La meme personne n'apparait qu'une fois. Il
+ * n'y a pas de fiche professeur a part — qui encadre est un moniteur.
  *
  * <h2>La saison suivante s'ouvre en juin</h2>
  * Certains membres paient la saison prochaine des le mois de juin, alors que
@@ -71,31 +82,57 @@ public class CotisationService {
         }
     }
 
-    /** Une ligne de l'ecran : un eleve et son paiement, s'il existe. */
-    public record Ligne(Student eleve, CotisationPayee paiement) {
+    /** Une ligne de l'ecran : un membre du club et son paiement, s'il existe. */
+    public record Ligne(MembreService.Fiche membre, CotisationPayee paiement) {
 
         public boolean isPaye() {
             return paiement != null;
         }
 
-        public Student getEleve() {
-            return eleve;
+        public String getNom() {
+            return membre.getNom();
         }
 
-        public String getNom() {
-            return eleve.getFullName();
+        public String getRoles() {
+            return membre.getRoles();
+        }
+
+        public String getGroupe() {
+            return membre.getGroupe();
+        }
+
+        public boolean isActif() {
+            return membre.isActif();
+        }
+
+        public String getStatut() {
+            return membre.getStatut();
+        }
+
+        public String getCible() {
+            return membre.getCible();
+        }
+
+        public Long getCibleId() {
+            return membre.getCibleId();
+        }
+
+        public Long getStudentId() {
+            return membre.getStudentId();
+        }
+
+        public Long getMonitorId() {
+            return membre.getMonitorId();
         }
 
         /** « le 12/06/2026 par Marie Dupont », ou rien. */
         public String getDetail() {
-            if (paiement == null) {
-                return "";
-            }
-            String quand = "le " + JOUR.format(paiement.getMarkedAt());
-            Monitor qui = paiement.getMarkedBy();
-            return qui == null ? quand : quand + " par " + qui.getFullName();
+            return detail(paiement);
         }
     }
+
+    /** Nom, club et fiche eleve eventuelle, pour la redirection apres un clic. */
+    public record Marque(String nom, Long clubId, Long studentId) {}
 
     /** L'etat d'une saison, deja filtre, avec les compteurs de la liste entiere. */
     public record Etat(List<Ligne> lignes, int total, int payes) {
@@ -139,13 +176,28 @@ public class CotisationService {
 
     private final CotisationPayeeRepository paiements;
     private final StudentRepository students;
+    private final MonitorRepository monitors;
+    private final PersonRepository persons;
+    private final ClubRepository clubs;
+    private final PersonService personService;
+    private final MembreService membres;
     private final AccessGuard guard;
 
     public CotisationService(CotisationPayeeRepository paiements,
                              StudentRepository students,
+                             MonitorRepository monitors,
+                             PersonRepository persons,
+                             ClubRepository clubs,
+                             PersonService personService,
+                             MembreService membres,
                              AccessGuard guard) {
         this.paiements = paiements;
         this.students = students;
+        this.monitors = monitors;
+        this.persons = persons;
+        this.clubs = clubs;
+        this.personService = personService;
+        this.membres = membres;
         this.guard = guard;
     }
 
@@ -177,39 +229,74 @@ public class CotisationService {
     // ------------------------------------------------------------------ etat
 
     /**
-     * Les eleves d'un club pour une saison.
+     * Les membres d'un club pour une saison.
      *
-     * <p>Les eleves actifs, plus ceux qui ont paye cette saison-la et sont
-     * partis depuis : sans eux, une saison passee se lirait comme si personne
-     * n'avait jamais paye.</p>
+     * <p>Ceux qui sont en activite — eleve actif, ou moniteur dont le compte
+     * est ouvert — plus ceux qui ont paye cette saison-la et sont partis
+     * depuis : sans eux, une saison passee se lirait comme si personne n'avait
+     * jamais paye. Quelqu'un sans groupe reste visible tant qu'aucun groupe
+     * n'est choisi.</p>
      */
     @Transactional(readOnly = true)
     public Etat etat(Long clubId, int saison, Long groupId, Filtre filtre) {
         guard.requireClubAccess(clubId);
 
+        Map<Long, CotisationPayee> parPersonne = new HashMap<>();
         Map<Long, CotisationPayee> parEleve = new HashMap<>();
-        for (CotisationPayee paiement : paiements.duClub(clubId, saison)) {
-            parEleve.put(paiement.getStudent().getId(), paiement);
+        List<CotisationPayee> saisonClub = paiements.deLaSaison(clubId, saison);
+        for (CotisationPayee paiement : saisonClub) {
+            if (paiement.getPerson() != null) {
+                parPersonne.putIfAbsent(paiement.getPerson().getId(), paiement);
+            }
+            if (paiement.getStudent() != null) {
+                parEleve.putIfAbsent(paiement.getStudent().getId(), paiement);
+            }
         }
 
-        Map<Long, Student> eleves = new LinkedHashMap<>();
-        for (Student eleve : students.actifsDuClub(clubId)) {
-            eleves.put(eleve.getId(), eleve);
+        List<MembreService.Fiche> population = new ArrayList<>();
+        Set<Long> personnesVues = new HashSet<>();
+        Set<Long> elevesVus = new HashSet<>();
+        for (MembreService.Fiche fiche : membres.duClub(clubId, null)) {
+            CotisationPayee paiement = paiementDe(fiche, parPersonne, parEleve);
+            if (!fiche.isActif() && paiement == null) {
+                continue;
+            }
+            population.add(fiche);
+            if (fiche.personId() != null) {
+                personnesVues.add(fiche.personId());
+            }
+            if (fiche.studentId() != null) {
+                elevesVus.add(fiche.studentId());
+            }
         }
-        for (CotisationPayee paiement : parEleve.values()) {
-            eleves.putIfAbsent(paiement.getStudent().getId(), paiement.getStudent());
+        for (CotisationPayee paiement : saisonClub) {
+            boolean connu = (paiement.getPerson() != null
+                    && personnesVues.contains(paiement.getPerson().getId()))
+                    || (paiement.getStudent() != null
+                    && elevesVus.contains(paiement.getStudent().getId()));
+            if (connu || (paiement.getPerson() == null && paiement.getStudent() == null)) {
+                continue;
+            }
+            MembreService.Fiche partie = membres.parti(paiement.getPerson(), paiement.getStudent());
+            population.add(partie);
+            if (partie.personId() != null) {
+                personnesVues.add(partie.personId());
+            }
+            if (partie.studentId() != null) {
+                elevesVus.add(partie.studentId());
+            }
         }
 
         List<Ligne> toutes = new ArrayList<>();
-        for (Student eleve : eleves.values()) {
-            if (groupId != null && !groupId.equals(eleve.getGroup().getId())) {
+        for (MembreService.Fiche fiche : population) {
+            if (!fiche.concerne(groupId)) {
                 continue;
             }
-            toutes.add(new Ligne(eleve, parEleve.get(eleve.getId())));
+            toutes.add(new Ligne(fiche, paiementDe(fiche, parPersonne, parEleve)));
         }
         toutes.sort(Comparator
-                .comparing((Ligne l) -> texte(l.eleve().getLastName()), String.CASE_INSENSITIVE_ORDER)
-                .thenComparing(l -> texte(l.eleve().getFirstName()), String.CASE_INSENSITIVE_ORDER));
+                .comparing((Ligne l) -> texte(l.membre().nomFamille()), String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(l -> texte(l.membre().prenom()), String.CASE_INSENSITIVE_ORDER));
 
         int payes = 0;
         List<Ligne> retenues = new ArrayList<>();
@@ -241,11 +328,17 @@ public class CotisationService {
         for (CotisationPayee paiement : paiements.findByStudent_Id(eleve.getId())) {
             parSaison.put(paiement.getSeason(), paiement);
         }
+        if (eleve.getPerson() != null) {
+            Long clubId = eleve.getGroup().getClub().getId();
+            for (CotisationPayee paiement : paiements.findByPerson_IdAndClub_Id(
+                    eleve.getPerson().getId(), clubId)) {
+                parSaison.putIfAbsent(paiement.getSeason(), paiement);
+            }
+        }
         List<Statut> statuts = new ArrayList<>();
         for (int saison : saisons) {
             CotisationPayee paiement = parSaison.get(saison);
-            statuts.add(new Statut(saison, paiement != null,
-                    paiement == null ? "" : new Ligne(eleve, paiement).getDetail()));
+            statuts.add(new Statut(saison, paiement != null, detail(paiement)));
         }
         return statuts;
     }
@@ -253,31 +346,185 @@ public class CotisationService {
     // --------------------------------------------------------------- marquer
 
     /**
-     * Coche ou decoche. Idempotent : cocher un eleve deja marque ne change ni
-     * la date ni l'auteur, qui disent quand le paiement a ete constate.
+     * Coche ou decoche depuis la fiche eleve. Idempotent : cocher quelqu'un
+     * deja marque ne change ni la date ni l'auteur, qui disent quand le
+     * paiement a ete constate.
      */
     @Transactional
-    public Student marquer(Long studentId, int saison, boolean paye, Monitor auteur) {
+    public Marque marquer(Long studentId, int saison, boolean paye, Monitor auteur) {
         Student eleve = students.findById(studentId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Eleve introuvable"));
-        guard.requireClubAccess(eleve.getGroup().getClub().getId());
+        Long clubId = eleve.getGroup().getClub().getId();
+        guard.requireClubAccess(clubId);
+        exigerSaison(saison);
+
+        var existant = paiements.findByStudent_IdAndSeason(studentId, saison);
+        if (existant.isEmpty() && eleve.getPerson() != null) {
+            existant = premier(paiements.deLaPersonne(eleve.getPerson().getId(), clubId, saison));
+        }
+        if (paye && existant.isEmpty()) {
+            enregistrer(eleve.getPerson(), eleve, eleve.getGroup().getClub(), saison, auteur);
+        } else if (paye) {
+            relier(existant.get(), eleve.getPerson(), eleve, eleve.getGroup().getClub());
+        } else {
+            existant.ifPresent(paiements::delete);
+        }
+        return new Marque(eleve.getFullName(), clubId, eleve.getId());
+    }
+
+    /** Coche ou decoche un moniteur qui n'a pas forcement de fiche eleve. */
+    @Transactional
+    public Marque marquerMoniteur(Long monitorId, Long clubId, int saison, boolean paye, Monitor auteur) {
+        if (clubId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Club manquant");
+        }
+        guard.requireClubAccess(clubId);
+        exigerSaison(saison);
+        Monitor moniteur = monitors.findById(monitorId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Moniteur introuvable"));
+        boolean dansLeClub = !moniteur.isArchive() && moniteur.membershipIn(clubId) != null;
+        if (!dansLeClub) {
+            Person deja = moniteur.getPerson();
+            boolean aPaye = deja != null && !paiements.deLaPersonne(deja.getId(), clubId, saison).isEmpty();
+            if (!aPaye) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Moniteur introuvable");
+            }
+        }
+        Person person = personService.ensureFor(moniteur);
+        // ensureFor rattache la personne en memoire ; la requete suivante lit
+        // la base. Sans ecriture, un moniteur qui n'avait pas encore de
+        // personne serait introuvable a la ligne d'apres.
+        monitors.saveAndFlush(moniteur);
+        return marquerPersonne(person.getId(), clubId, saison, paye, auteur);
+    }
+
+    /** Coche ou decoche une personne du club, eleve ou moniteur. */
+    @Transactional
+    public Marque marquerPersonne(Long personId, Long clubId, int saison, boolean paye, Monitor auteur) {
+        if (clubId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Club manquant");
+        }
+        guard.requireClubAccess(clubId);
+        exigerSaison(saison);
+        Person person = persons.findById(personId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Personne introuvable"));
+        Club club = clubs.findById(clubId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Club introuvable"));
+
+        List<CotisationPayee> existants = new ArrayList<>(paiements.deLaPersonne(personId, clubId, saison));
+        Student eleve = eleveDuClub(personId, clubId);
+        if (eleve != null) {
+            paiements.findByStudent_IdAndSeason(eleve.getId(), saison).ifPresent(ligne -> {
+                if (existants.stream().noneMatch(e -> e.getId().equals(ligne.getId()))) {
+                    existants.add(ligne);
+                }
+            });
+        }
+        if (!estMembre(personId, clubId) && existants.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Personne introuvable");
+        }
+
+        if (paye && existants.isEmpty()) {
+            enregistrer(person, eleve, club, saison, auteur);
+        } else if (paye) {
+            relier(existants.get(0), person, eleve, club);
+        } else {
+            existants.forEach(paiements::delete);
+        }
+        return new Marque(person.getFullName(), clubId, eleve == null ? null : eleve.getId());
+    }
+
+    private void exigerSaison(int saison) {
         if (!saisons().contains(saison)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "La saison " + Season.label(saison) + " n'est pas ouverte aux paiements.");
         }
+    }
 
-        var existant = paiements.findByStudent_IdAndSeason(studentId, saison);
-        if (paye && existant.isEmpty()) {
-            CotisationPayee paiement = new CotisationPayee();
-            paiement.setStudent(eleve);
-            paiement.setSeason(saison);
-            paiement.setMarkedAt(Instant.now());
-            paiement.setMarkedBy(auteur);
-            paiements.save(paiement);
-        } else if (!paye) {
-            existant.ifPresent(paiements::delete);
+    private void enregistrer(Person person, Student eleve, Club club, int saison, Monitor auteur) {
+        CotisationPayee paiement = new CotisationPayee();
+        paiement.setPerson(person);
+        paiement.setStudent(eleve);
+        paiement.setClub(club);
+        paiement.setSeason(saison);
+        paiement.setMarkedAt(Instant.now());
+        paiement.setMarkedBy(auteur);
+        paiements.save(paiement);
+    }
+
+    /** Complete les liens manquants sans toucher a la date ni a l'auteur. */
+    private void relier(CotisationPayee paiement, Person person, Student eleve, Club club) {
+        boolean change = false;
+        if (paiement.getPerson() == null && person != null) {
+            paiement.setPerson(person);
+            change = true;
         }
-        return eleve;
+        if (paiement.getStudent() == null && eleve != null) {
+            paiement.setStudent(eleve);
+            change = true;
+        }
+        if (paiement.getClub() == null && club != null) {
+            paiement.setClub(club);
+            change = true;
+        }
+        if (change) {
+            paiements.save(paiement);
+        }
+    }
+
+    private boolean estMembre(Long personId, Long clubId) {
+        for (Student eleve : students.findByPerson_Id(personId)) {
+            if (eleve.getGroup() != null && clubId.equals(eleve.getGroup().getClub().getId())) {
+                return true;
+            }
+        }
+        for (Monitor moniteur : monitors.findByPerson_Id(personId)) {
+            if (!moniteur.isArchive() && moniteur.membershipIn(clubId) != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private Student eleveDuClub(Long personId, Long clubId) {
+        Student secours = null;
+        for (Student eleve : students.findByPerson_Id(personId)) {
+            if (eleve.getGroup() == null || !clubId.equals(eleve.getGroup().getClub().getId())) {
+                continue;
+            }
+            if (eleve.isActive()) {
+                return eleve;
+            }
+            if (secours == null) {
+                secours = eleve;
+            }
+        }
+        return secours;
+    }
+
+    private static java.util.Optional<CotisationPayee> premier(List<CotisationPayee> lignes) {
+        return lignes.isEmpty() ? java.util.Optional.empty() : java.util.Optional.of(lignes.get(0));
+    }
+
+    private static CotisationPayee paiementDe(MembreService.Fiche fiche,
+                                              Map<Long, CotisationPayee> parPersonne,
+                                              Map<Long, CotisationPayee> parEleve) {
+        if (fiche.personId() != null) {
+            CotisationPayee paiement = parPersonne.get(fiche.personId());
+            if (paiement != null) {
+                return paiement;
+            }
+        }
+        return fiche.studentId() == null ? null : parEleve.get(fiche.studentId());
+    }
+
+    private static String detail(CotisationPayee paiement) {
+        if (paiement == null) {
+            return "";
+        }
+        String quand = "le " + JOUR.format(paiement.getMarkedAt());
+        Monitor qui = paiement.getMarkedBy();
+        return qui == null ? quand : quand + " par " + qui.getFullName();
     }
 
     private static String texte(String valeur) {

@@ -382,7 +382,11 @@ public class DeletionService {
 
         // Les eleves et ce qui les suit.
         lignes += jdbc.update("delete from student_attendance where student_id in " + eleves, clubId);
-        lignes += jdbc.update("delete from cotisation_payee where student_id in " + eleves, clubId);
+        // club_id couvre les moniteurs sans fiche eleve ; student_id, les
+        // lignes d'avant V46 qui n'ont pas encore de club.
+        lignes += jdbc.update(
+                "delete from cotisation_payee where club_id = ? or student_id in " + eleves,
+                clubId, clubId);
         lignes += jdbc.update("delete from belt_change where student_id in " + eleves, clubId);
         lignes += jdbc.update("delete from student_photo where student_id in " + eleves, clubId);
         lignes += jdbc.update("delete from student where group_id in " + groupes, clubId);
@@ -424,6 +428,7 @@ public class DeletionService {
                  where id not in (select person_id from monitor where person_id is not null)
                    and id not in (select person_id from student where person_id is not null)
                    and id not in (select person_id from cash_entry where person_id is not null)
+                   and id not in (select person_id from cotisation_payee where person_id is not null)
                 """);
 
         log.warn("Club « {} » supprime par {} : {} lignes. Sauvegarde {} prise avant.",

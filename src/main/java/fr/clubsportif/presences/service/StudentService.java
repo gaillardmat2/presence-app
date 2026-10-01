@@ -259,6 +259,12 @@ public class StudentService {
         // student_photo suivent la fiche.
         jdbc.update("delete from student_attendance where student_id = ?", id);
         jdbc.update("delete from alert where student_id = ?", id);
+        // La cotisation suit l'eleve, sauf s'il reste moniteur : c'est alors
+        // la meme personne, et elle doit toujours sa cotisation. Detacher la
+        // fiche avant la suppression, sinon la cascade emporte le paiement.
+        if (personne != null && resteMoniteur(personne.getId())) {
+            jdbc.update("update cotisation_payee set student_id = null where student_id = ?", id);
+        }
         studentRepository.delete(student);
         studentRepository.flush();
 
@@ -267,16 +273,24 @@ public class StudentService {
         }
     }
 
+    /** La personne a encore un compte moniteur : sa cotisation ne part pas avec l'eleve. */
+    private boolean resteMoniteur(Long personId) {
+        Long compte = jdbc.queryForObject(
+                "select count(*) from monitor where person_id = ?", Long.class, personId);
+        return compte != null && compte > 0;
+    }
+
     /**
      * Plus rien ne designe cette personne : ni compte moniteur, ni autre fiche
-     * d'eleve, ni cotisation inscrite au livre.
+     * d'eleve, ni cotisation inscrite au livre, ni cotisation cochee.
      */
     private boolean personneOrpheline(Long personId) {
         Long compte = jdbc.queryForObject("""
                 select (select count(*) from monitor where person_id = ?)
                      + (select count(*) from student where person_id = ?)
                      + (select count(*) from cash_entry where person_id = ?)
-                """, Long.class, personId, personId, personId);
+                     + (select count(*) from cotisation_payee where person_id = ?)
+                """, Long.class, personId, personId, personId, personId);
         return compte != null && compte == 0;
     }
 

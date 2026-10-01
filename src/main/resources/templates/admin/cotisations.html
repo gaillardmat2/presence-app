@@ -15,7 +15,7 @@
             <div class="overline" th:text="${club.name}">Club</div>
             <h1>Cotisations</h1>
             <div class="subtitle"
-                 th:text="|Saison ${saisonLibelle} · ${etat.payes} payée(s) sur ${etat.total} élève(s)|">
+                 th:text="|Saison ${saisonLibelle} · ${etat.payes} payée(s) sur ${etat.total} membre(s)|">
                 Saison
             </div>
         </div>
@@ -36,7 +36,7 @@
         <div class="field">
             <label for="groupe">Groupe</label>
             <select id="groupe" name="groupe" onchange="this.form.submit()">
-                <option value="">Tous les groupes</option>
+                <option value="">Tout le club</option>
                 <option th:each="g : ${groups}" th:value="${g.id}" th:text="${g.name}"
                         th:selected="${selectedGroupId != null and selectedGroupId == g.id}">Groupe</option>
             </select>
@@ -65,26 +65,36 @@
         <table>
             <thead>
             <tr>
-                <th>Élève</th>
+                <th>Membre</th>
+                <th>Rôle</th>
                 <th>Groupe</th>
                 <th>Cotisation</th>
                 <th></th>
             </tr>
             </thead>
             <tbody>
-            <tr th:each="l : ${etat.lignes}" data-recherche-ligne th:attr="data-recherche-texte=${l.nom}">
+            <tr th:each="l : ${etat.lignes}" data-recherche-ligne
+                th:attr="data-recherche-texte=${l.nom + ' ' + l.roles}">
                 <td>
-                    <a th:href="@{/admin/eleves/{id}(id=${l.eleve.id})}" th:text="${l.nom}">Nom</a>
-                    <span class="pill pill-muted" th:unless="${l.eleve.active}">Retiré</span>
+                    <a th:if="${l.studentId != null}" th:href="@{/admin/eleves/{id}(id=${l.studentId})}"
+                       th:text="${l.nom}">Nom</a>
+                    <a th:if="${l.studentId == null and l.monitorId != null}"
+                       th:href="@{/admin/moniteurs/{id}(id=${l.monitorId}, club=${club.id})}"
+                       th:text="${l.nom}">Nom</a>
+                    <span th:if="${l.studentId == null and l.monitorId == null}" th:text="${l.nom}">Nom</span>
+                    <span class="pill pill-muted" th:unless="${l.actif}" th:text="${l.statut}">Retiré</span>
                 </td>
-                <td th:text="${l.eleve.group.name}">Groupe</td>
+                <td th:text="${l.roles}">Élève</td>
+                <td th:text="${l.groupe}">Groupe</td>
                 <td>
                     <span class="pill pill-accent" th:if="${l.paye}">Payé</span>
                     <span class="pill pill-danger" th:unless="${l.paye}">Non payé</span>
                     <div class="stat-note" th:if="${l.paye}" th:text="${l.detail}">le 12/06/2026</div>
                 </td>
                 <td class="actions">
-                    <form method="post" th:action="@{/admin/cotisations/{id}(id=${l.eleve.id})}" class="inline">
+                    <form method="post" th:action="@{/admin/cotisations/{id}(id=${l.cibleId})}" class="inline">
+                        <input type="hidden" name="cible" th:value="${l.cible}">
+                        <input type="hidden" name="club" th:value="${club.id}">
                         <input type="hidden" name="saison" th:value="${saison}">
                         <input type="hidden" name="paye" th:value="${!l.paye}">
                         <input type="hidden" name="filtre" th:value="${filtre}">
@@ -99,19 +109,21 @@
         </table>
 
         <div class="empty" data-recherche-vide hidden>
-            Aucun élève ne correspond à cette recherche.
+            Aucun membre ne correspond à cette recherche.
         </div>
     </div>
 
     <div class="empty" th:if="${etat.lignes.isEmpty()}" style="margin-top: 14px">
         <span th:if="${filtre == 'payes'}">Personne n'a encore payé pour cette saison.</span>
         <span th:if="${filtre == 'non-payes'}">Tout le monde a payé pour cette saison.</span>
-        <span th:if="${filtre == 'tous'}">Aucun élève dans ce club pour ce filtre.</span>
+        <span th:if="${filtre == 'tous'}">Aucun membre dans ce club pour ce filtre.</span>
     </div>
 
     <p class="hint" style="margin-top: 12px">
-        Une cotisation vaut pour une saison, de septembre à août. À partir du 1er juin, la
-        saison suivante s'ajoute au sélecteur : on peut y marquer ceux qui paient d'avance.
+        Une cotisation vaut pour une saison, de septembre à août. Élèves, moniteurs
+        et administrateurs y figurent : chacun en doit une, même sans groupe.
+        « Tout le club » les montre tous ; un groupe ne garde que ceux qui y sont
+        rattachés. À partir du 1er juin, la saison suivante s'ajoute au sélecteur.
         Le même oui/non se règle aussi sur la fiche de chaque élève.
     </p>
 

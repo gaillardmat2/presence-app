@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Membres du club')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+    <nav th:replace="~{fragments/adminnav :: nav('membres')}"></nav>
+    <form th:replace="~{fragments/adminnav :: clubpicker('/admin/membres')}"></form>
+
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${club.name}">Club</div>
+            <h1>Membres du club</h1>
+            <div class="subtitle" th:text="|${membres.size()} membre(s)|">Membres</div>
+        </div>
+    </div>
+
+    <form method="get" th:action="@{/admin/membres}" style="margin-bottom: 16px">
+        <input type="hidden" name="club" th:value="${club.id}">
+        <div class="field" style="max-width: 320px; margin: 0">
+            <label for="groupe">Groupe</label>
+            <select id="groupe" name="groupe" onchange="this.form.submit()">
+                <option value="">Tout le club</option>
+                <option th:each="g : ${groups}" th:value="${g.id}" th:text="${g.name}"
+                        th:selected="${selectedGroupId != null and selectedGroupId == g.id}">Groupe</option>
+            </select>
+        </div>
+    </form>
+
+    <div class="table-wrap" data-recherche>
+        <th:block th:unless="${membres.isEmpty()}">
+            <div th:replace="~{fragments/layout :: recherche('admin-membres')}"></div>
+        </th:block>
+        <table>
+            <thead>
+            <tr>
+                <th>Membre</th>
+                <th>Rôle</th>
+                <th>Groupe</th>
+                <th>État</th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="m : ${membres}" data-recherche-ligne
+                th:attr="data-recherche-texte=${m.nom + ' ' + m.roles}">
+                <td th:text="${m.nom}">Nom</td>
+                <td th:text="${m.roles}">Élève</td>
+                <td>
+                    <span th:text="${m.groupe}">Groupe</span>
+                </td>
+                <td>
+                    <span class="pill pill-accent" th:if="${m.actif}" th:text="${m.statut}">Actif</span>
+                    <span class="pill pill-muted" th:unless="${m.actif}" th:text="${m.statut}">Retiré</span>
+                </td>
+                <td class="actions">
+                    <a class="btn btn-outline btn-sm" th:if="${m.studentId != null}"
+                       th:href="@{/admin/eleves/{id}(id=${m.studentId})}">Fiche élève</a>
+                    <a class="btn btn-outline btn-sm" th:if="${m.monitorId != null}"
+                       th:href="@{/admin/moniteurs/{id}(id=${m.monitorId}, club=${club.id})}">Fiche moniteur</a>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+
+        <div class="empty" data-recherche-vide hidden>
+            Aucun membre ne correspond à cette recherche.
+        </div>
+    </div>
+
+    <div class="empty" th:if="${membres.isEmpty()}" style="margin-top: 14px">
+        Aucun membre dans ce club pour ce filtre.
+    </div>
+
+    <p class="hint" style="margin-top: 12px">
+        Élèves et moniteurs du club, une seule fois quand c'est la même personne.
+        Quelqu'un sans groupe — un moniteur non rattaché — apparaît avec
+        « Tout le club ». Les comptes archivés n'en font plus partie.
+    </p>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>
