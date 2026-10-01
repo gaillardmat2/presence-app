@@ -8,21 +8,33 @@
 
 <main class="container">
     <nav th:replace="~{fragments/adminnav :: nav('cotisations')}"></nav>
-    <form th:replace="~{fragments/adminnav :: clubpicker('/admin/cotisations')}"></form>
+    <div class="no-print">
+        <form th:replace="~{fragments/adminnav :: clubpicker('/admin/cotisations')}"></form>
+    </div>
 
     <div class="page-head">
         <div>
             <div class="overline" th:text="${club.name}">Club</div>
             <h1>Cotisations</h1>
-            <div class="subtitle"
-                 th:text="|Saison ${saisonLibelle} · ${etat.payes} payée(s) sur ${etat.total} membre(s)|">
-                Saison
+            <div class="subtitle">
+                <span th:text="|Saison ${saisonLibelle}|">Saison</span>
+                <span th:each="g : ${groups}"
+                      th:if="${selectedGroupId != null and selectedGroupId == g.id}"
+                      th:text="| · ${g.name}|"> · Groupe</span>
+                <span th:if="${filtre == 'payes'}"> · Payés</span>
+                <span th:if="${filtre == 'non-payes'}"> · Non payés</span>
+                <span th:text="| · ${etat.payes} payée(s) sur ${etat.total} membre(s)|"> · compte</span>
             </div>
+        </div>
+        <div class="row-inline no-print" style="flex-wrap: wrap; gap: 8px">
+            <a class="btn btn-outline"
+               th:href="@{/admin/cotisations/export.xlsx(club=${club.id}, saison=${saison}, groupe=${selectedGroupId}, filtre=${filtre})}">Exporter (Excel)</a>
+            <button class="btn btn-accent" type="button" onclick="window.print()">Imprimer</button>
         </div>
     </div>
 
     <!-- La saison et le groupe voyagent avec le filtre, et inversement. -->
-    <form method="get" th:action="@{/admin/cotisations}" class="stats-filters" style="margin-bottom: 14px">
+    <form method="get" th:action="@{/admin/cotisations}" class="stats-filters no-print" style="margin-bottom: 14px">
         <input type="hidden" name="club" th:value="${club.id}">
         <input type="hidden" name="filtre" th:value="${filtre}">
         <div class="field">
@@ -69,7 +81,7 @@
                 <th>Rôle</th>
                 <th>Groupe</th>
                 <th>Cotisation</th>
-                <th></th>
+                <th class="no-print"></th>
             </tr>
             </thead>
             <tbody>
@@ -91,7 +103,7 @@
                     <span class="pill pill-danger" th:unless="${l.paye}">Non payé</span>
                     <div class="stat-note" th:if="${l.paye}" th:text="${l.detail}">le 12/06/2026</div>
                 </td>
-                <td class="actions">
+                <td class="actions no-print">
                     <form method="post" th:action="@{/admin/cotisations/{id}(id=${l.cibleId})}" class="inline">
                         <input type="hidden" name="cible" th:value="${l.cible}">
                         <input type="hidden" name="club" th:value="${club.id}">
@@ -119,7 +131,7 @@
         <span th:if="${filtre == 'tous'}">Aucun membre dans ce club pour ce filtre.</span>
     </div>
 
-    <p class="hint" style="margin-top: 12px">
+    <p class="hint no-print" style="margin-top: 12px">
         Une cotisation vaut pour une saison, de septembre à août. Élèves, moniteurs
         et administrateurs y figurent : chacun en doit une, même sans groupe.
         « Tout le club » les montre tous ; un groupe ne garde que ceux qui y sont

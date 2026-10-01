@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.text.Normalizer;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -311,6 +312,51 @@ public class CotisationService {
             }
         }
         return new Etat(retenues, toutes.size(), payes);
+    }
+
+    /**
+     * Le meme etat que l'ecran, en classeur. Pas de montant : une cotisation
+     * est un oui ou un non, et le fichier ne doit pas en inventer un.
+     */
+    public static byte[] classeur(Etat etat, int saison) {
+        String libelle = Season.label(saison);
+        XlsxWriter classeur = new XlsxWriter();
+        XlsxWriter.Feuille feuille = classeur.feuille("Cotisations")
+                .largeurs(22, 18, 28, 24, 14, 16);
+        feuille.entete("Nom", "Prénom", "Rôle", "Groupe", "Saison", "Statut");
+        for (Ligne ligne : etat.lignes()) {
+            MembreService.Fiche fiche = ligne.membre();
+            feuille.ligne(
+                    XlsxWriter.Cell.texte(fiche.nomFamille()),
+                    XlsxWriter.Cell.texte(fiche.prenom()),
+                    XlsxWriter.Cell.texte(ligne.getRoles()),
+                    XlsxWriter.Cell.texte(ligne.getGroupe()),
+                    XlsxWriter.Cell.texte(libelle),
+                    XlsxWriter.Cell.texte(ligne.isPaye() ? "Payé" : "Non payé"));
+        }
+        return classeur.enOctets();
+    }
+
+    /** {@code cotisations-dojo-adultes-2025-2026-non-payes.xlsx}. */
+    public static String nomDeFichier(String club, String groupe, int saison, Filtre filtre) {
+        StringBuilder nom = new StringBuilder("cotisations-").append(slug(club));
+        if (groupe != null && !groupe.isBlank()) {
+            nom.append('-').append(slug(groupe));
+        }
+        nom.append('-').append(Season.label(saison));
+        if (filtre != null && filtre != Filtre.TOUS) {
+            nom.append('-').append(filtre.getCle());
+        }
+        return nom.append(".xlsx").toString();
+    }
+
+    private static String slug(String valeur) {
+        String base = Normalizer.normalize(valeur == null ? "" : valeur, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .replaceAll("[^A-Za-z0-9]+", "-")
+                .replaceAll("(^-|-$)", "")
+                .toLowerCase();
+        return base.isBlank() ? "club" : base;
     }
 
     /** La courante, et la suivante des juin : ce qu'on coche sur une fiche. */

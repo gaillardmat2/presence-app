@@ -6,6 +6,8 @@ import fr.clubsportif.presences.security.AccessGuard;
 import fr.clubsportif.presences.security.CurrentUser;
 import fr.clubsportif.presences.service.ClubService;
 import fr.clubsportif.presences.service.CotisationService;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -67,6 +69,38 @@ public class AdminCotisationController {
         model.addAttribute("filtre", f.getCle());
         model.addAttribute("etat", cotisations.etat(club.getId(), choisie, groupId, f));
         return "admin/cotisations";
+    }
+
+    /**
+     * Le meme etat que l'ecran, en classeur. La saison, le groupe et le filtre
+     * paye / non paye voyagent dans l'adresse : le fichier est la liste
+     * affichee, pas une autre. L'adresse est sous {@code /admin/**}, donc les
+     * memes roles que la page, et {@code etat} verifie encore le club.
+     */
+    @GetMapping("/export.xlsx")
+    public ResponseEntity<byte[]> exporter(@RequestParam(value = "club", required = false) Long clubId,
+                                           @RequestParam(value = "saison", required = false) Integer saison,
+                                           @RequestParam(value = "groupe", required = false) Long groupId,
+                                           @RequestParam(value = "filtre", required = false) String filtre) {
+        Club club = support.resolveClub(clubId);
+        String groupe = null;
+        if (groupId != null) {
+            guard.requireGroupAccess(groupId);
+            var demande = clubService.requireGroup(groupId);
+            if (demande.getClub().getId().equals(club.getId())) {
+                groupe = demande.getName();
+            }
+        }
+        int choisie = cotisations.saison(saison);
+        CotisationService.Filtre f = CotisationService.Filtre.parse(filtre);
+        CotisationService.Etat etat = cotisations.etat(club.getId(), choisie, groupId, f);
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .header("Content-Disposition", "attachment; filename=\""
+                        + CotisationService.nomDeFichier(club.getName(), groupe, choisie, f) + "\"")
+                .body(CotisationService.classeur(etat, choisie));
     }
 
     /**
