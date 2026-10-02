@@ -81,6 +81,71 @@ class PayrollExportTest {
         assertTrue(feuille.contains("&quot;repos&quot;"), feuille);
     }
 
+    @Test
+    void laSignatureReconnaitPngJpegEtWebp() {
+        assertEquals("png", ClubSignatureService.format(
+                new byte[] {(byte) 0x89, 0x50, 0x4E, 0x47, 0, 0, 0, 0}));
+        assertEquals("jpeg", ClubSignatureService.format(
+                new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0}));
+        byte[] webp = new byte[12];
+        webp[0] = 'R';
+        webp[1] = 'I';
+        webp[2] = 'F';
+        webp[3] = 'F';
+        webp[8] = 'W';
+        webp[9] = 'E';
+        webp[10] = 'B';
+        webp[11] = 'P';
+        assertEquals("webp", ClubSignatureService.format(webp));
+        assertNull(ClubSignatureService.format(new byte[] {1, 2, 3}));
+    }
+
+    /** Sans image, le classeur ne gagne pas de dessin : Excel refuse un lien mort. */
+    @Test
+    void sansImageLeClasseurNaPasDeDessin() {
+        XlsxWriter classeur = new XlsxWriter();
+        classeur.feuille("F").entete("A").ligne(XlsxWriter.Cell.texte("ok"));
+        classeur.feuille("F").image(0, 0, null, "png", 10, 10);
+        List<String> pieces = entrees(classeur.enOctets());
+        assertTrue(pieces.stream().noneMatch(p -> p.contains("drawing") || p.startsWith("xl/media/")),
+                pieces.toString());
+    }
+
+    /**
+     * La signature est un PNG ancre sur la feuille, declare dans les types et
+     * relie par un dessin. Deux feuilles qui portent les memes octets ne
+     * dupliquent pas le fichier.
+     */
+    @Test
+    void uneImageEstAncreeEtPartagee() {
+        byte[] png = new byte[] {(byte) 0x89, 0x50, 0x4E, 0x47, 1, 2, 3};
+        XlsxWriter classeur = new XlsxWriter();
+        classeur.feuille("A").sansEnteteEnPremiereLigne()
+                .ligne(XlsxWriter.Cell.texte("L'organisation,"))
+                .image(3, 0, png, "png", 800, 200);
+        classeur.feuille("B").sansEnteteEnPremiereLigne()
+                .image(3, 1, png, "png", 800, 200);
+
+        List<String> pieces = entrees(classeur.enOctets());
+        assertTrue(pieces.contains("xl/media/image1.png"), pieces.toString());
+        assertTrue(pieces.contains("xl/drawings/drawing1.xml"), pieces.toString());
+        assertTrue(pieces.contains("xl/drawings/drawing2.xml"), pieces.toString());
+        assertTrue(pieces.contains("xl/drawings/_rels/drawing1.xml.rels"), pieces.toString());
+        assertTrue(pieces.contains("xl/worksheets/_rels/sheet1.xml.rels"), pieces.toString());
+        assertEquals(1L, pieces.stream().filter(p -> p.startsWith("xl/media/")).count());
+
+        String types = piece(classeur.enOctets(), "[Content_Types].xml");
+        assertTrue(types.contains("Extension=\"png\""), types);
+        assertTrue(types.contains("drawing+xml"), types);
+
+        String feuille = piece(classeur.enOctets(), "xl/worksheets/sheet1.xml");
+        assertTrue(feuille.contains("<drawing r:id=\"rId1\"/>"), feuille);
+
+        String dessin = piece(classeur.enOctets(), "xl/drawings/drawing1.xml");
+        assertTrue(dessin.contains("<xdr:col>3</xdr:col>"), dessin);
+        assertTrue(dessin.contains("r:embed=\"rId1\""), dessin);
+    }
+
     private String piece(byte[] classeur, String nom) {
         try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(classeur))) {
             ZipEntry entree;

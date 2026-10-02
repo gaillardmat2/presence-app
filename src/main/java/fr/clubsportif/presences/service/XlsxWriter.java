@@ -6,6 +6,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -32,6 +33,12 @@ import java.util.zip.ZipOutputStream;
  * 29 fevrier 1900 qui n'a jamais existe mais que le format perpetue. Une date
  * ecrite en texte se trierait dans le desordre et ne se soustrairait pas : elle
  * part donc en nombre, avec un format d'affichage.
+ *
+ * <h2>Une image, quand il le faut</h2>
+ * Une signature se pose sur la convention. Une feuille sait donc ancrer une
+ * image sur une cellule. Rien d'autre : pas de formes, pas de graphiques. Sans
+ * octets, l'appel ne change pas le classeur — un export sans signature reste
+ * un fichier que Excel ouvre.
  */
 public final class XlsxWriter {
 
@@ -132,6 +139,7 @@ public final class XlsxWriter {
 
         private final String nom;
         private final List<List<Cell>> lignes = new ArrayList<>();
+        private final List<ImageAncree> images = new ArrayList<>();
         private int[] largeurs = new int[0];
         private boolean enteteEnPremiereLigne = true;
 
@@ -174,8 +182,48 @@ public final class XlsxWriter {
             return this;
         }
 
+        /**
+         * Ancre une image sur une cellule. {@code colonne} et {@code ligne}
+         * partent de zero. L'image flotte : elle ne decale pas les lignes, et
+         * les lignes vides qui suivent sont ce qui lui garde sa place a
+         * l'impression.
+         *
+         * <p>Sans octets, ou avec une taille nulle, l'appel ne fait rien. Un
+         * export dont la signature n'a pas encore ete importee reste un
+         * classeur valide, simplement sans image.</p>
+         */
+        public Feuille image(int colonne, int ligne, byte[] donnees, String extension,
+                             int largeurPx, int hauteurPx) {
+            if (donnees == null || donnees.length == 0 || largeurPx <= 0 || hauteurPx <= 0) {
+                return this;
+            }
+            String ext = "jpeg".equalsIgnoreCase(extension) || "jpg".equalsIgnoreCase(extension)
+                    ? "jpeg" : "png";
+            long[] taille = tailleAffichee(largeurPx, hauteurPx);
+            images.add(new ImageAncree(Math.max(0, colonne), Math.max(0, ligne),
+                    donnees, ext, taille[0], taille[1]));
+            return this;
+        }
+
         public int nombreDeLignes() {
             return lignes.size();
+        }
+    }
+
+    /** Une image posee sur une feuille. Les tailles sont en EMU, l'unite d'Excel. */
+    private record ImageAncree(int colonne, int ligne, byte[] donnees, String extension, long cx, long cy) {
+    }
+
+    /** Un fichier dans {@code xl/media}, partage entre les feuilles qui portent la meme image. */
+    private static final class Media {
+        final byte[] donnees;
+        final String extension;
+        final String nom;
+
+        Media(byte[] donnees, String extension, int index) {
+            this.donnees = donnees;
+            this.extension = extension;
+            this.nom = "image" + index + "." + extension;
         }
     }
 
@@ -221,16 +269,37 @@ public final class XlsxWriter {
     }
 
     public byte[] enOctets() {
+        List<Media> medias = new ArrayList<>();
+        int[] numeroDessin = new int[feuilles.size()];
+        int dessins = 0;
+        for (int i = 0; i < feuilles.size(); i++) {
+            if (feuilles.get(i).images.isEmpty()) {
+                continue;
+            }
+            numeroDessin[i] = ++dessins;
+            for (ImageAncree image : feuilles.get(i).images) {
+                indexMedia(medias, image.donnees(), image.extension());
+            }
+        }
+
         try (ByteArrayOutputStream sortie = new ByteArrayOutputStream();
              ZipOutputStream zip = new ZipOutputStream(sortie)) {
 
-            ecrire(zip, "[Content_Types].xml", contentTypes());
+            ecrire(zip, "[Content_Types].xml", contentTypes(medias, dessins));
             ecrire(zip, "_rels/.rels", rels());
             ecrire(zip, "xl/workbook.xml", workbook());
             ecrire(zip, "xl/_rels/workbook.xml.rels", workbookRels());
             ecrire(zip, "xl/styles.xml", styles());
             for (int i = 0; i < feuilles.size(); i++) {
                 ecrire(zip, "xl/worksheets/sheet" + (i + 1) + ".xml", feuille(feuilles.get(i)));
+                if (numeroDessin[i] > 0) {
+                    ecrire(zip, "xl/worksheets/_rels/sheet" + (i + 1) + ".xml.rels",
+                            relsFeuille(numeroDessin[i]));
+                    ecrireDessin(zip, numeroDessin[i], feuilles.get(i), medias);
+                }
+            }
+            for (Media media : medias) {
+                ecrire(zip, "xl/media/" + media.nom, media.donnees);
             }
             zip.finish();
             return sortie.toByteArray();
@@ -241,17 +310,36 @@ public final class XlsxWriter {
 
     // ------------------------------------------------------------------ parts
 
-    private String contentTypes() {
+    private String contentTypes(List<Media> medias, int dessins) {
         StringBuilder xml = new StringBuilder();
         xml.append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>")
                 .append("<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">")
                 .append("<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>")
-                .append("<Default Extension=\"xml\" ContentType=\"application/xml\"/>")
-                .append("<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>")
+                .append("<Default Extension=\"xml\" ContentType=\"application/xml\"/>");
+        boolean png = false;
+        boolean jpeg = false;
+        for (Media media : medias) {
+            if ("jpeg".equals(media.extension)) {
+                jpeg = true;
+            } else {
+                png = true;
+            }
+        }
+        if (png) {
+            xml.append("<Default Extension=\"png\" ContentType=\"image/png\"/>");
+        }
+        if (jpeg) {
+            xml.append("<Default Extension=\"jpeg\" ContentType=\"image/jpeg\"/>");
+        }
+        xml.append("<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>")
                 .append("<Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>");
         for (int i = 0; i < feuilles.size(); i++) {
             xml.append("<Override PartName=\"/xl/worksheets/sheet").append(i + 1)
                     .append(".xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>");
+        }
+        for (int d = 1; d <= dessins; d++) {
+            xml.append("<Override PartName=\"/xl/drawings/drawing").append(d)
+                    .append(".xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawing+xml\"/>");
         }
         return xml.append("</Types>").toString();
     }
@@ -342,7 +430,11 @@ public final class XlsxWriter {
     private String feuille(Feuille feuille) {
         StringBuilder xml = new StringBuilder();
         xml.append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>")
-                .append("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">");
+                .append("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"");
+        if (!feuille.images.isEmpty()) {
+            xml.append(" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"");
+        }
+        xml.append(">");
 
         // La ligne d'en-tete reste visible : une paie se lit en descendant, et
         // sans cela on ne sait plus quelle colonne on regarde.
@@ -379,6 +471,9 @@ public final class XlsxWriter {
         if (feuille.enteteEnPremiereLigne && colonnes > 0 && feuille.lignes.size() > 1) {
             xml.append("<autoFilter ref=\"A1:").append(colonne(colonnes - 1))
                     .append(feuille.lignes.size()).append("\"/>");
+        }
+        if (!feuille.images.isEmpty()) {
+            xml.append("<drawing r:id=\"rId1\"/>");
         }
         return xml.append("</worksheet>").toString();
     }
@@ -463,8 +558,88 @@ public final class XlsxWriter {
     }
 
     private void ecrire(ZipOutputStream zip, String nom, String contenu) throws IOException {
+        ecrire(zip, nom, contenu.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private void ecrire(ZipOutputStream zip, String nom, byte[] contenu) throws IOException {
         zip.putNextEntry(new ZipEntry(nom));
-        zip.write(contenu.getBytes(StandardCharsets.UTF_8));
+        zip.write(contenu);
         zip.closeEntry();
+    }
+
+    /**
+     * 1 px a 96 dpi, et un cadre de 7 cm sur 2,8 cm. Une signature plus grande
+     * est reduite en gardant ses proportions ; une plus petite reste a sa taille.
+     */
+    private static final long EMU_PAR_PIXEL = 9525L;
+    private static final long LARGEUR_MAX = 7L * 360_000L;
+    private static final long HAUTEUR_MAX = 1_008_000L;
+
+    private static long[] tailleAffichee(int largeurPx, int hauteurPx) {
+        long cx = Math.max(1, largeurPx) * EMU_PAR_PIXEL;
+        long cy = Math.max(1, hauteurPx) * EMU_PAR_PIXEL;
+        double echelle = Math.min(1d, Math.min((double) LARGEUR_MAX / cx, (double) HAUTEUR_MAX / cy));
+        return new long[] {Math.max(1, Math.round(cx * echelle)), Math.max(1, Math.round(cy * echelle))};
+    }
+
+    private static int indexMedia(List<Media> medias, byte[] donnees, String extension) {
+        for (int i = 0; i < medias.size(); i++) {
+            Media media = medias.get(i);
+            if (media.extension.equals(extension) && Arrays.equals(media.donnees, donnees)) {
+                return i;
+            }
+        }
+        medias.add(new Media(donnees, extension, medias.size() + 1));
+        return medias.size() - 1;
+    }
+
+    private static String relsFeuille(int numeroDessin) {
+        return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+                + "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing\" Target=\"../drawings/drawing"
+                + numeroDessin + ".xml\"/>"
+                + "</Relationships>";
+    }
+
+    private void ecrireDessin(ZipOutputStream zip, int numero, Feuille feuille, List<Media> medias) throws IOException {
+        StringBuilder rels = new StringBuilder();
+        rels.append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>")
+                .append("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">");
+        StringBuilder xml = new StringBuilder();
+        xml.append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>")
+                .append("<xdr:wsDr xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\" ")
+                .append("xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" ")
+                .append("xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">");
+        int id = 1;
+        for (ImageAncree image : feuille.images) {
+            int media = indexMedia(medias, image.donnees(), image.extension());
+            String rId = "rId" + id;
+            rels.append("<Relationship Id=\"").append(rId)
+                    .append("\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"../media/")
+                    .append(medias.get(media).nom).append("\"/>");
+            ancre(xml, id, rId, image);
+            id++;
+        }
+        xml.append("</xdr:wsDr>");
+        rels.append("</Relationships>");
+        ecrire(zip, "xl/drawings/drawing" + numero + ".xml", xml.toString());
+        ecrire(zip, "xl/drawings/_rels/drawing" + numero + ".xml.rels", rels.toString());
+    }
+
+    private static void ancre(StringBuilder xml, int id, String rId, ImageAncree image) {
+        xml.append("<xdr:oneCellAnchor>")
+                .append("<xdr:from><xdr:col>").append(image.colonne()).append("</xdr:col><xdr:colOff>0</xdr:colOff>")
+                .append("<xdr:row>").append(image.ligne()).append("</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>")
+                .append("<xdr:ext cx=\"").append(image.cx()).append("\" cy=\"").append(image.cy()).append("\"/>")
+                .append("<xdr:pic><xdr:nvPicPr>")
+                .append("<xdr:cNvPr id=\"").append(id).append("\" name=\"Signature\"/>")
+                .append("<xdr:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></xdr:cNvPicPr>")
+                .append("</xdr:nvPicPr>")
+                .append("<xdr:blipFill><a:blip r:embed=\"").append(rId).append("\"/>")
+                .append("<a:stretch><a:fillRect/></a:stretch></xdr:blipFill>")
+                .append("<xdr:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"").append(image.cx())
+                .append("\" cy=\"").append(image.cy()).append("\"/></a:xfrm>")
+                .append("<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr>")
+                .append("</xdr:pic><xdr:clientData/></xdr:oneCellAnchor>");
     }
 }

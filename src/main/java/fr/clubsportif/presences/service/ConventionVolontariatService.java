@@ -54,6 +54,12 @@ import java.util.TreeSet;
 @Service
 public class ConventionVolontariatService {
 
+    private final ClubSignatureService signatures;
+
+    public ConventionVolontariatService(ClubSignatureService signatures) {
+        this.signatures = signatures;
+    }
+
     /**
      * Une prestation, telle que le classeur en a besoin.
      *
@@ -120,10 +126,14 @@ public class ConventionVolontariatService {
         List<Volontaire> volontaires = regrouper(prestations);
         List<DayOfWeek> jours = colonnes(club, prestations);
         List<Semaine> semaines = semaines(mois);
+        // Une seule lecture pour tous les onglets : la meme signature, le meme
+        // fichier dans le classeur. Absente, les conventions s'ecrivent quand
+        // meme — une image manquante ne doit pas bloquer la paie du mois.
+        ClubSignatureService.ImageClasseur signature = signatures.pourExcel(club.getId());
 
         console(classeur, club, mois, volontaires, jours, semaines);
         for (Volontaire volontaire : volontaires) {
-            convention(classeur, club, mois, volontaire, jours, semaines);
+            convention(classeur, club, mois, volontaire, jours, semaines, signature);
         }
     }
 
@@ -357,7 +367,8 @@ public class ConventionVolontariatService {
      * document qu'on n'ose pas signer.</p>
      */
     private void convention(XlsxWriter classeur, Club club, YearMonth mois, Volontaire volontaire,
-                            List<DayOfWeek> jours, List<Semaine> semaines) {
+                            List<DayOfWeek> jours, List<Semaine> semaines,
+                            ClubSignatureService.ImageClasseur signature) {
 
         XlsxWriter.Feuille f = classeur.feuille(volontaire.etiquette())
                 .sansEnteteEnPremiereLigne()
@@ -399,7 +410,7 @@ public class ConventionVolontariatService {
 
         indemnites(f, reperes);
         assurance(f, club);
-        secretEtSignatures(f, club, volontaire);
+        secretEtSignatures(f, club, volontaire, signature);
     }
 
     /** Les deux references dont le reste de la convention a besoin, et le total en cache. */
@@ -580,7 +591,8 @@ public class ConventionVolontariatService {
         f.ligneVide();
     }
 
-    private void secretEtSignatures(XlsxWriter.Feuille f, Club club, Volontaire volontaire) {
+    private void secretEtSignatures(XlsxWriter.Feuille f, Club club, Volontaire volontaire,
+                                    ClubSignatureService.ImageClasseur signature) {
         f.ligne(Cell.gras("Secret professionnel :"));
         f.ligneVide();
         f.ligne(Cell.texte("Le volontaire est soumis au respect du secret professionnel tel que prévu par le"));
@@ -606,6 +618,16 @@ public class ConventionVolontariatService {
         f.ligneVide();
         f.ligne(Cell.texte("Le volontaire,"), Cell.vide(), Cell.vide(), Cell.texte("L'organisation,"));
         f.ligne(Cell.texte(volontaire.nomComplet()));
+        // Sous « L'organisation », en colonne D — en face du nom du volontaire,
+        // pas par-dessus. Les lignes vides reservent la hauteur a l'impression :
+        // une image ancree sous la derniere ligne du classeur est coupee.
+        if (signature != null) {
+            f.image(3, f.nombreDeLignes() - 1, signature.png(), "png",
+                    signature.largeurPx(), signature.hauteurPx());
+            for (int i = 0; i < 6; i++) {
+                f.ligneVide();
+            }
+        }
     }
 
     // ----------------------------------------------------------------- outils

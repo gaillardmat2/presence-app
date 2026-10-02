@@ -54,6 +54,10 @@ public class BackupService {
      */
     static final List<String> TABLES = List.of(
             "club",
+            // La signature des conventions. Une par club, et legere. Juste
+            // apres club, qu'elle reference : sans elle, une base vide
+            // restauree signerait des conventions muettes.
+            "club_signature",
             // L'identite avant les fiches qui la portent : monitor et student
             // referencent person, et l'ordre inverse ferait echouer les cles.
             "person",

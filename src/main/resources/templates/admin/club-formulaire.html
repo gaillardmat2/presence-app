@@ -187,6 +187,54 @@
         </div>
     </form>
 
+    <!--
+      Hors du formulaire du club : un envoi de fichier a besoin de son propre
+      enctype, et ne doit pas repartir avec le nom, l'IBAN et les jours.
+      Visible seulement une fois le club cree — la signature se rattache a
+      un identifiant.
+    -->
+    <div class="card section" th:if="${clubForm.id != null}">
+        <div class="card-head">Signature du club</div>
+        <div class="card-body">
+            <p class="hint" style="margin: 0 0 14px">
+                Reprise sur chaque convention de volontariat, sous « L'organisation ».
+                Un nouvel envoi remplace la signature actuelle. PNG, JPEG ou WebP, 4 Mo maximum.
+            </p>
+
+            <div th:if="${signaturePresente}" style="margin-bottom: 14px">
+                <img th:src="@{/admin/clubs/{id}/signature(id=${clubForm.id}, v=${signatureVersion})}"
+                     alt="Signature actuelle du club"
+                     style="max-width: 420px; max-height: 160px; background: #fff; border: 1px solid var(--border-strong); border-radius: 8px; padding: 8px">
+            </div>
+            <p class="hint" th:unless="${signaturePresente}" style="margin: 0 0 14px">
+                Aucune signature pour l'instant. L'export Excel du volontariat
+                fonctionne quand même, sans image.
+            </p>
+
+            <form method="post" th:action="@{/admin/clubs/{id}/signature(id=${clubForm.id})}"
+                  enctype="multipart/form-data">
+                <div class="field">
+                    <label for="signature">Fichier</label>
+                    <input type="file" id="signature" name="fichier"
+                           accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" required>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-accent" type="submit"
+                            th:text="${signaturePresente} ? 'Remplacer la signature' : 'Importer la signature'">
+                        Importer la signature
+                    </button>
+                </div>
+            </form>
+
+            <form th:if="${signaturePresente}" method="post"
+                  th:action="@{/admin/clubs/{id}/signature/retirer(id=${clubForm.id})}"
+                  style="margin-top: 8px"
+                  data-confirmer="Retirer la signature du club ? Les prochains exports de volontariat n'en porteront plus.">
+                <button class="btn btn-outline btn-sm" type="submit">Retirer la signature</button>
+            </form>
+        </div>
+    </div>
+
 </main>
 
 <div th:replace="~{fragments/layout :: popup}"></div>

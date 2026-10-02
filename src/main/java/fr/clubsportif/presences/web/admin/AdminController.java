@@ -7,17 +7,24 @@ import fr.clubsportif.presences.repository.StudentRepository;
 import fr.clubsportif.presences.security.AccessGuard;
 import fr.clubsportif.presences.security.CurrentUser;
 import fr.clubsportif.presences.service.ClubService;
+import fr.clubsportif.presences.service.ClubSignatureService;
 import fr.clubsportif.presences.service.MonitorService;
 import fr.clubsportif.presences.service.StudentService;
 import fr.clubsportif.presences.web.form.ClubForm;
 import fr.clubsportif.presences.web.form.GroupForm;
 import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -36,6 +43,7 @@ public class AdminController {
     private final CurrentUser currentUser;
     private final AccessGuard guard;
     private final fr.clubsportif.presences.service.DeletionService deletionService;
+    private final ClubSignatureService signatures;
 
     public AdminController(ClubService clubService,
                            MonitorService monitorService,
@@ -44,7 +52,8 @@ public class AdminController {
                            AdminSupport support,
                            CurrentUser currentUser,
                            AccessGuard guard,
-                           fr.clubsportif.presences.service.DeletionService deletionService) {
+                           fr.clubsportif.presences.service.DeletionService deletionService,
+                           ClubSignatureService signatures) {
         this.clubService = clubService;
         this.monitorService = monitorService;
         this.studentService = studentService;
@@ -53,6 +62,7 @@ public class AdminController {
         this.currentUser = currentUser;
         this.guard = guard;
         this.deletionService = deletionService;
+        this.signatures = signatures;
     }
 
     @GetMapping
@@ -108,6 +118,7 @@ public class AdminController {
         // laissait lire la fiche d'un autre club.
         guard.requireClubAccess(id);
         model.addAttribute("clubForm", ClubForm.of(clubService.requireClub(id)));
+        preparerSignature(model, id);
         return "admin/club-formulaire";
     }
 
@@ -117,6 +128,7 @@ public class AdminController {
                            Model model,
                            RedirectAttributes redirect) {
         if (binding.hasErrors()) {
+            preparerSignature(model, form.getId());
             return "admin/club-formulaire";
         }
         // Un refus du metier revient EN ROUGE SUR LA FICHE, avec la saisie
@@ -134,9 +146,70 @@ public class AdminController {
         } catch (org.springframework.web.server.ResponseStatusException e) {
             model.addAttribute("error", e.getReason() == null
                     ? "Le club n'a pas pu etre enregistre." : e.getReason());
+            preparerSignature(model, form.getId());
             return "admin/club-formulaire";
         }
         return "redirect:/admin/clubs";
+    }
+
+    /**
+     * La signature reprise sur les conventions de volontariat.
+     *
+     * <p>L'adresse est sous {@code /admin}, donc deja reservee au gerant et a
+     * l'administrateur systeme. {@code requireClubAccess} tranche en plus le
+     * club : un gerant ne remplace pas la signature d'un club qui n'est pas
+     * le sien. Le service refait ce controle a l'ecriture.</p>
+     */
+    @GetMapping("/clubs/{id}/signature")
+    public ResponseEntity<byte[]> signature(@PathVariable Long id) {
+        guard.requireClubAccess(id);
+        var signature = signatures.trouver(id);
+        if (signature.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        var trouvee = signature.get();
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(
+                        trouvee.getContentType() == null ? "image/png" : trouvee.getContentType()))
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(30)).cachePrivate())
+                .body(trouvee.getData());
+    }
+
+    @PostMapping("/clubs/{id}/signature")
+    public String importerSignature(@PathVariable Long id,
+                                    @RequestParam("fichier") MultipartFile fichier,
+                                    RedirectAttributes redirect) {
+        try {
+            signatures.enregistrer(id, fichier);
+            redirect.addFlashAttribute("info", "Signature du club enregistrée.");
+        } catch (ResponseStatusException e) {
+            if (e.getStatusCode().value() == 403) {
+                throw e;
+            }
+            redirect.addFlashAttribute("error", e.getReason() == null
+                    ? "La signature n'a pas pu être enregistrée." : e.getReason());
+        }
+        return "redirect:/admin/clubs/" + id;
+    }
+
+    @PostMapping("/clubs/{id}/signature/retirer")
+    public String retirerSignature(@PathVariable Long id, RedirectAttributes redirect) {
+        signatures.retirer(id);
+        redirect.addFlashAttribute("info", "Signature du club retirée.");
+        return "redirect:/admin/clubs/" + id;
+    }
+
+    /** L'apercu de la fiche : ce qui partira dans le classeur, ou rien. */
+    private void preparerSignature(Model model, Long clubId) {
+        if (clubId == null) {
+            model.addAttribute("signaturePresente", false);
+            model.addAttribute("signatureVersion", 0L);
+            return;
+        }
+        var signature = signatures.trouver(clubId);
+        model.addAttribute("signaturePresente", signature.isPresent());
+        model.addAttribute("signatureVersion",
+                signature.map(s -> s.getUpdatedAt().getEpochSecond()).orElse(0L));
     }
 
     @PostMapping("/clubs/{id}/supprimer")
