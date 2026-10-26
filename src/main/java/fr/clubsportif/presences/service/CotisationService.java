@@ -322,6 +322,7 @@ public class CotisationService {
         String libelle = Season.label(saison);
         XlsxWriter classeur = new XlsxWriter();
         XlsxWriter.Feuille feuille = classeur.feuille("Cotisations")
+                .impression(XlsxWriter.Impression.a4Portrait())
                 .largeurs(22, 18, 28, 24, 14, 16);
         feuille.entete("Nom", "Prénom", "Rôle", "Groupe", "Saison", "Statut");
         for (Ligne ligne : etat.lignes()) {

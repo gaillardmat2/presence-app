@@ -290,7 +290,8 @@ public class RegisterExportService {
     public byte[] classeur(Club club, List<Bloc> blocs, LocalDate du, LocalDate au) {
         XlsxWriter classeur = new XlsxWriter();
 
-        XlsxWriter.Feuille resume = classeur.feuille("Récapitulatif").sansEnteteEnPremiereLigne();
+        XlsxWriter.Feuille resume = classeur.feuille("Récapitulatif").sansEnteteEnPremiereLigne()
+                .impression(XlsxWriter.Impression.a4Portrait());
         resume.largeurs(34, 12, 12, 12);
         resume.ligne(Cell.gras(club.getName() + " — registre des présences"));
         resume.ligne(Cell.texte("Du " + jourCourt(du) + " au " + jourCourt(au)));
@@ -306,7 +307,12 @@ public class RegisterExportService {
         resume.ligne(Cell.texte("P présent · R retard · E absence excusée · A absent · vide : rien de saisi"));
 
         for (Bloc bloc : blocs) {
-            XlsxWriter.Feuille feuille = classeur.feuille(bloc.getGroupe()).sansEnteteEnPremiereLigne();
+            // Une colonne par seance : la feuille est large par nature. Couchee,
+            // tout dans la largeur, et autant de pages en hauteur qu'il faut —
+            // une page unique reduirait trois cents eleves a l'illisible.
+            XlsxWriter.Feuille feuille = classeur.feuille(bloc.getGroupe())
+                    .sansEnteteEnPremiereLigne()
+                    .impression(XlsxWriter.Impression.a4Paysage());
             int[] largeurs = new int[bloc.getDates().size() + 3];
             largeurs[0] = 26;
             for (int i = 1; i < largeurs.length; i++) {

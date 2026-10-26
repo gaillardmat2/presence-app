@@ -154,7 +154,8 @@ public class StudentExportService {
         XlsxWriter classeur = new XlsxWriter();
 
         if (blocs.size() > 1) {
-            XlsxWriter.Feuille resume = classeur.feuille("Récapitulatif").sansEnteteEnPremiereLigne();
+            XlsxWriter.Feuille resume = classeur.feuille("Récapitulatif").sansEnteteEnPremiereLigne()
+                    .impression(XlsxWriter.Impression.a4Portrait());
             resume.largeurs(34, 14, 26);
             resume.ligne(Cell.gras(club.getName() + " — élèves par groupe"));
             resume.ligne(Cell.texte("Saison " + Season.label(saison)));
@@ -172,6 +173,9 @@ public class StudentExportService {
 
         for (Bloc bloc : blocs) {
             XlsxWriter.Feuille feuille = classeur.feuille(bloc.getGroupe().getName())
+                    // Neuf colonnes, dont l'e-mail : couchee, sinon la moitie
+                    // part sur une deuxieme page.
+                    .impression(XlsxWriter.Impression.a4Paysage())
                     .largeurs(20, 18, 12, 18, 22, 26, 16, 30, 14);
             feuille.entete(COLONNES.toArray(new String[0]));
             for (Ligne ligne : bloc.getLignes()) {

@@ -46,6 +46,7 @@ public class SurveyExportService {
 
     private void synthese(XlsxWriter classeur, SurveyService.Resultats resultats) {
         XlsxWriter.Feuille feuille = classeur.feuille("Synthese")
+                .impression(XlsxWriter.Impression.a4Portrait())
                 .sansEnteteEnPremiereLigne()
                 .largeurs(60, 14, 12);
 
@@ -97,7 +98,9 @@ public class SurveyExportService {
             largeurs[i] = 26;
         }
 
-        XlsxWriter.Feuille feuille = classeur.feuille("Par personne").largeurs(largeurs);
+        XlsxWriter.Feuille feuille = classeur.feuille("Par personne")
+                .impression(XlsxWriter.Impression.a4Paysage())
+                .largeurs(largeurs);
 
         List<String> entetes = new ArrayList<>();
         entetes.add("N°");

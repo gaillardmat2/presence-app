@@ -3204,6 +3204,42 @@
           <code>styles.xml</code>, « aucun » et « gray125 », sont imposés par le format : Excel
           refuse le fichier s'ils manquent, même inutilisés.
         </p>
+        <h4>La mise en page à l'impression</h4>
+        <p>
+          Un classeur sans réglage d'impression s'imprime avec ceux d'Excel : A4 portrait à 100 %,
+          coupé où le hasard veut. Une convention de volontariat qui dépassait de trois lignes
+          sortait donc sur deux feuilles, la seconde ne portant que la signature ; un registre large
+          de vingt séances partait en colonnes orphelines sur une deuxième page. Le réglage est
+          désormais écrit <em>dans le fichier</em> et s'applique à l'ouverture, sans passer par
+          « Mise en page ».
+        </p>
+        <p>
+          Le record <code>XlsxWriter.Impression</code> porte quatre choses : orientation, pages en
+          largeur, pages en hauteur et répétition de l'en-tête. <strong>Zéro page en hauteur veut
+          dire « autant qu'il en faut »</strong> — c'est le réglage des listes, forcer trois cents
+          lignes sur une feuille les rendrait illisibles ; <code>surUnePage()</code> est réservé aux
+          documents courts, la convention et ce qui lui ressemble. Trois détails de format :
+          « ajuster à » n'est actif que si la feuille déclare
+          <code>&lt;sheetPr&gt;&lt;pageSetUpPr fitToPage="1"/&gt;</code>, le <code>fitToWidth</code>
+          de <code>pageSetup</code> seul étant ignoré ; l'ordre
+          <code>printOptions</code>, <code>pageMargins</code>, <code>pageSetup</code>, puis
+          <code>drawing</code> est imposé par le schéma, et un fichier qui l'inverse est refusé à
+          l'ouverture sans qu'Excel dise lequel manque ; enfin la ligne d'en-tête répétée n'est pas
+          un attribut de la feuille mais un nom défini réservé,
+          <code>_xlnm.Print_Titles</code>, dans <code>workbook.xml</code> — d'où le nom de feuille
+          mis entre apostrophes, celles du nom doublées, faute de quoi « L'Envol » ferme la chaîne
+          au milieu du mot.
+        </p>
+        <p>
+          Chaque export choisit sa page : la convention sur <strong>une</strong> page ; portrait pour
+          le récapitulatif de paie, l'état annuel, les comptes, la synthèse d'un sondage et l'état des
+          cotisations ; <strong>paysage</strong> pour ce qui est large par nature — le registre, la
+          liste des élèves avec ses neuf colonnes, le détail des prestations, le livre, la banque et
+          la console du volontariat. Les marges sont serrées (0,3 pouce) : c'est ce qui permet à la
+          convention de tenir presque sans réduction. Une feuille qui ne demande rien sort comme
+          avant.
+        </p>
+
         <div class="callout">
           <span class="label">Ce qui est volontairement absent</span>
           <p>Pas de formules, pas de fusion de cellules, pas de table de chaînes partagées. Le jour où l'un d'eux devient nécessaire, il vaudra mieux prendre POI que d'agrandir <code>XlsxWriter</code> : la limite est là pour être vue, pas contournée.</p>

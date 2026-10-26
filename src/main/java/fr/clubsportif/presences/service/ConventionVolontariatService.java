@@ -252,7 +252,10 @@ public class ConventionVolontariatService {
         largeurs[largeurs.length - 1] = 14;
 
         XlsxWriter.Feuille feuille = classeur.feuille("Console")
-                .sansEnteteEnPremiereLigne().largeurs(largeurs);
+                .sansEnteteEnPremiereLigne()
+                // Une colonne par jour preste : couchee, et tout dans la largeur.
+                .impression(XlsxWriter.Impression.a4Paysage())
+                .largeurs(largeurs);
 
         feuille.ligne(Cell.texte("Volontariat — " + libelle(mois), Style.TITRE));
         feuille.ligne(Cell.texte(club.getComptesIntituleEffectif()));
@@ -372,6 +375,10 @@ public class ConventionVolontariatService {
 
         XlsxWriter.Feuille f = classeur.feuille(volontaire.etiquette())
                 .sansEnteteEnPremiereLigne()
+                // Une convention se signe sur une feuille. Elle depassait d'un
+                // rien — deux ou trois lignes — et sortait donc sur deux pages,
+                // la seconde portant la signature seule.
+                .impression(XlsxWriter.Impression.surUnePage())
                 .largeurs(largeursConvention(jours.size()));
 
         f.ligne(Cell.texte("Convention de Volontariat", Style.TITRE));

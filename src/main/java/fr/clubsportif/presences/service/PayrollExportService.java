@@ -179,6 +179,7 @@ public class PayrollExportService {
                                LocalDate debut, LocalDate fin) {
 
         XlsxWriter.Feuille feuille = classeur.feuille("Récapitulatif")
+                .impression(XlsxWriter.Impression.a4Portrait())
                 .sansEnteteEnPremiereLigne()
                 .largeurs(26, 22, 18, 14, 14, 14, 12);
 
@@ -236,6 +237,7 @@ public class PayrollExportService {
      */
     private void parMois(XlsxWriter classeur, List<Ligne> lignes, int annee) {
         XlsxWriter.Feuille feuille = classeur.feuille("Par mois")
+                .impression(XlsxWriter.Impression.a4Paysage())
                 .largeurs(26, 26, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 12);
 
         List<String> colonnes = new ArrayList<>(List.of("Club", "Moniteur"));
@@ -278,6 +280,7 @@ public class PayrollExportService {
     /** Le detail, ligne a ligne : c'est lui qui justifie un total conteste. */
     private void detail(XlsxWriter classeur, List<Ligne> lignes) {
         XlsxWriter.Feuille feuille = classeur.feuille("Détail")
+                .impression(XlsxWriter.Impression.a4Paysage())
                 .largeurs(24, 18, 12, 11, 18, 16, 13, 13, 11, 22, 30);
 
         feuille.entete("Club", "Groupe", "Date", "Jour", "Nom", "Prénom",

@@ -56,6 +56,7 @@ public class ExerciceExportService {
     private void etatAnnuel(XlsxWriter classeur, Club club, int annee, List<CashEntry> mouvements,
                             OpeningBalanceService.Soldes soldes) {
         XlsxWriter.Feuille feuille = classeur.feuille("Etat annuel")
+                .impression(XlsxWriter.Impression.a4Portrait())
                 .sansEnteteEnPremiereLigne()
                 .largeurs(38, 16, 16, 16);
 
@@ -160,6 +161,7 @@ public class ExerciceExportService {
         XlsxWriter classeur = new XlsxWriter();
         String titreOnglet = (club == null ? "Comptes" : club.getComptesTitreEffectif()) + " " + annee;
         XlsxWriter.Feuille feuille = classeur.feuille(titreOnglet)
+                .impression(XlsxWriter.Impression.a4Portrait())
                 .sansEnteteEnPremiereLigne()
                 .largeurs(30, 14, 4, 30, 14);
 
@@ -222,6 +224,7 @@ public class ExerciceExportService {
 
     private void livre(XlsxWriter classeur, List<CashEntry> mouvements) {
         XlsxWriter.Feuille feuille = classeur.feuille("Livre")
+                .impression(XlsxWriter.Impression.a4Paysage())
                 .largeurs(11, 34, 24, 16, 10, 18, 22, 12, 12)
                 .entete("Date", "Libelle", "Rubrique", "Contrepartie", "Moyen",
                         "Piece", "Communication structuree", "Recette", "Depense");
@@ -257,6 +260,7 @@ public class ExerciceExportService {
 
     private void banque(XlsxWriter classeur, List<fr.clubsportif.presences.domain.BankTransaction> lignes) {
         XlsxWriter.Feuille feuille = classeur.feuille("Banque")
+                .impression(XlsxWriter.Impression.a4Paysage())
                 .largeurs(11, 14, 26, 24, 34, 22, 24)
                 .entete("Date valeur", "Montant", "Contrepartie", "IBAN",
                         "Communication", "Communication structuree", "Rapproche avec");

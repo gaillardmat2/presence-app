@@ -134,6 +134,45 @@ public final class XlsxWriter {
         }
     }
 
+    /**
+     * La mise en page a l'impression.
+     *
+     * <h2>Pourquoi elle est ecrite dans le fichier</h2>
+     * Sans elle, Excel imprime avec ses reglages par defaut : du A4 portrait a
+     * 100 %, coupe ou bon lui semble. Un tableau un peu large part alors sur
+     * deux pages dont la seconde ne porte qu'une colonne, et une convention de
+     * volontariat qui depasse de trois lignes s'imprime sur deux feuilles. Le
+     * reglage voyage donc avec le classeur : il s'applique des l'ouverture,
+     * sans que personne ait a passer par « Mise en page ».
+     *
+     * @param paysage      orientation du papier
+     * @param pagesLargeur pages en largeur ; 1 veut dire « tout tient dans la largeur »
+     * @param pagesHauteur pages en hauteur ; <strong>0 veut dire « autant qu'il faut »</strong>,
+     *                     ce qui est le bon reglage pour une liste longue — la forcer sur une
+     *                     page reduirait trois cents lignes a une taille illisible
+     * @param repeterEntete repete la premiere ligne en haut de chaque page imprimee
+     */
+    public record Impression(boolean paysage, int pagesLargeur, int pagesHauteur, boolean repeterEntete) {
+
+        /** Une liste : tout dans la largeur, autant de pages en hauteur qu'il faut. */
+        public static Impression a4Portrait() {
+            return new Impression(false, 1, 0, true);
+        }
+
+        /** Idem, couche : le bon choix des que les colonnes sont nombreuses. */
+        public static Impression a4Paysage() {
+            return new Impression(true, 1, 0, true);
+        }
+
+        /**
+         * Tout sur UNE feuille. Reserve aux documents courts — une convention,
+         * une attestation : au-dela, l'ajustement rend le texte illisible.
+         */
+        public static Impression surUnePage() {
+            return new Impression(false, 1, 1, false);
+        }
+    }
+
     /** Une feuille du classeur. */
     public static final class Feuille {
 
@@ -142,6 +181,7 @@ public final class XlsxWriter {
         private final List<ImageAncree> images = new ArrayList<>();
         private int[] largeurs = new int[0];
         private boolean enteteEnPremiereLigne = true;
+        private Impression impression;
 
         private Feuille(String nom) {
             this.nom = nom;
@@ -154,6 +194,15 @@ public final class XlsxWriter {
          */
         public Feuille sansEnteteEnPremiereLigne() {
             this.enteteEnPremiereLigne = false;
+            return this;
+        }
+
+        /**
+         * Regle l'impression de cette feuille. Sans appel, le classeur sort
+         * comme avant : aucun reglage, donc ceux d'Excel.
+         */
+        public Feuille impression(Impression reglage) {
+            this.impression = reglage;
             return this;
         }
 
@@ -362,6 +411,24 @@ public final class XlsxWriter {
                     .append("\" r:id=\"rId").append(i + 1).append("\"/>");
         }
         xml.append("</sheets>");
+
+        // La ligne d'en-tete repetee en haut de chaque page imprimee. Elle ne
+        // se declare pas dans la feuille mais ici, comme un nom defini reserve
+        // — c'est ainsi qu'Excel la stocke. Sans elle, la deuxieme page d'un
+        // registre est un mur de cases sans nom de colonne.
+        StringBuilder titres = new StringBuilder();
+        for (int i = 0; i < feuilles.size(); i++) {
+            Feuille feuille = feuilles.get(i);
+            if (feuille.impression != null && feuille.impression.repeterEntete()
+                    && feuille.enteteEnPremiereLigne && feuille.lignes.size() > 1) {
+                titres.append("<definedName name=\"_xlnm.Print_Titles\" localSheetId=\"").append(i)
+                        .append("\">").append(echapper(referenceFeuille(feuille.nom)))
+                        .append("!$1:$1</definedName>");
+            }
+        }
+        if (titres.length() > 0) {
+            xml.append("<definedNames>").append(titres).append("</definedNames>");
+        }
         // Recalcul complet a l'ouverture. Les formules sont ecrites avec leur
         // resultat en cache pour qu'une visionneuse qui ne calcule pas affiche
         // quand meme quelque chose ; ce drapeau garantit qu'un tableur, lui,
@@ -369,6 +436,15 @@ public final class XlsxWriter {
         // fausse se lirait comme la verite.
         xml.append("<calcPr calcId=\"0\" fullCalcOnLoad=\"1\"/>");
         return xml.append("</workbook>").toString();
+    }
+
+    /**
+     * Le nom de la feuille tel qu'une formule le designe : entre apostrophes,
+     * celles du nom doublees. « L'Envol » sans ce traitement ferme la chaine au
+     * milieu du mot, et le classeur ne s'ouvre plus.
+     */
+    private static String referenceFeuille(String nom) {
+        return "'" + nom.replace("'", "''") + "'";
     }
 
     private String workbookRels() {
@@ -436,6 +512,12 @@ public final class XlsxWriter {
         }
         xml.append(">");
 
+        // « Ajuster a » n'est actif que si la feuille le declare ici : le
+        // fitToWidth de pageSetup, seul, est ignore. Les deux vont ensemble.
+        if (feuille.impression != null) {
+            xml.append("<sheetPr><pageSetUpPr fitToPage=\"1\"/></sheetPr>");
+        }
+
         // La ligne d'en-tete reste visible : une paie se lit en descendant, et
         // sans cela on ne sait plus quelle colonne on regarde.
         xml.append("<sheetViews><sheetView workbookViewId=\"0\">");
@@ -471,6 +553,23 @@ public final class XlsxWriter {
         if (feuille.enteteEnPremiereLigne && colonnes > 0 && feuille.lignes.size() > 1) {
             xml.append("<autoFilter ref=\"A1:").append(colonne(colonnes - 1))
                     .append(feuille.lignes.size()).append("\"/>");
+        }
+        // L'ordre est impose par le schema : printOptions, pageMargins,
+        // pageSetup, puis seulement le dessin. Interverti, le fichier est
+        // refuse a l'ouverture — Excel ne dit pas lequel des deux manque.
+        if (feuille.impression != null) {
+            Impression reglage = feuille.impression;
+            xml.append("<printOptions horizontalCentered=\"1\"/>");
+            // En pouces, l'unite du format. Des marges serrees, parce que
+            // chaque centimetre rogne sur la reduction : une convention qui
+            // depasse de deux lignes tient grace a elles, sans reduction.
+            xml.append("<pageMargins left=\"0.3\" right=\"0.3\" top=\"0.4\" bottom=\"0.4\" ")
+                    .append("header=\"0.2\" footer=\"0.2\"/>");
+            xml.append("<pageSetup paperSize=\"9\" orientation=\"")
+                    .append(reglage.paysage() ? "landscape" : "portrait")
+                    .append("\" fitToWidth=\"").append(Math.max(1, reglage.pagesLargeur()))
+                    .append("\" fitToHeight=\"").append(Math.max(0, reglage.pagesHauteur()))
+                    .append("\"/>");
         }
         if (!feuille.images.isEmpty()) {
             xml.append("<drawing r:id=\"rId1\"/>");
