@@ -688,12 +688,13 @@ public class SurveyService {
     // ------------------------------------------------------------- resultats
 
     /**
-     * Palette des tranches de graphique. Ordre fixe pour qu'une meme proposition
+     * Palette des tranches de graphique — la meme que les rubriques du menu
+     * (Navigation.Couleurs), lisible sur fond clair comme sombre. Ordre fixe pour qu'une meme proposition
      * garde la meme teinte d'une vue a l'autre (tableau, barres, camembert).
      */
     private static final String[] COULEURS_GRAPHIQUE = {
-            "#c3f53c", "#4aa8ff", "#ffb020", "#ff5d47",
-            "#7fa83a", "#b18cff", "#56d4c8", "#ff8b7a"
+            "#7C3AED", "#2563EB", "#EA580C", "#16A34A",
+            "#DB2777", "#0D9488", "#D97706", "#4F46E5"
     };
 
     /** Une valeur et le nombre de fois qu'elle a ete donnee. */

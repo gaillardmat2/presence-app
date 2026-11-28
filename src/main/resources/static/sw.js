@@ -11,7 +11,7 @@
    parametre resteraient sinon indefiniment, la strategie etant « cache
    d'abord ». C'est ainsi qu'un correctif JavaScript peut n'atteindre jamais
    ceux qui ont deja installe l'application. */
-const CACHE = 'presences-v4';
+const CACHE = 'presences-v5';
 
 /* Ce qui se telecharge plutot que de s'afficher. Cliquer un lien vers un
    classeur declenche une NAVIGATION du point de vue du navigateur : le service

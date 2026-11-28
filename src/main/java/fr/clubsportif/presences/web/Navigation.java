@@ -102,30 +102,30 @@ public final class Navigation {
         // --- Mon groupe : ce qu'on fait chaque semaine.
         List<Lien> groupe = new ArrayList<>();
         if (me.getGroupId() != null && me.getModules().contains(AppModule.PRESENCES)) {
-            groupe.add(new Lien("Faire l'appel", "Qui est là aujourd'hui ?", "/appel", "#9BCB1F", Icones.COCHE));
-            groupe.add(new Lien("Mes élèves", "Fiches, contacts, ceintures", "/eleves", "#2F6BFF", Icones.PERSONNES));
-            groupe.add(new Lien("Ma présence", "Je viens ou pas ?", "/ma-presence", "#E8620C", Icones.CALENDRIER));
+            groupe.add(new Lien("Faire l'appel", "Qui est là aujourd'hui ?", "/appel", Couleurs.VERT, Icones.COCHE));
+            groupe.add(new Lien("Mes élèves", "Fiches, contacts, ceintures", "/eleves", Couleurs.BLEU, Icones.PERSONNES));
+            groupe.add(new Lien("Ma présence", "Je viens ou pas ?", "/ma-presence", Couleurs.ORANGE, Icones.CALENDRIER));
             groupe.add(new Lien("Registre du groupe", "Qui était là, séance par séance", "/registre",
-                    "#7C3AED", Icones.REGISTRE));
-            groupe.add(new Lien("Statistiques", "Taux de présence", "/statistiques", "#0E8A68", Icones.GRAPHIQUE));
+                    Couleurs.VIOLET, Icones.REGISTRE));
+            groupe.add(new Lien("Statistiques", "Taux de présence", "/statistiques", Couleurs.SARCELLE, Icones.GRAPHIQUE));
         }
         if (peutVoirPrestations) {
             groupe.add(new Lien("Jours prestés de l'équipe", "Le temps presté par les moniteurs",
-                    "/mes-moniteurs", "#4B5263", Icones.HORLOGE));
+                    "/mes-moniteurs", Couleurs.INDIGO, Icones.HORLOGE));
         }
         ajouter(rubriques, "Mon groupe", groupe);
 
         // --- Le club : ce qui concerne tout le monde.
         List<Lien> club = new ArrayList<>();
-        club.add(new Lien("Stages", "Stages et événements", "/stages", "#D6246E", Icones.ETOILE));
+        club.add(new Lien("Stages", "Stages et événements", "/stages", Couleurs.ROSE, Icones.ETOILE));
         if (me.getModules().contains(AppModule.COURS)) {
-            club.add(new Lien("Cours", "Techniques et séances", "/cours", "#0B7FA3", Icones.LIVRE));
+            club.add(new Lien("Cours", "Techniques et séances", "/cours", Couleurs.CYAN, Icones.LIVRE));
         }
         if (me.getModules().contains(AppModule.SONDAGES)) {
-            club.add(new Lien("Sondages", "Questionnaires", "/sondages", "#A86A00", Icones.BULLE));
+            club.add(new Lien("Sondages", "Questionnaires", "/sondages", Couleurs.AMBRE, Icones.BULLE));
         }
         if (me.isBoardMember() || sysadmin) {
-            club.add(new Lien("Conseil d'administration", "Documents du conseil", "/ca", "#12151C", Icones.DOSSIER));
+            club.add(new Lien("Conseil d'administration", "Documents du conseil", "/ca", Couleurs.BRIQUE, Icones.DOSSIER));
         }
         ajouter(rubriques, "Le club", club);
 
@@ -134,38 +134,38 @@ public final class Navigation {
         // peuvent faire, d'un coup d'oeil.
         if (admin) {
             ajouter(rubriques, "Gérer les personnes", List.of(
-                    new Lien("Moniteurs", "Comptes, groupes, rôles", "/admin/moniteurs", "#2F6BFF", Icones.PERSONNES),
-                    new Lien("Tous les élèves", "Les élèves de tout le club", "/admin/eleves", "#2F6BFF",
+                    new Lien("Moniteurs", "Comptes, groupes, rôles", "/admin/moniteurs", Couleurs.BLEU, Icones.PERSONNES),
+                    new Lien("Tous les élèves", "Les élèves de tout le club", "/admin/eleves", Couleurs.BLEU,
                             Icones.PERSONNES),
-                    new Lien("Membres", "Tout le monde, et la cotisation", "/admin/membres", "#2F6BFF",
+                    new Lien("Membres", "Tout le monde, et la cotisation", "/admin/membres", Couleurs.BLEU,
                             Icones.PERSONNES),
-                    new Lien("Administrateurs", "Qui gère le club", "/admin/administrateurs", "#2F6BFF",
+                    new Lien("Administrateurs", "Qui gère le club", "/admin/administrateurs", Couleurs.BLEU,
                             Icones.CLE)));
 
             ajouter(rubriques, "Gérer le club", List.of(
-                    new Lien("Tableau de bord", "L'état du club en un coup d'œil", "/admin", "#7C3AED",
+                    new Lien("Tableau de bord", "L'état du club en un coup d'œil", "/admin", Couleurs.VIOLET,
                             Icones.TABLEAU),
-                    new Lien("Clubs", "Nom, adresse, jours de cours", "/admin/clubs", "#7C3AED", Icones.MAISON),
-                    new Lien("Groupes", "Les groupes et leurs horaires", "/admin/groupes", "#7C3AED",
+                    new Lien("Clubs", "Nom, adresse, jours de cours", "/admin/clubs", Couleurs.VIOLET, Icones.MAISON),
+                    new Lien("Groupes", "Les groupes et leurs horaires", "/admin/groupes", Couleurs.VIOLET,
                             Icones.GROUPES),
-                    new Lien("Gérer les stages", "Créer, fixer le prix", "/admin/stages", "#7C3AED", Icones.ETOILE),
+                    new Lien("Gérer les stages", "Créer, fixer le prix", "/admin/stages", Couleurs.VIOLET, Icones.ETOILE),
                     new Lien("Laissez-passer", "Demandes des ceintures noires", "/admin/laissez-passer",
-                            "#7C3AED", Icones.CLE),
+                            Couleurs.VIOLET, Icones.CLE),
                     new Lien("Registre du club", "Les présences de tous les groupes", "/admin/registre",
-                            "#7C3AED", Icones.REGISTRE)));
+                            Couleurs.VIOLET, Icones.REGISTRE)));
         }
 
         List<Lien> argent = new ArrayList<>();
         if (me.getModules().contains(AppModule.COMPTABILITE)) {
-            argent.add(new Lien("Comptabilité", "Livre, banque, comptes", "/compta", "#0E8A68", Icones.EURO));
+            argent.add(new Lien("Comptabilité", "Livre, banque, comptes", "/compta", Couleurs.SARCELLE, Icones.EURO));
         }
         if (admin) {
-            argent.add(new Lien("Cotisations", "Qui a payé", "/admin/cotisations", "#0E8A68", Icones.EURO));
-            argent.add(new Lien("Prestations", "Paie des moniteurs, en Excel", "/admin/prestations", "#0E8A68",
+            argent.add(new Lien("Cotisations", "Qui a payé", "/admin/cotisations", Couleurs.SARCELLE, Icones.EURO));
+            argent.add(new Lien("Prestations", "Paie des moniteurs, en Excel", "/admin/prestations", Couleurs.SARCELLE,
                     Icones.HORLOGE));
         }
         if (sysadmin) {
-            argent.add(new Lien("Plan comptable", "Les rubriques du livre", "/admin/plan-comptable", "#0E8A68",
+            argent.add(new Lien("Plan comptable", "Les rubriques du livre", "/admin/plan-comptable", Couleurs.SARCELLE,
                     Icones.REGISTRE));
         }
         ajouter(rubriques, "Argent", argent);
@@ -173,10 +173,10 @@ public final class Navigation {
         if (admin) {
             List<Lien> suivi = new ArrayList<>();
             suivi.add(new Lien("Qui reçoit les alertes", "Destinataires des absences", "/admin/destinataires",
-                    "#E8620C", Icones.CLOCHE));
+                    Couleurs.ORANGE, Icones.CLOCHE));
             if (sysadmin) {
                 suivi.add(new Lien("Système et sauvegardes", "Sauvegardes, journal, réglages", "/admin/systeme",
-                        "#E8620C", Icones.ENGRENAGE));
+                        Couleurs.ORANGE, Icones.ENGRENAGE));
             }
             ajouter(rubriques, "Suivi", suivi);
         }
@@ -211,6 +211,30 @@ public final class Navigation {
             }
         }
         return meilleur;
+    }
+
+    /**
+     * Les couleurs des liens : la pastille du menu et le fond de la tuile sur
+     * l'accueil. Une seule palette, pour que l'application reste coherente.
+     *
+     * <p>Chacune est assez franche pour porter un texte blanc, sur fond clair
+     * comme en mode sombre. Les liens d'une meme rubrique d'administration
+     * partagent leur couleur : on reconnait la rubrique d'un coup d'oeil.</p>
+     */
+    public static final class Couleurs {
+        private Couleurs() {
+        }
+
+        public static final String BLEU = "#2563EB";
+        public static final String VIOLET = "#7C3AED";
+        public static final String ORANGE = "#EA580C";
+        public static final String VERT = "#16A34A";
+        public static final String SARCELLE = "#0D9488";
+        public static final String CYAN = "#0891B2";
+        public static final String ROSE = "#DB2777";
+        public static final String AMBRE = "#D97706";
+        public static final String INDIGO = "#4F46E5";
+        public static final String BRIQUE = "#C2410C";
     }
 
     /**

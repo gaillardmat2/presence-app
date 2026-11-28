@@ -444,6 +444,7 @@
         <li><a href="#modules">Les quatre modules</a></li>
         <li><a href="#comptabilite">Comptabilité</a></li>
         <li><a href="#navigation">La navigation</a></li>
+        <li><a href="#couleurs">Les couleurs</a></li>
         <li><a href="#partage">Écrit une fois, utilisé partout</a></li>
         <li><a href="#classeurs">Les classeurs Excel calculent eux-mêmes</a></li>
         <li><a href="#erreurs">Quand quelque chose ne va pas</a></li>
@@ -2329,6 +2330,40 @@
         </p>
       </section>
 
+      <section id="couleurs">
+        <h2 class="section">Les couleurs</h2>
+        <p class="section-note">Novembre 2026 : clair et coloré par défaut, sombre si l'appareil est en mode sombre.</p>
+        <p>
+          <strong>Toutes les couleurs de l'interface sont des variables</strong>, déclarées une seule
+          fois en tête de <code>static/css/app.css</code> (<code>--bg</code>, <code>--surface</code>,
+          <code>--text</code>, <code>--accent</code>, <code>--danger</code>…). Le reste de la feuille ne
+          lit que ces variables. Deux jeux de valeurs : le jeu <strong>clair</strong>, celui de tout le
+          monde, et le jeu <strong>sombre</strong>, dans un bloc
+          <code>@media (prefers-color-scheme: dark)</code>, qui prend le relais quand l'appareil est
+          réglé en mode sombre. Il n'y a rien à choisir dans l'application. Seules les règles
+          d'impression gardent des couleurs écrites en dur : le papier reste noir sur blanc.
+        </p>
+        <p>
+          <strong>Les couleurs des rubriques</strong> — la pastille d'un lien du menu, le fond de sa
+          tuile sur l'accueil — viennent de <code>Navigation.Couleurs</code> : bleu, violet, orange,
+          vert, sarcelle, cyan, rose, ambre, indigo, brique. Elles sont assez franches pour porter un
+          texte blanc dans les deux modes. Les graphiques des sondages reprennent la même palette
+          (<code>SurveyService.COULEURS_GRAPHIQUE</code>).
+        </p>
+        <p>
+          La barre du navigateur suit aussi le mode (deux balises <code>theme-color</code> dans le
+          fragment <code>head</code>). L'icône de l'application est violette
+          (<code>static/icons/</code>, régénérée depuis <code>icon.svg</code>), et le manifeste
+          autorise toutes les orientations (<code>"orientation": "any"</code>) : l'application tourne
+          avec l'écran et s'étend sur un téléphone pliant ouvert.
+        </p>
+        <p>
+          <strong>Ajouter une couleur</strong> : une variable dans les <em>deux</em> blocs en tête
+          d'<code>app.css</code>, jamais une valeur écrite en dur dans une règle — elle serait
+          illisible dans l'un des deux modes.
+        </p>
+      </section>
+
       <section id="partage">
         <h2 class="section">Écrit une fois, utilisé partout</h2>
         <p class="section-note">Novembre 2026 : ce qui existait en plusieurs copies n'en a plus qu'une. Corriger à un endroit corrige partout.</p>
@@ -2344,6 +2379,8 @@
               <tr><td>Prénom et nom</td><td>fragment <code>nom</code> de <code>templates/fragments/champs.html</code></td><td>fiche moniteur, fiche élève (moniteur et administration), Mon profil</td></tr>
               <tr><td>Adresse e-mail et téléphone</td><td>fragment <code>contact(aide)</code> de <code>champs.html</code></td><td>fiche moniteur, Mon profil — seule la phrase d'aide change</td></tr>
               <tr><td>Les listes cursus et ceinture</td><td>fragment <code>grade(categorie, ceinture, libelle)</code> de <code>champs.html</code></td><td>création d'un moniteur, création d'un élève, carte « Grade » de l'élève et du moniteur</td></tr>
+              <tr><td>Les couleurs de l'interface</td><td>variables en tête de <code>static/css/app.css</code> (clair, puis sombre)</td><td>toutes les pages — voir <a href="#couleurs">Les couleurs</a></td></tr>
+              <tr><td>Les couleurs des rubriques</td><td><code>Navigation.Couleurs</code></td><td>pastilles du menu, tuiles de l'accueil ; même palette pour les graphiques des sondages</td></tr>
               <tr><td>Colonnes communes à plusieurs entités</td><td>classes parentes <code>ImageStockee</code>, <code>JetonAUsageUnique</code>, <code>FichierJoint</code>, <code>ElementDeCours</code></td><td>photos et signature, liens d'invitation et de mot de passe, documents du CA et pièces comptables, attaques et clés finales — voir <a href="#classes-parentes">Les classes parentes</a></td></tr>
               <tr><td>Cases à cocher ⇄ jours</td><td><code>TrainingDays.depuisCases</code> et <code>TrainingDays.enCases</code></td><td>fiches club, groupe, moniteur et élève (<code>ClubForm</code>, <code>GroupForm</code>, <code>MonitorForm</code>, <code>StudentForm</code>)</td></tr>
               <tr><td>Le logo des pages sans menu</td><td>fragment <code>logo</code> de <code>layout.html</code></td><td>connexion, inscription, mot de passe, hors ligne</td></tr>
