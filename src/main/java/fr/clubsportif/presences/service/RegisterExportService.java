@@ -297,15 +297,11 @@ public class RegisterExportService {
         resume.ligne(Cell.texte("Du " + jourCourt(du) + " au " + jourCourt(au)));
         resume.ligneVide();
         resume.entete("Groupe", "Séances", "Élèves", "Moniteurs");
-        for (Bloc bloc : blocs) {
-            resume.ligne(Cell.texte(bloc.getGroupe()),
-                    Cell.nombre(bloc.getNombreSeances()),
-                    Cell.nombre(bloc.getEleves().size()),
-                    Cell.nombre(bloc.getMoniteurs().size()));
-        }
-        resume.ligneVide();
-        resume.ligne(Cell.texte("P présent · R retard · E absence excusée · A absent · vide : rien de saisi"));
 
+        // Le recapitulatif compte ce que portent les onglets des groupes : il
+        // ne peut donc s'ecrire qu'une fois ceux-ci construits, et l'on sait
+        // ou chacun range ses dates et ses lignes.
+        List<Cell[]> lignesDuResume = new ArrayList<>();
         for (Bloc bloc : blocs) {
             // Une colonne par seance : la feuille est large par nature. Couchee,
             // tout dans la largeur, et autant de pages en hauteur qu'il faut —
@@ -327,18 +323,51 @@ public class RegisterExportService {
 
             if (bloc.getDates().isEmpty()) {
                 feuille.ligne(Cell.texte("Aucune séance enregistrée sur cette période."));
+                lignesDuResume.add(new Cell[]{Cell.texte(bloc.getGroupe()),
+                        Cell.nombre(0), Cell.nombre(0), Cell.nombre(0)});
                 continue;
             }
 
-            section(feuille, "Élèves", bloc, bloc.getEleves(), false);
+            Plage eleves = section(feuille, "Élèves", bloc, bloc.getEleves(), false);
             feuille.ligneVide();
-            section(feuille, "Moniteurs", bloc, bloc.getMoniteurs(), true);
+            Plage moniteurs = section(feuille, "Moniteurs", bloc, bloc.getMoniteurs(), true);
+
+            String derniereDate = XlsxWriter.lettre(bloc.getDates().size());
+            lignesDuResume.add(new Cell[]{
+                    Cell.texte(bloc.getGroupe()),
+                    Cell.formule("COUNTA(" + XlsxWriter.ref(feuille,
+                                    "$B$" + eleves.entete() + ":$" + derniereDate + "$" + eleves.entete()) + ")",
+                            bloc.getNombreSeances(), XlsxWriter.Style.NORMAL),
+                    compte(feuille, eleves, bloc.getEleves().size()),
+                    compte(feuille, moniteurs, bloc.getMoniteurs().size())});
         }
+        for (Cell[] ligne : lignesDuResume) {
+            resume.ligne(ligne);
+        }
+        resume.ligneVide();
+        resume.ligne(Cell.texte("P présent · R retard · E absence excusée · A absent · vide : rien de saisi"));
         return classeur.enOctets();
     }
 
-    private void section(XlsxWriter.Feuille feuille, String titre, Bloc bloc,
-                         List<Ligne> lignes, boolean avecDuree) {
+    /**
+     * Ou une section range ses lignes : la ligne d'en-tete (celle des dates),
+     * puis la premiere et la derniere ligne de personnes — {@code premiere}
+     * vaut 0 quand la section n'en a aucune.
+     */
+    private record Plage(int entete, int premiere, int derniere) { }
+
+    /** Le nombre de personnes d'une section, compte sur l'onglet du groupe. */
+    private static Cell compte(XlsxWriter.Feuille feuille, Plage plage, int enCache) {
+        if (plage.premiere() == 0) {
+            return Cell.nombre(0);
+        }
+        return Cell.formule("COUNTA(" + XlsxWriter.ref(feuille,
+                        "$A$" + plage.premiere() + ":$A$" + plage.derniere()) + ")",
+                enCache, XlsxWriter.Style.NORMAL);
+    }
+
+    private Plage section(XlsxWriter.Feuille feuille, String titre, Bloc bloc,
+                          List<Ligne> lignes, boolean avecDuree) {
         feuille.ligne(Cell.gras(titre));
 
         List<Cell> entete = new ArrayList<>();
@@ -351,25 +380,37 @@ public class RegisterExportService {
             entete.add(Cell.entete("Temps presté"));
         }
         feuille.ligne(entete.toArray(new Cell[0]));
+        int ligneEntete = feuille.nombreDeLignes();
 
         if (lignes.isEmpty()) {
             feuille.ligne(Cell.texte(titre.equals("Moniteurs")
                     ? "Aucune présence de moniteur sur cette période"
                     : "Aucun élève"));
-            return;
+            return new Plage(ligneEntete, 0, 0);
         }
+        String derniereDate = XlsxWriter.lettre(bloc.getDates().size());
         for (Ligne ligne : lignes) {
+            int r = feuille.nombreDeLignes() + 1;
             List<Cell> cellules = new ArrayList<>();
             cellules.add(Cell.texte(ligne.getNom()));
             for (String marque : ligne.getCases()) {
                 cellules.add(Cell.texte(marque));
             }
-            cellules.add(Cell.texte(ligne.getTauxLabel()));
+            // Le taux se calcule sur la ligne : presences et retards, sur les
+            // cases remplies. Corriger une marque dans le classeur le corrige.
+            String cases = "B" + r + ":" + derniereDate + r;
+            String formule = "IF(COUNTA(" + cases + ")=0,\"—\","
+                    + "(COUNTIF(" + cases + ",\"P\")+COUNTIF(" + cases + ",\"R\"))/COUNTA(" + cases + "))";
+            cellules.add(ligne.getSaisies() == 0
+                    ? Cell.formuleTexte(formule, "—", XlsxWriter.Style.POURCENT)
+                    : Cell.formule(formule, ligne.getPresences() / (double) ligne.getSaisies(),
+                            XlsxWriter.Style.POURCENT));
             if (avecDuree) {
                 cellules.add(Cell.texte(ligne.getDureeLabel()));
             }
-            feuille.ligne(cellules.toArray(new Cell[0]));
+            feuille.ligne(cellules);
         }
+        return new Plage(ligneEntete, ligneEntete + 1, feuille.nombreDeLignes());
     }
 
     public String nomDeFichier(String quoi, LocalDate du, LocalDate au) {

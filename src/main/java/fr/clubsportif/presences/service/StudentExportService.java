@@ -153,24 +153,20 @@ public class StudentExportService {
     public byte[] classeur(Club club, List<Bloc> blocs, int saison) {
         XlsxWriter classeur = new XlsxWriter();
 
+        // Le recapitulatif vient en tete mais compte les lignes des onglets de
+        // groupe : il est cree d'abord, et rempli une fois ceux-ci ecrits.
+        XlsxWriter.Feuille resume = null;
         if (blocs.size() > 1) {
-            XlsxWriter.Feuille resume = classeur.feuille("Récapitulatif").sansEnteteEnPremiereLigne()
+            resume = classeur.feuille("Récapitulatif").sansEnteteEnPremiereLigne()
                     .impression(XlsxWriter.Impression.a4Portrait());
             resume.largeurs(34, 14, 26);
             resume.ligne(Cell.gras(club.getName() + " — élèves par groupe"));
             resume.ligne(Cell.texte("Saison " + Season.label(saison)));
             resume.ligneVide();
             resume.entete("Groupe", "Élèves", "Horaire");
-            int total = 0;
-            for (Bloc bloc : blocs) {
-                total += bloc.getNombre();
-                resume.ligne(Cell.texte(bloc.getGroupe().getName()),
-                        Cell.nombre(bloc.getNombre()),
-                        Cell.texte(texte(bloc.getGroupe().getScheduleLabel())));
-            }
-            resume.ligne(Cell.gras("Total"), Cell.nombre(total), Cell.vide());
         }
 
+        List<Cell[]> lignesDuResume = new ArrayList<>();
         for (Bloc bloc : blocs) {
             XlsxWriter.Feuille feuille = classeur.feuille(bloc.getGroupe().getName())
                     // Neuf colonnes, dont l'e-mail : couchee, sinon la moitie
@@ -193,6 +189,30 @@ public class StudentExportService {
             if (bloc.getLignes().isEmpty()) {
                 feuille.ligne(Cell.texte("Aucun élève actif dans ce groupe"));
             }
+            // Une ligne par eleve sous l'en-tete : le nombre d'eleves est le
+            // nombre de noms de la colonne A.
+            int n = bloc.getLignes().size();
+            lignesDuResume.add(new Cell[]{
+                    Cell.texte(bloc.getGroupe().getName()),
+                    n == 0 ? Cell.nombre(0)
+                            : Cell.formule("COUNTA(" + XlsxWriter.ref(feuille, "$A$2:$A$" + (n + 1)) + ")",
+                            n, XlsxWriter.Style.NORMAL),
+                    Cell.texte(texte(bloc.getGroupe().getScheduleLabel()))});
+        }
+
+        if (resume != null) {
+            int premiere = resume.nombreDeLignes() + 1;
+            int total = 0;
+            for (Cell[] ligne : lignesDuResume) {
+                resume.ligne(ligne);
+            }
+            for (Bloc bloc : blocs) {
+                total += bloc.getNombre();
+            }
+            int derniere = resume.nombreDeLignes();
+            resume.ligne(Cell.gras("Total"),
+                    Cell.formule("SUM(B" + premiere + ":B" + derniere + ")", total, XlsxWriter.Style.GRAS),
+                    Cell.vide());
         }
         return classeur.enOctets();
     }

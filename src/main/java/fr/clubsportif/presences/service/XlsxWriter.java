@@ -23,7 +23,7 @@ import java.util.zip.ZipOutputStream;
  * chaque demarrage.
  *
  * <h2>Ce qui est volontairement absent</h2>
- * Pas de formules, pas de table de chaines partagees (les textes sont ecrits en
+ * Pas de table de chaines partagees (les textes sont ecrits en
  * clair dans la cellule : le fichier est un peu plus gros, le code beaucoup plus
  * simple), pas de fusion de cellules. Le jour ou l'un d'eux devient necessaire,
  * il vaudra mieux prendre POI que d'agrandir ceci.
@@ -53,7 +53,17 @@ public final class XlsxWriter {
     public enum Style {
         NORMAL(0), ENTETE(1), DATE(2), DECIMAL(3), GRAS(4), EURO(5), TITRE(6), ITALIQUE(7),
         /** Gras <em>et</em> deux decimales : un total d'heures sous une colonne d'heures. */
-        DECIMAL_GRAS(8);
+        DECIMAL_GRAS(8),
+        /** Un taux : 0,67 s'affiche « 67 % ». */
+        POURCENT(9),
+        /**
+         * Deux decimales, mais un zero s'affiche vide. Pour une grille de mois
+         * ou les cases sans activite portent une formule : douze « 0,00 »
+         * alignes noieraient les trois chiffres qui comptent.
+         */
+        DECIMAL_SANS_ZERO(10),
+        /** Gras, en euros : un total sous une colonne de montants. */
+        EURO_GRAS(11);
 
         final int index;
 
@@ -129,9 +139,72 @@ public final class XlsxWriter {
             return formule(expression, resultat, Style.DECIMAL);
         }
 
+        /**
+         * Une formule dont le resultat est du texte — « 12 h 30 », « Dimanche ».
+         * Le resultat en cache est ecrit comme une chaine, et non comme un
+         * nombre : un tableur qui ne recalcule pas l'afficherait sinon vide.
+         */
+        public static Cell formuleTexte(String expression, String resultat, Style style) {
+            if (expression == null || expression.isBlank()) {
+                return vide();
+            }
+            String propre = expression.startsWith("=") ? expression.substring(1) : expression;
+            return new Cell(resultat == null ? "" : resultat, null, propre, style);
+        }
+
+
         public static Cell vide() {
             return new Cell("", null, null, Style.NORMAL);
         }
+    }
+
+    /**
+     * Un texte tel qu'une formule l'attend : entre guillemets, ceux du texte
+     * doubles. Un nom comme « Jean "Jeannot" Dupont » colle tel quel fermerait
+     * la chaine au milieu, et le classeur ne s'ouvrirait plus.
+     */
+    public static String texteFormule(String valeur) {
+        return "\"" + (valeur == null ? "" : valeur).replace("\"", "\"\"") + "\"";
+    }
+
+    /**
+     * Une cellule d'une autre feuille, telle qu'une formule la designe :
+     * {@code 'Détail'!$C:$C}. Le nom est celui que la feuille porte
+     * reellement — voir {@link Feuille#nom()} — et non celui qu'on a demande.
+     */
+    public static String ref(Feuille feuille, String plage) {
+        return referenceFeuille(feuille.nom) + "!" + plage;
+    }
+
+    /** Le nom d'une colonne a partir de son rang, en partant de zero : 0 donne A, 26 donne AA. */
+    public static String lettre(int index) {
+        return colonne(index);
+    }
+
+    /**
+     * La formule qui ecrit une duree en minutes comme l'application l'ecrit :
+     * « 45 min », « 2 h », « 1 h 05 », et rien pour zero.
+     *
+     * @param minutes une expression qui vaut un nombre entier de minutes
+     */
+    public static String formuleDuree(String minutes) {
+        String m = "(" + minutes + ")";
+        return "IF(" + m + "<=0,\"\",IF(INT(" + m + "/60)=0," + m + "&\" min\","
+                + "IF(MOD(" + m + ",60)=0,INT(" + m + "/60)&\" h\","
+                + "INT(" + m + "/60)&\" h \"&TEXT(MOD(" + m + ",60),\"00\"))))";
+    }
+
+    /** Ce que donne {@link #formuleDuree} pour une valeur connue : le resultat en cache. */
+    public static String duree(int minutes) {
+        if (minutes <= 0) {
+            return "";
+        }
+        int heures = minutes / 60;
+        int reste = minutes % 60;
+        if (heures == 0) {
+            return reste + " min";
+        }
+        return reste == 0 ? heures + " h" : heures + " h " + String.format("%02d", reste);
     }
 
     /**
@@ -221,6 +294,11 @@ public final class XlsxWriter {
             return this;
         }
 
+        public Feuille ligne(List<Cell> cellules) {
+            lignes.add(List.copyOf(cellules));
+            return this;
+        }
+
         public Feuille ligne(Cell... cellules) {
             lignes.add(List.of(cellules));
             return this;
@@ -256,6 +334,15 @@ public final class XlsxWriter {
 
         public int nombreDeLignes() {
             return lignes.size();
+        }
+
+        /**
+         * Le nom que la feuille porte reellement, une fois nettoye et rendu
+         * unique. C'est lui qu'une formule doit viser : « Dupont 2 », et non
+         * le « Dupont » qu'on avait demande.
+         */
+        public String nom() {
+            return nom;
         }
     }
 
@@ -295,6 +382,20 @@ public final class XlsxWriter {
         Feuille feuille = new Feuille(nomDisponible(nettoyerNom(nom)));
         feuilles.add(feuille);
         return feuille;
+    }
+
+    /**
+     * Range une feuille deja creee en dernier onglet.
+     *
+     * <p>Une formule doit connaitre le nom <em>reel</em> de la feuille qu'elle
+     * vise, donc cette feuille doit exister avant elle — alors que l'ordre
+     * de lecture veut parfois la source en dernier, comme un detail sous son
+     * recapitulatif. On cree donc la source d'abord, puis on la range.</p>
+     */
+    public void placerALaFin(Feuille feuille) {
+        if (feuilles.remove(feuille)) {
+            feuilles.add(feuille);
+        }
     }
 
     private String nomDisponible(String souhaite) {
@@ -467,10 +568,12 @@ public final class XlsxWriter {
     private String styles() {
         return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
                 + "<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">"
-                + "<numFmts count=\"3\">"
+                + "<numFmts count=\"4\">"
                 + "<numFmt numFmtId=\"164\" formatCode=\"dd/mm/yyyy\"/>"
                 + "<numFmt numFmtId=\"165\" formatCode=\"0.00\"/>"
                 + "<numFmt numFmtId=\"166\" formatCode=\"#,##0.00\\ &quot;€&quot;\"/>"
+                // Positif ; negatif ; zero (vide) ; texte.
+                + "<numFmt numFmtId=\"167\" formatCode=\"0.00;\\-0.00;;@\"/>"
                 + "</numFmts>"
                 + "<fonts count=\"4\">"
                 + "<font><sz val=\"11\"/><color theme=\"1\"/><name val=\"Calibri\"/><family val=\"2\"/></font>"
@@ -486,8 +589,9 @@ public final class XlsxWriter {
                 + "<borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders>"
                 + "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>"
                 // L'ordre EST l'enumeration Style : NORMAL, ENTETE, DATE,
-                // DECIMAL, GRAS, EURO, TITRE, ITALIQUE.
-                + "<cellXfs count=\"9\">"
+                // DECIMAL, GRAS, EURO, TITRE, ITALIQUE, DECIMAL_GRAS, POURCENT,
+                // DECIMAL_SANS_ZERO, EURO_GRAS.
+                + "<cellXfs count=\"12\">"
                 + "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>"
                 + "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"2\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\"/>"
                 + "<xf numFmtId=\"164\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\"/>"
@@ -497,6 +601,11 @@ public final class XlsxWriter {
                 + "<xf numFmtId=\"0\" fontId=\"2\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\"/>"
                 + "<xf numFmtId=\"0\" fontId=\"3\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\"/>"
                 + "<xf numFmtId=\"165\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\""
+                + " applyNumberFormat=\"1\" applyFont=\"1\"/>"
+                // POURCENT, DECIMAL_SANS_ZERO, EURO_GRAS.
+                + "<xf numFmtId=\"9\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\"/>"
+                + "<xf numFmtId=\"167\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\"/>"
+                + "<xf numFmtId=\"166\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\""
                 + " applyNumberFormat=\"1\" applyFont=\"1\"/>"
                 + "</cellXfs>"
                 + "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles>"
@@ -580,10 +689,14 @@ public final class XlsxWriter {
     private void cellule(StringBuilder xml, String reference, Cell cell) {
         int style = cell.style().index;
         if (cell.formule() != null) {
-            xml.append("<c r=\"").append(reference).append("\" s=\"").append(style).append("\"><f>")
+            boolean texte = cell.nombre() == null && cell.texte() != null && !cell.texte().isEmpty();
+            xml.append("<c r=\"").append(reference).append("\" s=\"").append(style)
+                    .append(texte ? "\" t=\"str\"><f>" : "\"><f>")
                     .append(echapper(cell.formule())).append("</f>");
             if (cell.nombre() != null) {
                 xml.append("<v>").append(nombre(cell.nombre())).append("</v>");
+            } else if (texte) {
+                xml.append("<v>").append(echapper(cell.texte())).append("</v>");
             }
             xml.append("</c>");
             return;

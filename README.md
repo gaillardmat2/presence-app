@@ -34,6 +34,8 @@ présences des élèves et des moniteurs, club par club et groupe par groupe.
 | Un élève vient le dimanche *ou* en semaine, jamais les deux | `TrainingDays.isValidForStudent`, vérifié dans `StudentService` |
 | Temps presté par un moniteur sur une séance | `MonitorAttendance.minutes`, droit par `AccessGuard.canRecordDuration` |
 | Export CSV, sauvegardes, restauration, effacement, remise à zéro | `/admin/systeme/**`, `BackupService` `RestoreService` `DeletionService` |
+| Classeurs Excel dont les totaux, taux et montants sont des formules (corriger une cellule met tout à jour) | `service/XlsxWriter` + chaque `*ExportService` — voir le dossier technique, « Les classeurs Excel calculent eux-mêmes » |
+| Toute erreur ouvre une fenêtre qui explique, et la fermer ramène à la page précédente | `web/GlobalErrorAdvice.toutLeReste`, `static/js/erreur.js`, fragment `head` de `layout.html` |
 
 Trois rôles : `MONITOR` (son groupe), `CLUB_ADMIN` (tout son club, via l'admin),
 `SYSADMIN` (tous les clubs et les paramètres système).

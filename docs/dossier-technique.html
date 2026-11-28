@@ -310,7 +310,7 @@
     protégés des coupures de page.
   */
   @media print {
-    @page { margin: 16mm 14mm; }
+    @page { size: A4; margin: 16mm 14mm; }
 
     :root {
       --ground: #FFFFFF;
@@ -443,6 +443,8 @@
         <li><a href="#clubs">Clubs multiples</a></li>
         <li><a href="#modules">Les quatre modules</a></li>
         <li><a href="#comptabilite">Comptabilité</a></li>
+        <li><a href="#classeurs">Les classeurs Excel calculent eux-mêmes</a></li>
+        <li><a href="#erreurs">Quand quelque chose ne va pas</a></li>
         <li><a href="#securite">Sécurité et rôles</a></li>
         <li><a href="#cours">Le module Cours</a></li>
         <li><a href="#stats">Statistiques</a></li>
@@ -2241,6 +2243,88 @@
           conservée par <code>V37</code> pour que les sauvegardes antérieures se restaurent : elle
           partira au nettoyage, pas avant.</p>
         </div>
+      </section>
+
+      <section id="classeurs">
+        <h2 class="section">Les classeurs Excel calculent eux-mêmes</h2>
+        <p class="section-note">Novembre 2026 : chaque chiffre qui peut se déduire d'un autre est une formule dans la cellule, et non un nombre calculé par le serveur.</p>
+        <p>
+          Un classeur exporté doit pouvoir être corrigé à la main : une durée oubliée, un taux fixé au
+          moment de signer. Si les totaux étaient de simples nombres, la correction ne se propagerait
+          pas et le classeur mentirait. Chaque feuille garde donc ses <strong>données brutes</strong> en
+          un seul endroit et tire tout le reste de là par formule.
+        </p>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Classeur</th><th>Données brutes</th><th>Calculé par formule</th></tr></thead>
+            <tbody>
+              <tr><td>Prestations (mois et année)</td>
+                  <td>Feuille <em>Détail</em>, colonne <em>Minutes</em></td>
+                  <td>Jour de la semaine, durée lisible et heures du détail&nbsp;; séances, présences et
+                      heures du récapitulatif (<code>COUNTIFS</code>, <code>SUMIFS</code>)&nbsp;; ventilation
+                      par mois&nbsp;; heures de chaque convention, totaux et montants&nbsp;; toute la
+                      console, qui lit les heures et le taux sur les conventions</td></tr>
+              <tr><td>Registre des présences</td><td>Les marques P, R, E, A</td>
+                  <td>Taux de présence de chaque ligne&nbsp;; séances, élèves et moniteurs du récapitulatif</td></tr>
+              <tr><td>Liste des élèves</td><td>Les fiches</td><td>Nombre d'élèves par groupe et total</td></tr>
+              <tr><td>Sondage</td><td>Feuille <em>Par personne</em></td>
+                  <td>Nombre de réponses, comptage de chaque choix et pourcentages</td></tr>
+              <tr><td>État annuel et comptes</td><td>Le livre, les soldes d'ouverture</td>
+                  <td>Rubriques, totaux, résultat, soldes de trésorerie, totaux généraux</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          <strong>Où c'est écrit.</strong> <code>XlsxWriter</code> sait écrire une formule
+          (<code>Cell.formule</code>, ou <code>Cell.formuleTexte</code> quand le résultat est du texte),
+          désigner une autre feuille par son nom réel (<code>XlsxWriter.ref</code>) et ranger une
+          feuille en dernier après l'avoir créée (<code>placerALaFin</code>) — une formule doit
+          connaître le nom de la feuille qu'elle vise, qui doit donc exister avant elle.
+        </p>
+        <p>
+          <strong>Chaque formule porte aussi son résultat.</strong> Il est écrit en cache dans la
+          cellule, pour qu'un aperçu qui ne recalcule pas (explorateur de fichiers, pièce jointe en
+          lecture seule) affiche quand même les chiffres. Le classeur demande un recalcul complet à
+          l'ouverture&nbsp;: le cache ne survit jamais à une modification.
+        </p>
+        <p>
+          <strong>Arrondis.</strong> Les heures se calculent toujours à partir des minutes, puis
+          s'arrondissent au centième — exactement comme avant. Le récapitulatif et le total annuel
+          de la ventilation donnent donc le même chiffre au centime près.
+        </p>
+      </section>
+
+      <section id="erreurs">
+        <h2 class="section">Quand quelque chose ne va pas</h2>
+        <p class="section-note">Une seule fenêtre d'erreur pour toute l'application, en français simple. La fermer ramène à la page précédente.</p>
+        <p>
+          Toute erreur sans gestionnaire plus précis passe par
+          <code>GlobalErrorAdvice.toutLeReste</code>. L'utilisateur est renvoyé sur la page d'où il
+          venait&nbsp;; deux balises <code>&lt;meta&gt;</code> dans l'en-tête (fragment
+          <code>head</code> de <code>layout.html</code>) portent le titre et l'explication, et
+          <code>static/js/erreur.js</code> ouvre la fenêtre par-dessus. Comme la page affichée
+          derrière est la précédente, fermer la fenêtre y laisse l'utilisateur.
+        </p>
+        <ul>
+          <li><strong>Pas de page précédente connue</strong> (adresse tapée, lien périmé), ou erreur
+              pendant l'affichage d'une page&nbsp;: <code>error.html</code> montre la même fenêtre, et la
+              fermer revient en arrière dans l'historique.</li>
+          <li><strong>Appel depuis un script</strong> (<code>fetch</code>)&nbsp;: réponse JSON
+              <code>{titre, message}</code>, que le script peut afficher avec
+              <code>window.afficherErreur(titre, message)</code>.</li>
+          <li><strong>Image, style ou script manquant</strong>&nbsp;: le code HTTP seul, sans fenêtre.</li>
+          <li><strong>Pas connecté</strong>&nbsp;: l'erreur est relancée, et Spring Security mène à la
+              connexion.</li>
+        </ul>
+        <p>
+          Les textes sont écrits dans <code>GlobalErrorAdvice.expliquer</code>, par genre
+          d'erreur&nbsp;: accès refusé, introuvable, fichier trop lourd, fiche modifiée entre-temps,
+          doublon, lien incomplet. Une <code>IllegalArgumentException</code> ou
+          <code>IllegalStateException</code> levée par un service avec une phrase est montrée telle
+          quelle&nbsp;: c'est ainsi qu'un service refuse une saisie. Une erreur imprévue donne un
+          message générique et un <strong>code de huit caractères</strong>, écrit aussi dans les
+          journaux de Render avec la pile complète&nbsp;: c'est ce code qu'on demande à la personne.
+        </p>
       </section>
 
       <section id="securite">

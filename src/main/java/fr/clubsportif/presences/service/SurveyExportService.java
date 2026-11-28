@@ -39,12 +39,17 @@ public class SurveyExportService {
 
     public byte[] classeur(SurveyService.Resultats resultats) {
         XlsxWriter classeur = new XlsxWriter();
-        synthese(classeur, resultats);
-        parPersonne(classeur, resultats);
+        // La synthese compte les reponses de « Par personne » : cette feuille
+        // est creee d'abord, pour que les formules connaissent son nom, puis
+        // rangee en dernier.
+        XlsxWriter.Feuille parPersonne = parPersonne(classeur, resultats);
+        synthese(classeur, resultats, parPersonne);
+        classeur.placerALaFin(parPersonne);
         return classeur.enOctets();
     }
 
-    private void synthese(XlsxWriter classeur, SurveyService.Resultats resultats) {
+    private void synthese(XlsxWriter classeur, SurveyService.Resultats resultats,
+                          XlsxWriter.Feuille parPersonne) {
         XlsxWriter.Feuille feuille = classeur.feuille("Synthese")
                 .impression(XlsxWriter.Impression.a4Portrait())
                 .sansEnteteEnPremiereLigne()
@@ -52,8 +57,11 @@ public class SurveyExportService {
 
         feuille.ligne(Cell.gras(resultats.getSondage().getTitle()));
         feuille.ligne(Cell.texte(resultats.getSondage().getClub().getDisplayName()));
-        feuille.ligne(Cell.texte(resultats.getNombre() + " reponse(s)"
-                + (resultats.getSondage().isReellementAnonyme() ? " — sondage anonyme" : "")));
+        String suffixe = " reponse(s)"
+                + (resultats.getSondage().isReellementAnonyme() ? " — sondage anonyme" : "");
+        feuille.ligne(Cell.formuleTexte("(COUNTA(" + XlsxWriter.ref(parPersonne, "$A:$A") + ")-1)&"
+                        + XlsxWriter.texteFormule(suffixe),
+                resultats.getNombre() + suffixe, XlsxWriter.Style.NORMAL));
         feuille.ligneVide();
 
         for (SurveyService.Synthese synthese : resultats.getSyntheses()) {
@@ -62,10 +70,32 @@ public class SurveyExportService {
 
             if (synthese.isComptable()) {
                 feuille.ligne(Cell.entete("Reponse"), Cell.entete("Nombre"), Cell.entete("%"));
+                // La colonne de la question sur « Par personne » : chaque case
+                // y porte les choix d'une reponse, separes par « ; ».
+                String colonne = XlsxWriter.lettre(colonneDe(resultats, synthese.getQuestion()));
+                int derniere = Math.max(2, resultats.getNombre() + 1);
+                String reponses = XlsxWriter.ref(parPersonne,
+                        "$" + colonne + "$2:$" + colonne + "$" + derniere);
+                int premiere = feuille.nombreDeLignes() + 1;
+                int fin = premiere + synthese.getComptes().size() - 1;
+                long totalEnCache = 0;
                 for (SurveyService.Compte compte : synthese.getComptes()) {
+                    totalEnCache += compte.getCombien();
+                }
+                for (SurveyService.Compte compte : synthese.getComptes()) {
+                    int r = feuille.nombreDeLignes() + 1;
+                    // Un choix compte quand il figure, entier, entre deux
+                    // separateurs : « Non » ne doit pas compter « Non merci ».
+                    // FIND et non SEARCH : un « ? » dans un choix serait sinon
+                    // pris pour un joker.
+                    String combien = "SUMPRODUCT(--ISNUMBER(FIND(\" ; \"&A" + r + "&\" ; \","
+                            + "\" ; \"&" + reponses + "&\" ; \")))";
                     feuille.ligne(Cell.texte(compte.getValeur()),
-                            Cell.nombre(compte.getCombien()),
-                            Cell.nombre(compte.getPourcent()));
+                            Cell.formule(combien, compte.getCombien(), XlsxWriter.Style.NORMAL),
+                            Cell.formule("IF(SUM($B$" + premiere + ":$B$" + fin + ")=0,0,B" + r
+                                            + "/SUM($B$" + premiere + ":$B$" + fin + "))",
+                                    totalEnCache == 0 ? 0 : compte.getCombien() / (double) totalEnCache,
+                                    XlsxWriter.Style.POURCENT));
                 }
             } else {
                 feuille.ligne(Cell.entete("Reponses libres"));
@@ -80,7 +110,13 @@ public class SurveyExportService {
         }
     }
 
-    private void parPersonne(XlsxWriter classeur, SurveyService.Resultats resultats) {
+    /** La colonne (en partant de zero) d'une question sur « Par personne ». */
+    private static int colonneDe(SurveyService.Resultats resultats, SurveyQuestion question) {
+        int identite = resultats.getSondage().isReellementAnonyme() ? 0 : 3;
+        return 2 + identite + resultats.getQuestions().indexOf(question);
+    }
+
+    private XlsxWriter.Feuille parPersonne(XlsxWriter classeur, SurveyService.Resultats resultats) {
         boolean anonyme = resultats.getSondage().isReellementAnonyme();
         List<SurveyQuestion> questions = resultats.getQuestions();
 
@@ -133,9 +169,18 @@ public class SurveyExportService {
                 }
             }
             for (SurveyQuestion question : questions) {
-                ligne.add(Cell.texte(resultats.valeur(reponse.getId(), question.getId())));
+                String valeur = resultats.valeur(reponse.getId(), question.getId());
+                if (question.getType().isComptable()) {
+                    // Les choix tels que la synthese les compte : nettoyes de
+                    // leurs espaces, separes par « ; ». Les formules de la
+                    // synthese les retrouvent ainsi a coup sur.
+                    valeur = String.join(" ; ", fr.clubsportif.presences.domain.QuestionType
+                            .choix(valeur.replace(" ; ", "\n")));
+                }
+                ligne.add(Cell.texte(valeur));
             }
             feuille.ligne(ligne.toArray(new Cell[0]));
         }
+        return feuille;
     }
 }

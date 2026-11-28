@@ -1576,13 +1576,18 @@
                 })
                 .then(function (resultat) {
                     if (!resultat.ok) {
-                        dire(resultat.corps.erreur || 'La lecture a échoué. Saisissez la pièce à la main.', true);
+                        var message = resultat.corps.erreur || resultat.corps.message
+                            || 'La lecture a échoué. Saisissez la pièce à la main.';
+                        dire(message, true);
+                        window.afficherErreur('Lecture impossible', message);
                         return;
                     }
                     remplir(resultat.corps);
                 })
                 .catch(function () {
-                    dire('La lecture n\'a pas abouti. Saisissez la pièce à la main.', true);
+                    var message = 'La lecture n\'a pas abouti. Saisissez la pièce à la main.';
+                    dire(message, true);
+                    window.afficherErreur('Lecture impossible', message);
                 })
                 .then(function () {
                     bouton.disabled = false;

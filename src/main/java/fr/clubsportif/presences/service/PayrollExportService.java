@@ -117,6 +117,7 @@ public class PayrollExportService {
     public byte[] mois(List<Club> clubs, YearMonth mois) {
         List<Ligne> lignes = lire(clubs, mois.atDay(1), mois.atEndOfMonth());
         XlsxWriter classeur = new XlsxWriter();
+        XlsxWriter.Feuille detail = detail(classeur, lignes);
 
         // Une convention engage UNE organisation : elle se construit donc club
         // par club, meme quand l'export en couvre plusieurs.
@@ -134,12 +135,14 @@ public class PayrollExportService {
                         ligne.moniteurId(), ligne.nom(), ligne.prenom(), ligne.adresse(),
                         ligne.tauxCents(), ligne.compteVersement(), ligne.date(), minutes));
             }
-            conventions.ecrire(classeur, club, mois, prestations);
+            conventions.ecrire(classeur, club, mois, prestations, detail);
         }
 
-        recapitulatif(classeur, lignes, "Prestations de " + libelle(mois),
+        recapitulatif(classeur, detail, lignes, "Prestations de " + libelle(mois),
                 mois.atDay(1), mois.atEndOfMonth());
-        detail(classeur, lignes);
+        // Cree en premier pour que les formules connaissent son nom, range en
+        // dernier pour que le classeur se lise dans le bon ordre.
+        classeur.placerALaFin(detail);
         return classeur.enOctets();
     }
 
@@ -156,10 +159,11 @@ public class PayrollExportService {
         List<Ligne> lignes = lire(clubs, LocalDate.of(annee, 1, 1), LocalDate.of(annee, 12, 31));
         XlsxWriter classeur = new XlsxWriter();
 
-        recapitulatif(classeur, lignes, "Prestations " + annee,
+        XlsxWriter.Feuille detail = detail(classeur, lignes);
+        recapitulatif(classeur, detail, lignes, "Prestations " + annee,
                 LocalDate.of(annee, 1, 1), LocalDate.of(annee, 12, 31));
-        parMois(classeur, lignes, annee);
-        detail(classeur, lignes);
+        parMois(classeur, detail, lignes, annee);
+        classeur.placerALaFin(detail);
         return classeur.enOctets();
     }
 
@@ -171,12 +175,30 @@ public class PayrollExportService {
         return "prestations-" + annee + ".xlsx";
     }
 
+    // ----------------------------------------------------------- les feuilles
+
+    /*
+     * Les colonnes de la feuille « Détail ». Toutes les autres feuilles du
+     * classeur en tirent leurs chiffres par formule : c'est la seule qui porte
+     * des donnees brutes. Corriger une duree au detail corrige donc le
+     * recapitulatif, la ventilation par mois, les conventions et la console.
+     */
+    private static final String D_CLUB = "A";
+    private static final String D_DATE = "C";
+    private static final String D_NOM = "E";
+    private static final String D_PRENOM = "F";
+    private static final String D_STATUT = "G";
+    private static final String D_MINUTES = "H";
+
     /**
      * Le recapitulatif. Une ligne par moniteur et par club : la meme personne
      * peut encadrer dans deux clubs, et deux paies distinctes en decoulent.
+     *
+     * <p>Chaque chiffre est une formule sur la feuille Détail : le nombre de
+     * seances, de presences, et les minutes, converties en heures.</p>
      */
-    private void recapitulatif(XlsxWriter classeur, List<Ligne> lignes, String titre,
-                               LocalDate debut, LocalDate fin) {
+    private void recapitulatif(XlsxWriter classeur, XlsxWriter.Feuille detail, List<Ligne> lignes,
+                               String titre, LocalDate debut, LocalDate fin) {
 
         XlsxWriter.Feuille feuille = classeur.feuille("Récapitulatif")
                 .impression(XlsxWriter.Impression.a4Portrait())
@@ -198,9 +220,18 @@ public class PayrollExportService {
             parMoniteur.computeIfAbsent(cle(ligne), c -> new ArrayList<>()).add(ligne);
         }
 
-        int totalGeneral = 0;
+        if (parMoniteur.isEmpty()) {
+            feuille.ligne(Cell.texte("Aucune présence de moniteur sur cette période."));
+            return;
+        }
+
+        int premiere = feuille.nombreDeLignes() + 1;
+        int seancesEnCache = 0;
+        int presencesEnCache = 0;
+        double heuresEnCache = 0;
         for (List<Ligne> groupe : parMoniteur.values()) {
-            Ligne premiere = groupe.get(0);
+            Ligne repere = groupe.get(0);
+            int r = feuille.nombreDeLignes() + 1;
             int minutes = 0;
             int presences = 0;
             for (Ligne ligne : groupe) {
@@ -209,38 +240,52 @@ public class PayrollExportService {
                     presences++;
                 }
             }
-            totalGeneral += minutes;
+            String personne = criteres(detail, "$A" + r, "$B" + r, "$C" + r);
+            Double heures = enHeures(minutes);
             feuille.ligne(
-                    Cell.texte(premiere.club()),
-                    Cell.texte(premiere.nom()),
-                    Cell.texte(premiere.prenom()),
-                    Cell.nombre(groupe.size()),
-                    Cell.nombre(presences),
-                    Cell.texte(duree(minutes)),
-                    Cell.decimal(enHeures(minutes)));
+                    Cell.texte(repere.club()),
+                    Cell.texte(repere.nom()),
+                    Cell.texte(repere.prenom()),
+                    Cell.formule("COUNTIFS(" + personne + ")", groupe.size(), XlsxWriter.Style.NORMAL),
+                    Cell.formule("COUNTIFS(" + personne + "," + colonneDetail(detail, D_STATUT)
+                            + "," + XlsxWriter.texteFormule(statut("PRESENT")) + ")",
+                            presences, XlsxWriter.Style.NORMAL),
+                    Cell.formuleTexte(XlsxWriter.formuleDuree("ROUND(G" + r + "*60,0)"),
+                            duree(minutes), XlsxWriter.Style.NORMAL),
+                    Cell.formule(heuresDe(detail, personne), heures == null ? 0 : heures,
+                            XlsxWriter.Style.DECIMAL_SANS_ZERO));
+            seancesEnCache += groupe.size();
+            presencesEnCache += presences;
+            heuresEnCache += heures == null ? 0 : heures;
         }
-
-        if (parMoniteur.isEmpty()) {
-            feuille.ligne(Cell.texte("Aucune présence de moniteur sur cette période."));
-            return;
-        }
+        int derniere = feuille.nombreDeLignes();
 
         feuille.ligneVide();
-        feuille.ligne(Cell.gras("Total"), Cell.vide(), Cell.vide(), Cell.vide(), Cell.vide(),
-                Cell.gras(duree(totalGeneral)), Cell.decimal(enHeures(totalGeneral)));
+        int t = feuille.nombreDeLignes() + 1;
+        feuille.ligne(Cell.gras("Total"), Cell.vide(), Cell.vide(),
+                Cell.formule("SUM(D" + premiere + ":D" + derniere + ")", seancesEnCache, XlsxWriter.Style.GRAS),
+                Cell.formule("SUM(E" + premiere + ":E" + derniere + ")", presencesEnCache, XlsxWriter.Style.GRAS),
+                Cell.formuleTexte(XlsxWriter.formuleDuree("ROUND(G" + t + "*60,0)"),
+                        duree((int) Math.round(heuresEnCache * 60)), XlsxWriter.Style.GRAS),
+                Cell.formule("SUM(G" + premiere + ":G" + derniere + ")",
+                        Math.round(heuresEnCache * 100) / 100.0, XlsxWriter.Style.DECIMAL_GRAS));
     }
 
     /**
      * Douze colonnes de mois, sur l'export annuel seulement. C'est la feuille
      * qu'on ouvre quand on veut savoir ou est passe le budget, et elle n'a pas
      * de sens sur un export d'un seul mois.
+     *
+     * <p>Chaque case additionne, au detail, les minutes du moniteur dont la
+     * date tombe dans le mois. Nom et prenom ont chacun leur colonne : une
+     * formule les compare un par un a ceux du detail.</p>
      */
-    private void parMois(XlsxWriter classeur, List<Ligne> lignes, int annee) {
+    private void parMois(XlsxWriter classeur, XlsxWriter.Feuille detail, List<Ligne> lignes, int annee) {
         XlsxWriter.Feuille feuille = classeur.feuille("Par mois")
                 .impression(XlsxWriter.Impression.a4Paysage())
-                .largeurs(26, 26, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 12);
+                .largeurs(26, 20, 16, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 12);
 
-        List<String> colonnes = new ArrayList<>(List.of("Club", "Moniteur"));
+        List<String> colonnes = new ArrayList<>(List.of("Club", "Nom", "Prénom"));
         for (int m = 1; m <= 12; m++) {
             colonnes.add(mois(m));
         }
@@ -258,18 +303,38 @@ public class PayrollExportService {
             }
         }
 
+        String dates = colonneDetail(detail, D_DATE);
         for (Map.Entry<List<String>, int[]> entree : parMoniteur.entrySet()) {
             Ligne repere = reperes.get(entree.getKey());
+            int r = feuille.nombreDeLignes() + 1;
+            String personne = criteres(detail, "$A" + r, "$B" + r, "$C" + r);
             List<Cell> cellules = new ArrayList<>();
             cellules.add(Cell.texte(repere.club()));
-            cellules.add(Cell.texte(repere.moniteur()));
+            cellules.add(Cell.texte(repere.nom()));
+            cellules.add(Cell.texte(repere.prenom()));
             int total = 0;
-            for (int minutes : entree.getValue()) {
+            for (int m = 1; m <= 12; m++) {
+                int minutes = entree.getValue()[m - 1];
                 total += minutes;
-                cellules.add(minutes == 0 ? Cell.vide() : Cell.decimal(enHeures(minutes)));
+                // DATE(annee, 13, 1) est le 1er janvier suivant : Excel deborde
+                // sur l'annee d'apres, et decembre n'a donc pas besoin d'un cas a part.
+                String periode = personne
+                        + "," + dates + ",\">=\"&DATE(" + annee + "," + m + ",1)"
+                        + "," + dates + ",\"<\"&DATE(" + annee + "," + (m + 1) + ",1)";
+                Double heures = enHeures(minutes);
+                cellules.add(Cell.formule(heuresDe(detail, periode), heures == null ? 0 : heures,
+                        XlsxWriter.Style.DECIMAL_SANS_ZERO));
             }
-            cellules.add(Cell.decimal(enHeures(total)));
-            feuille.ligne(cellules.toArray(new Cell[0]));
+            // Le total de l'annee se calcule sur les minutes, comme celui du
+            // recapitulatif, et non en additionnant douze arrondis : les deux
+            // feuilles doivent donner le meme chiffre au centime pres.
+            String annuel = personne
+                    + "," + dates + ",\">=\"&DATE(" + annee + ",1,1)"
+                    + "," + dates + ",\"<\"&DATE(" + (annee + 1) + ",1,1)";
+            Double heures = enHeures(total);
+            cellules.add(Cell.formule(heuresDe(detail, annuel), heures == null ? 0 : heures,
+                    XlsxWriter.Style.DECIMAL_GRAS));
+            feuille.ligne(cellules);
         }
 
         if (parMoniteur.isEmpty()) {
@@ -277,27 +342,39 @@ public class PayrollExportService {
         }
     }
 
-    /** Le detail, ligne a ligne : c'est lui qui justifie un total conteste. */
-    private void detail(XlsxWriter classeur, List<Ligne> lignes) {
+    /**
+     * Le detail, ligne a ligne : c'est lui qui justifie un total conteste.
+     *
+     * <p>Les minutes y sont la seule donnee brute. Le jour de la semaine, la
+     * duree lisible et les heures en decimal en sont tires par formule.</p>
+     */
+    private XlsxWriter.Feuille detail(XlsxWriter classeur, List<Ligne> lignes) {
         XlsxWriter.Feuille feuille = classeur.feuille("Détail")
                 .impression(XlsxWriter.Impression.a4Paysage())
-                .largeurs(24, 18, 12, 11, 18, 16, 13, 13, 11, 22, 30);
+                .largeurs(24, 18, 12, 11, 18, 16, 13, 10, 13, 11, 22, 30);
 
         feuille.entete("Club", "Groupe", "Date", "Jour", "Nom", "Prénom",
-                "Statut", "Temps presté", "En heures", "Encodé par", "Motif");
+                "Statut", "Minutes", "Temps presté", "En heures", "Encodé par", "Motif");
 
         for (Ligne ligne : lignes) {
+            int r = feuille.nombreDeLignes() + 1;
             Integer minutes = ligne.minutes();
             feuille.ligne(
                     Cell.texte(ligne.club()),
                     Cell.texte(ligne.groupe()),
                     Cell.date(ligne.date()),
-                    Cell.texte(jourDeSemaine(ligne.date())),
+                    // [$-80C] : le francais de Belgique, quelle que soit la
+                    // langue du tableur qui ouvre le fichier.
+                    Cell.formuleTexte("PROPER(TEXT(C" + r + ",\"[$-80C]dddd\"))",
+                            jourDeSemaine(ligne.date()), XlsxWriter.Style.NORMAL),
                     Cell.texte(ligne.nom()),
                     Cell.texte(ligne.prenom()),
                     Cell.texte(statut(ligne.statut())),
-                    Cell.texte(minutes == null ? "" : duree(minutes)),
-                    minutes == null ? Cell.vide() : Cell.decimal(enHeures(minutes)),
+                    minutes == null ? Cell.vide() : Cell.nombre(minutes),
+                    Cell.formuleTexte(XlsxWriter.formuleDuree("N(H" + r + ")"),
+                            minutes == null ? "" : duree(minutes), XlsxWriter.Style.NORMAL),
+                    Cell.formule("IF(N(H" + r + ")=0,\"\",ROUND(H" + r + "/60,2))",
+                            minutes == null ? null : enHeures(minutes), XlsxWriter.Style.DECIMAL),
                     Cell.texte(ligne.encodePar()),
                     Cell.texte(ligne.motif()));
         }
@@ -305,6 +382,28 @@ public class PayrollExportService {
         if (lignes.isEmpty()) {
             feuille.ligne(Cell.texte("Aucune présence de moniteur sur cette période."));
         }
+        return feuille;
+    }
+
+    /** Une colonne entiere du detail : {@code 'Détail'!$H:$H}. */
+    static String colonneDetail(XlsxWriter.Feuille detail, String colonne) {
+        return XlsxWriter.ref(detail, "$" + colonne + ":$" + colonne);
+    }
+
+    /**
+     * Les criteres « ce club, ce nom, ce prenom » d'un SUMIFS ou d'un
+     * COUNTIFS sur le detail. Les trois valeurs sont des expressions : une
+     * reference de cellule, ou un texte deja mis entre guillemets.
+     */
+    static String criteres(XlsxWriter.Feuille detail, String club, String nom, String prenom) {
+        return colonneDetail(detail, D_CLUB) + "," + club
+                + "," + colonneDetail(detail, D_NOM) + "," + nom
+                + "," + colonneDetail(detail, D_PRENOM) + "," + prenom;
+    }
+
+    /** Les minutes du detail qui repondent aux criteres, en heures arrondies au centieme. */
+    static String heuresDe(XlsxWriter.Feuille detail, String criteres) {
+        return "ROUND(SUMIFS(" + colonneDetail(detail, D_MINUTES) + "," + criteres + ")/60,2)";
     }
 
     // --------------------------------------------------------------- lecture

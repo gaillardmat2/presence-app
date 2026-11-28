@@ -1551,3 +1551,10 @@ td.actions { text-align: right; white-space: nowrap; }
 .jour-horaire-masque {
   display: none;
 }
+
+/* ---------------------------------------------------------- fenetre d'erreur
+   Ouverte par erreur.js. Elle reprend la fenetre .modal, avec un liseré rouge
+   pour qu'on la distingue d'une simple alerte. */
+.fenetre-erreur { z-index: 1000; }
+.fenetre-erreur .modal { border-top: 4px solid var(--danger); }
+.fenetre-erreur .modal-message { white-space: pre-line; }

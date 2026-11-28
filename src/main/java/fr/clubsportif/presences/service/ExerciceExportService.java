@@ -45,8 +45,12 @@ public class ExerciceExportService {
                            OpeningBalanceService.Soldes soldes) {
 
         XlsxWriter classeur = new XlsxWriter();
-        etatAnnuel(classeur, club, annee, mouvements, soldes);
-        livre(classeur, mouvements);
+        // L'etat annuel tire ses totaux du livre : le livre est donc cree
+        // d'abord, pour que les formules connaissent son nom, puis range a sa
+        // place, derriere l'etat.
+        XlsxWriter.Feuille feuilleLivre = livre(classeur, mouvements);
+        etatAnnuel(classeur, club, annee, mouvements, soldes, feuilleLivre);
+        classeur.placerALaFin(feuilleLivre);
         banque(classeur, banque);
         return classeur.enOctets();
     }
@@ -54,7 +58,7 @@ public class ExerciceExportService {
     // -------------------------------------------------------- etat annuel
 
     private void etatAnnuel(XlsxWriter classeur, Club club, int annee, List<CashEntry> mouvements,
-                            OpeningBalanceService.Soldes soldes) {
+                            OpeningBalanceService.Soldes soldes, XlsxWriter.Feuille feuilleLivre) {
         XlsxWriter.Feuille feuille = classeur.feuille("Etat annuel")
                 .impression(XlsxWriter.Impression.a4Portrait())
                 .sansEnteteEnPremiereLigne()
@@ -71,33 +75,24 @@ public class ExerciceExportService {
         // meme chose que la feuille a l'ecran, sinon les deux se contredisent
         // devant l'assemblee.
         feuille.ligne(XlsxWriter.Cell.gras("RECETTES"), XlsxWriter.Cell.gras("EUR"));
-        for (CashBookService.Rubrique rubrique : livre.parRubriqueDetaillee(mouvements, CashDirection.RECETTE)) {
-            feuille.ligne(XlsxWriter.Cell.gras(rubrique.libelle()),
-                    XlsxWriter.Cell.decimal(euros(rubrique.cents())));
-            for (CashBookService.Ligne detail : rubrique.details()) {
-                feuille.ligne(XlsxWriter.Cell.texte("    " + detail.libelle()),
-                        XlsxWriter.Cell.decimal(euros(detail.cents())));
-            }
-        }
+        rubriques(feuille, livre.parRubriqueDetaillee(mouvements, CashDirection.RECETTE));
+        int totalRecettes = feuille.nombreDeLignes() + 1;
         feuille.ligne(XlsxWriter.Cell.gras("Total des recettes"),
-                XlsxWriter.Cell.decimal(euros(totaux.recettes())));
+                XlsxWriter.Cell.formule(sommeDuLivre(feuilleLivre, "H", mouvements.size()),
+                        euros(totaux.recettes()), XlsxWriter.Style.DECIMAL_GRAS));
         feuille.ligneVide();
 
         feuille.ligne(XlsxWriter.Cell.gras("DEPENSES"), XlsxWriter.Cell.gras("EUR"));
-        for (CashBookService.Rubrique rubrique : livre.parRubriqueDetaillee(mouvements, CashDirection.DEPENSE)) {
-            feuille.ligne(XlsxWriter.Cell.gras(rubrique.libelle()),
-                    XlsxWriter.Cell.decimal(euros(rubrique.cents())));
-            for (CashBookService.Ligne detail : rubrique.details()) {
-                feuille.ligne(XlsxWriter.Cell.texte("    " + detail.libelle()),
-                        XlsxWriter.Cell.decimal(euros(detail.cents())));
-            }
-        }
+        rubriques(feuille, livre.parRubriqueDetaillee(mouvements, CashDirection.DEPENSE));
+        int totalDepenses = feuille.nombreDeLignes() + 1;
         feuille.ligne(XlsxWriter.Cell.gras("Total des depenses"),
-                XlsxWriter.Cell.decimal(euros(totaux.depenses())));
+                XlsxWriter.Cell.formule(sommeDuLivre(feuilleLivre, "I", mouvements.size()),
+                        euros(totaux.depenses()), XlsxWriter.Style.DECIMAL_GRAS));
         feuille.ligneVide();
 
         feuille.ligne(XlsxWriter.Cell.gras("Resultat de l'exercice"),
-                XlsxWriter.Cell.decimal(euros(totaux.solde())));
+                XlsxWriter.Cell.formule("B" + totalRecettes + "-B" + totalDepenses,
+                        euros(totaux.solde()), XlsxWriter.Style.DECIMAL_GRAS));
         feuille.ligneVide();
 
         // Ouverture, mouvements, cloture. Les trois colonnes, et pas seulement
@@ -107,18 +102,25 @@ public class ExerciceExportService {
                 XlsxWriter.Cell.gras("1er janvier"),
                 XlsxWriter.Cell.gras("Mouvements"),
                 XlsxWriter.Cell.gras("Solde"));
+        // Le solde est l'ouverture plus les mouvements : on l'ecrit comme tel,
+        // et une ouverture corrigee dans le classeur corrige le solde.
+        int banque = feuille.nombreDeLignes() + 1;
         feuille.ligne(XlsxWriter.Cell.texte("Compte bancaire"),
                 XlsxWriter.Cell.decimal(euros(soldes.ouvertureBanque())),
                 XlsxWriter.Cell.decimal(euros(soldes.mouvementsBanque())),
-                XlsxWriter.Cell.decimal(euros(soldes.clotureBanque())));
+                XlsxWriter.Cell.formule("B" + banque + "+C" + banque, euros(soldes.clotureBanque())));
+        int caisse = feuille.nombreDeLignes() + 1;
         feuille.ligne(XlsxWriter.Cell.texte("Caisse"),
                 XlsxWriter.Cell.decimal(euros(soldes.ouvertureCaisse())),
                 XlsxWriter.Cell.decimal(euros(soldes.mouvementsCaisse())),
-                XlsxWriter.Cell.decimal(euros(soldes.clotureCaisse())));
+                XlsxWriter.Cell.formule("B" + caisse + "+C" + caisse, euros(soldes.clotureCaisse())));
         feuille.ligne(XlsxWriter.Cell.gras("Total"),
-                XlsxWriter.Cell.decimal(euros(soldes.ouvertureTotal())),
-                XlsxWriter.Cell.decimal(euros(soldes.mouvementsTotal())),
-                XlsxWriter.Cell.decimal(euros(soldes.clotureTotal())));
+                XlsxWriter.Cell.formule("SUM(B" + banque + ":B" + caisse + ")",
+                        euros(soldes.ouvertureTotal()), XlsxWriter.Style.DECIMAL_GRAS),
+                XlsxWriter.Cell.formule("SUM(C" + banque + ":C" + caisse + ")",
+                        euros(soldes.mouvementsTotal()), XlsxWriter.Style.DECIMAL_GRAS),
+                XlsxWriter.Cell.formule("SUM(D" + banque + ":D" + caisse + ")",
+                        euros(soldes.clotureTotal()), XlsxWriter.Style.DECIMAL_GRAS));
         feuille.ligneVide();
 
         feuille.ligne(XlsxWriter.Cell.texte(soldes.ouvertureSaisie()
@@ -128,6 +130,39 @@ public class ExerciceExportService {
                 : "Comptabilite simplifiee. AUCUN solde d'ouverture n'a ete saisi pour cet "
                         + "exercice : la colonne Solde ne vaut que les MOUVEMENTS de l'annee, et "
                         + "non ce que le club possede."));
+    }
+
+    /**
+     * Les rubriques d'un sens, chacune suivie de son detail. Le montant d'une
+     * rubrique est la somme de ses lignes de detail, ecrite comme telle ; une
+     * rubrique sans detail garde son montant.
+     */
+    private void rubriques(XlsxWriter.Feuille feuille, List<CashBookService.Rubrique> rubriques) {
+        for (CashBookService.Rubrique rubrique : rubriques) {
+            int r = feuille.nombreDeLignes() + 1;
+            int n = rubrique.details().size();
+            feuille.ligne(XlsxWriter.Cell.gras(rubrique.libelle()),
+                    n == 0 ? XlsxWriter.Cell.decimal(euros(rubrique.cents()))
+                            : XlsxWriter.Cell.formule("SUM(B" + (r + 1) + ":B" + (r + n) + ")",
+                            euros(rubrique.cents()), XlsxWriter.Style.DECIMAL_GRAS));
+            for (CashBookService.Ligne detail : rubrique.details()) {
+                feuille.ligne(XlsxWriter.Cell.texte("    " + detail.libelle()),
+                        XlsxWriter.Cell.decimal(euros(detail.cents())));
+            }
+        }
+    }
+
+    /**
+     * La somme d'une colonne du livre, sur les seules lignes de mouvements :
+     * la colonne entiere compterait aussi la ligne « Totaux » du bas, et
+     * doublerait le chiffre.
+     */
+    private static String sommeDuLivre(XlsxWriter.Feuille feuilleLivre, String colonne, int mouvements) {
+        if (mouvements == 0) {
+            return "0";
+        }
+        return "SUM(" + XlsxWriter.ref(feuilleLivre,
+                "$" + colonne + "$2:$" + colonne + "$" + (mouvements + 1)) + ")";
     }
 
     // -------------------------------------------------------------- comptes
@@ -186,6 +221,7 @@ public class ExerciceExportService {
         // colonne C reste vide, elle joue le role du filet entre les deux
         // colonnes a l'ecran.
         int lignes = Math.max(recettes.size(), depenses.size());
+        int premiere = feuille.nombreDeLignes() + 1;
         for (int i = 0; i < lignes; i++) {
             CashBookService.Ligne recette = i < recettes.size() ? recettes.get(i) : null;
             CashBookService.Ligne depense = i < depenses.size() ? depenses.get(i) : null;
@@ -203,26 +239,42 @@ public class ExerciceExportService {
         // Le meme total general des deux cotes, calcule une seule fois : voir
         // le commentaire du controleur sur pourquoi il n'y en a qu'un calcul.
         long totalGeneral = totaux.recettes() + soldes.ouvertureTotal();
+        long totalGeneralDepenses = totaux.depenses() + soldes.clotureTotal();
 
-        feuille.ligne(XlsxWriter.Cell.gras("Total recettes"), XlsxWriter.Cell.decimal(euros(totaux.recettes())),
+        // Les totaux sont des sommes des colonnes ci-dessus. Les depenses y sont
+        // negatives : leur total, lui, reste une grandeur positive.
+        int derniere = premiere + lignes - 1;
+        String sommeRecettes = lignes == 0 ? "0" : "SUM(B" + premiere + ":B" + derniere + ")";
+        String sommeDepenses = lignes == 0 ? "0" : "-SUM(E" + premiere + ":E" + derniere + ")";
+        int t = feuille.nombreDeLignes() + 1;
+        feuille.ligne(XlsxWriter.Cell.gras("Total recettes"),
+                XlsxWriter.Cell.formule(sommeRecettes, euros(totaux.recettes()), XlsxWriter.Style.DECIMAL_GRAS),
                 XlsxWriter.Cell.vide(),
-                XlsxWriter.Cell.gras("Total dépenses"), XlsxWriter.Cell.decimal(euros(totaux.depenses())));
+                XlsxWriter.Cell.gras("Total dépenses"),
+                XlsxWriter.Cell.formule(sommeDepenses, euros(totaux.depenses()), XlsxWriter.Style.DECIMAL_GRAS));
         feuille.ligne(
                 XlsxWriter.Cell.texte("Disponible au 01/01/" + annee),
                 XlsxWriter.Cell.decimal(euros(soldes.ouvertureTotal())),
                 XlsxWriter.Cell.vide(),
                 XlsxWriter.Cell.texte("Disponible au 31/12/" + annee),
                 XlsxWriter.Cell.decimal(euros(soldes.clotureTotal())));
-        feuille.ligne(XlsxWriter.Cell.gras("Total général"), XlsxWriter.Cell.decimal(euros(totalGeneral)),
+        // Chaque cote fait sa propre addition. Les deux tombent sur le meme
+        // chiffre quand les comptes sont justes : c'est la verification que
+        // le tableau doit permettre, et qu'un seul chiffre recopie des deux
+        // cotes cachait.
+        feuille.ligne(XlsxWriter.Cell.gras("Total général"),
+                XlsxWriter.Cell.formule("B" + t + "+B" + (t + 1), euros(totalGeneral), XlsxWriter.Style.DECIMAL_GRAS),
                 XlsxWriter.Cell.vide(),
-                XlsxWriter.Cell.gras("Total général"), XlsxWriter.Cell.decimal(euros(totalGeneral)));
+                XlsxWriter.Cell.gras("Total général"),
+                XlsxWriter.Cell.formule("E" + t + "+E" + (t + 1), euros(totalGeneralDepenses),
+                        XlsxWriter.Style.DECIMAL_GRAS));
 
         return classeur.enOctets();
     }
 
     // --------------------------------------------------------------- livre
 
-    private void livre(XlsxWriter classeur, List<CashEntry> mouvements) {
+    private XlsxWriter.Feuille livre(XlsxWriter classeur, List<CashEntry> mouvements) {
         XlsxWriter.Feuille feuille = classeur.feuille("Livre")
                 .impression(XlsxWriter.Impression.a4Paysage())
                 .largeurs(11, 34, 24, 16, 10, 18, 22, 12, 12)
@@ -251,9 +303,12 @@ public class ExerciceExportService {
             feuille.ligne(XlsxWriter.Cell.vide(), XlsxWriter.Cell.gras("Totaux"),
                     XlsxWriter.Cell.vide(), XlsxWriter.Cell.vide(), XlsxWriter.Cell.vide(),
                     XlsxWriter.Cell.vide(), XlsxWriter.Cell.vide(),
-                    XlsxWriter.Cell.decimal(euros(totaux.recettes())),
-                    XlsxWriter.Cell.decimal(euros(totaux.depenses())));
+                    XlsxWriter.Cell.formule(sommeDuLivre(feuille, "H", mouvements.size()),
+                            euros(totaux.recettes()), XlsxWriter.Style.DECIMAL_GRAS),
+                    XlsxWriter.Cell.formule(sommeDuLivre(feuille, "I", mouvements.size()),
+                            euros(totaux.depenses()), XlsxWriter.Style.DECIMAL_GRAS));
         }
+        return feuille;
     }
 
     // -------------------------------------------------------------- banque

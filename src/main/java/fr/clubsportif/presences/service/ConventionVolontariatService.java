@@ -121,7 +121,8 @@ public class ConventionVolontariatService {
      * <p>Les feuilles sont ajoutees a la suite de ce que le classeur contient
      * deja : c'est l'appelant qui decide de l'ordre general.</p>
      */
-    public void ecrire(XlsxWriter classeur, Club club, YearMonth mois, List<Prestation> prestations) {
+    public void ecrire(XlsxWriter classeur, Club club, YearMonth mois, List<Prestation> prestations,
+                       XlsxWriter.Feuille detail) {
 
         List<Volontaire> volontaires = regrouper(prestations);
         List<DayOfWeek> jours = colonnes(club, prestations);
@@ -131,10 +132,16 @@ public class ConventionVolontariatService {
         // meme — une image manquante ne doit pas bloquer la paie du mois.
         ClubSignatureService.ImageClasseur signature = signatures.pourExcel(club.getId());
 
-        console(classeur, club, mois, volontaires, jours, semaines);
+        // La console vient en tete du classeur, mais elle lit les conventions :
+        // son onglet est donc cree d'abord, et rempli une fois qu'elles sont
+        // ecrites et que l'on sait ou chacune range ses heures et son taux.
+        XlsxWriter.Feuille console = classeur.feuille("Console");
+        Map<Long, Reperes> reperes = new LinkedHashMap<>();
         for (Volontaire volontaire : volontaires) {
-            convention(classeur, club, mois, volontaire, jours, semaines, signature);
+            reperes.put(volontaire.id(),
+                    convention(classeur, club, mois, volontaire, jours, semaines, signature, detail));
         }
+        console(console, club, mois, volontaires, jours, semaines, reperes);
     }
 
     // ------------------------------------------------------------- regroupement
@@ -225,12 +232,13 @@ public class ConventionVolontariatService {
      * les heures en clair et le montant a droite.
      *
      * <p>C'est la feuille que le tresorier pose a cote de son extrait bancaire.
-     * Elle ne sert pas a saisir — les conventions ne la lisent pas, chacune
-     * porte ses propres chiffres — mais a verifier d'un coup d'oeil que le
-     * total du mois est bien celui qu'on s'apprete a verser.</p>
+     * Elle ne porte aucun chiffre a elle : chaque case renvoie a la case
+     * correspondante de la convention du volontaire, et le montant multiplie
+     * par le taux ecrit sur cette convention. Corriger une heure ou un taux
+     * sur une convention corrige donc la console.</p>
      */
-    private void console(XlsxWriter classeur, Club club, YearMonth mois, List<Volontaire> volontaires,
-                         List<DayOfWeek> jours, List<Semaine> semaines) {
+    private void console(XlsxWriter.Feuille feuille, Club club, YearMonth mois, List<Volontaire> volontaires,
+                         List<DayOfWeek> jours, List<Semaine> semaines, Map<Long, Reperes> reperes) {
 
         List<LocalDate> dates = new ArrayList<>();
         for (Semaine semaine : semaines) {
@@ -251,8 +259,7 @@ public class ConventionVolontariatService {
         largeurs[largeurs.length - 2] = 13;
         largeurs[largeurs.length - 1] = 14;
 
-        XlsxWriter.Feuille feuille = classeur.feuille("Console")
-                .sansEnteteEnPremiereLigne()
+        feuille.sansEnteteEnPremiereLigne()
                 // Une colonne par jour preste : couchee, et tout dans la largeur.
                 .impression(XlsxWriter.Impression.a4Paysage())
                 .largeurs(largeurs);
@@ -283,21 +290,34 @@ public class ConventionVolontariatService {
 
         for (Volontaire volontaire : volontaires) {
             int ligne = feuille.nombreDeLignes() + 1;
+            Reperes repere = reperes.get(volontaire.id());
             List<Cell> cellules = new ArrayList<>();
             cellules.add(Cell.texte(volontaire.nomComplet()));
             double heures = 0;
             for (LocalDate date : dates) {
                 Integer minutes = volontaire.minutesParJour().get(date);
-                heures += minutes == null ? 0 : minutes / 60.0;
-                cellules.add(cellule(minutes, volontaire.joursSansDuree().contains(date)));
+                heures += minutes == null ? 0 : arrondi(minutes / 60.0);
+                String caseConvention = repere.cases().get(date);
+                if (caseConvention == null) {
+                    cellules.add(Cell.vide());
+                } else if (minutes == null) {
+                    cellules.add(Cell.formuleTexte(caseConvention, A_COMPLETER, Style.DECIMAL));
+                } else {
+                    cellules.add(Cell.formule(caseConvention, arrondi(minutes / 60.0), Style.DECIMAL));
+                }
             }
             String plage = colonne(1) + ligne + ":" + colonne(dates.size()) + ligne;
             cellules.add(Cell.formule("SUM(" + plage + ")", arrondi(heures)));
             Double montant = volontaire.tauxCents() == null
                     ? null : arrondi(heures * volontaire.tauxCents() / 100.0);
-            cellules.add(volontaire.tauxCents() == null
-                    ? Cell.texte("taux non renseigné", Style.ITALIQUE)
-                    : Cell.formule(colHeures + ligne + "*" + montantDuTaux(volontaire), montant, Style.EURO));
+            // Le taux est lu sur la convention : c'est la qu'on le fixe ou le
+            // corrige au moment de signer, et la console doit suivre.
+            String taux = repere.taux();
+            String formuleMontant = "IF(ISNUMBER(" + taux + ")," + colHeures + ligne + "*" + taux
+                    + "," + XlsxWriter.texteFormule("taux non renseigné") + ")";
+            cellules.add(montant == null
+                    ? Cell.formuleTexte(formuleMontant, "taux non renseigné", Style.EURO)
+                    : Cell.formule(formuleMontant, montant, Style.EURO));
             feuille.ligne(cellules.toArray(new Cell[0]));
             heuresDuMois += heures;
             montantDuMois += montant == null ? 0 : montant;
@@ -349,15 +369,6 @@ public class ConventionVolontariatService {
                 Style.ITALIQUE));
     }
 
-    /**
-     * Le taux entre dans la formule comme un nombre ecrit, et non comme une
-     * reference a une cellule d'un autre onglet : la console doit rester lisible
-     * si on la detache du classeur, et un taux de 6 EUR ne se discute pas.
-     */
-    private String montantDuTaux(Volontaire volontaire) {
-        return nombreFormule(volontaire.tauxCents() / 100.0);
-    }
-
     // --------------------------------------------------------------- convention
 
     /**
@@ -369,9 +380,9 @@ public class ConventionVolontariatService {
      * qu'ecrite vide : une convention avec « Assureur : » suivi de rien est un
      * document qu'on n'ose pas signer.</p>
      */
-    private void convention(XlsxWriter classeur, Club club, YearMonth mois, Volontaire volontaire,
-                            List<DayOfWeek> jours, List<Semaine> semaines,
-                            ClubSignatureService.ImageClasseur signature) {
+    private Reperes convention(XlsxWriter classeur, Club club, YearMonth mois, Volontaire volontaire,
+                               List<DayOfWeek> jours, List<Semaine> semaines,
+                               ClubSignatureService.ImageClasseur signature, XlsxWriter.Feuille detail) {
 
         XlsxWriter.Feuille f = classeur.feuille(volontaire.etiquette())
                 .sansEnteteEnPremiereLigne()
@@ -412,16 +423,26 @@ public class ConventionVolontariatService {
         f.ligne(Cell.texte("Date(s) et horaire(s) de l'activité : " + libelle(mois)));
         f.ligneVide();
 
-        Reperes reperes = tableau(f, volontaire, jours, semaines, mois);
+        Reperes reperes = tableau(f, club, volontaire, jours, semaines, mois, detail);
         f.ligneVide();
 
         indemnites(f, reperes);
         assurance(f, club);
         secretEtSignatures(f, club, volontaire, signature);
+        return reperes;
     }
 
-    /** Les deux references dont le reste de la convention a besoin, et le total en cache. */
-    private record Reperes(String taux, String montantTotal, Double montantEnCache) { }
+    /**
+     * Ce que le reste du classeur a besoin de savoir d'une convention : ou est
+     * son taux et son montant total, et, pour chaque jour preste, la case qui
+     * porte ses heures. Les references {@code taux} et {@code cases} visent
+     * l'onglet de la convention et s'emploient donc depuis n'importe quel autre.
+     *
+     * <p>{@code montantTotal} reste local a la convention : seule la phrase des
+     * indemnites, sur la meme feuille, s'en sert.</p>
+     */
+    private record Reperes(String taux, String montantTotal, Double montantEnCache,
+                           Map<LocalDate, String> cases) { }
 
     /**
      * Un montant, calcule seulement si le taux en est un.
@@ -453,8 +474,8 @@ public class ConventionVolontariatService {
      * retenues dans un champ : ce service est un singleton Spring, et deux
      * exports simultanes se marcheraient dessus.</p>
      */
-    private Reperes tableau(XlsxWriter.Feuille f, Volontaire volontaire, List<DayOfWeek> jours,
-                            List<Semaine> semaines, YearMonth mois) {
+    private Reperes tableau(XlsxWriter.Feuille f, Club club, Volontaire volontaire, List<DayOfWeek> jours,
+                            List<Semaine> semaines, YearMonth mois, XlsxWriter.Feuille detail) {
 
         int ligneEntete = f.nombreDeLignes() + 1;
         int colTotalHeures = jours.size() + 1;
@@ -485,6 +506,14 @@ public class ConventionVolontariatService {
         f.ligne(entete.toArray(new Cell[0]));
 
         List<Integer> lignesDeTotal = new ArrayList<>();
+        Map<LocalDate, String> cases = new LinkedHashMap<>();
+        // Les heures de chaque case viennent de la feuille Détail : la somme
+        // des minutes de ce volontaire, ce jour-la, dans ce club. Deux groupes
+        // encadres le meme jour s'y additionnent d'eux-memes.
+        String personne = PayrollExportService.criteres(detail,
+                XlsxWriter.texteFormule(club.getName()),
+                XlsxWriter.texteFormule(volontaire.nom()),
+                XlsxWriter.texteFormule(volontaire.prenom()));
 
         for (Semaine semaine : semaines) {
             List<Cell> dates = new ArrayList<>();
@@ -499,12 +528,29 @@ public class ConventionVolontariatService {
             List<Cell> heures = new ArrayList<>();
             heures.add(Cell.texte("Heures"));
             double totalSemaine = 0;
+            int c = 1;
             for (DayOfWeek jour : jours) {
                 LocalDate date = semaine.lundi().plusDays(jour.getValue() - 1L);
                 boolean duMois = YearMonth.from(date).equals(mois);
                 Integer minutes = duMois ? volontaire.minutesParJour().get(date) : null;
-                totalSemaine += minutes == null ? 0 : minutes / 60.0;
-                heures.add(cellule(minutes, duMois && volontaire.joursSansDuree().contains(date)));
+                boolean aCompleter = duMois && volontaire.joursSansDuree().contains(date);
+                totalSemaine += minutes == null ? 0 : arrondi(minutes / 60.0);
+                if (minutes == null && !aCompleter) {
+                    heures.add(Cell.vide());
+                } else {
+                    // La date est juste au-dessus, sur la ligne des dates.
+                    String laDate = colonne(c) + (ligne - 1);
+                    String minutesDuJour = "SUMIFS(" + PayrollExportService.colonneDetail(detail, "H")
+                            + "," + personne + "," + PayrollExportService.colonneDetail(detail, "C")
+                            + "," + laDate + ")";
+                    String formule = "IF(" + minutesDuJour + "=0," + XlsxWriter.texteFormule(A_COMPLETER)
+                            + ",ROUND(" + minutesDuJour + "/60,2))";
+                    heures.add(minutes == null
+                            ? Cell.formuleTexte(formule, A_COMPLETER, Style.DECIMAL)
+                            : Cell.formule(formule, arrondi(minutes / 60.0), Style.DECIMAL));
+                    cases.put(date, XlsxWriter.ref(f, "$" + colonne(c) + "$" + ligne));
+                }
+                c++;
             }
             String plage = colonne(1) + ligne + ":" + colonne(jours.size()) + ligne;
             heures.add(Cell.formule("SUM(" + plage + ")", arrondi(totalSemaine)));
@@ -536,11 +582,12 @@ public class ConventionVolontariatService {
         // jamais vu l'application : l'explication doit etre sur la feuille.
         if (!volontaire.joursSansDuree().isEmpty()) {
             f.ligne(Cell.texte("Séance(s) prestée(s) sans durée encodée : " + datesCourtes(volontaire)
-                    + ". Écrire les heures dans les cases « " + A_COMPLETER
-                    + " » met à jour le total et le montant.", Style.ITALIQUE));
+                    + ". Encoder les minutes dans la feuille Détail, ou écrire les heures dans les cases « "
+                    + A_COMPLETER + " », met à jour le total et le montant.", Style.ITALIQUE));
         }
 
-        return new Reperes(refTaux, "$" + colonne(colMontant) + "$" + ligneTotal, montantTotal);
+        return new Reperes(XlsxWriter.ref(f, refTaux), "$" + colonne(colMontant) + "$" + ligneTotal,
+                montantTotal, cases);
     }
 
     /**
@@ -639,23 +686,6 @@ public class ConventionVolontariatService {
 
     // ----------------------------------------------------------------- outils
 
-    /**
-     * Ce qu'on ecrit dans la case ou devrait se trouver une heure.
-     *
-     * <h2>Pourquoi du texte, et pas un zero</h2>
-     * Un zero se lit comme une duree encodee a zero, et se signe comme telle.
-     * Le texte, lui, dit ce qu'il attend. Et il ne derange pas les formules :
-     * {@code SUM} ignore le texte, de sorte que le total reste juste avant
-     * comme apres qu'on l'ait remplace par un chiffre — ce qui fait de cette
-     * case une invite, et non une erreur a corriger.
-     */
-    private static Cell cellule(Integer minutes, boolean aCompleter) {
-        if (minutes != null) {
-            return Cell.decimal(arrondi(minutes / 60.0));
-        }
-        return aCompleter ? Cell.texte(A_COMPLETER, Style.ITALIQUE) : Cell.vide();
-    }
-
     /** « 03/06, 10/06 » — de quoi retrouver la seance sans quitter la feuille. */
     private static String datesCourtes(Volontaire volontaire) {
         StringBuilder liste = new StringBuilder();
@@ -699,11 +729,6 @@ public class ConventionVolontariatService {
     /** Arrondi au centieme : une paie ne se discute pas plus finement. */
     private static Double arrondi(double valeur) {
         return Math.round(valeur * 100.0) / 100.0;
-    }
-
-    /** Le point decimal, toujours : une formule Excel ne connait pas la virgule. */
-    private static String nombreFormule(double valeur) {
-        return String.format(Locale.ROOT, "%.4f", valeur);
     }
 
     private static String nomDuJour(DayOfWeek jour) {

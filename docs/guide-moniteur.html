@@ -498,7 +498,7 @@
     protégés des coupures de page.
   */
   @media print {
-    @page { margin: 16mm 14mm; }
+    @page { size: A4; margin: 16mm 14mm; }
 
     :root {
       --ground: #FFFFFF;
@@ -636,6 +636,7 @@
         <li><a href="#telephone">Installer sur téléphone</a></li>
         <li><a href="#recherche">Rechercher dans une liste</a></li>
         <li><a href="#sans-groupe">Si vous n'avez pas de groupe</a></li>
+        <li><a href="#oups">Si une fenêtre « Oups » s'ouvre</a></li>
         <li><a href="#roles">Qui voit quoi</a></li>
         <li><a href="#modules">Les deux applications</a></li>
         <li><a href="#appel">Faire l'appel</a></li>
@@ -752,6 +753,22 @@
           décrivent toujours la feuille entière. Videz la barre avant de valider, pour
           relire la feuille complète.</p>
         </div>
+      </section>
+
+      <section id="oups">
+        <h2 class="section">Si une fenêtre « Oups » s'ouvre</h2>
+        <p class="section-note">Quelque chose n'a pas marché&nbsp;: la fenêtre dit quoi, et quoi faire.</p>
+        <p>
+          Quand une action échoue — un accès refusé, une fiche modifiée par quelqu'un d'autre au
+          même moment, un fichier trop lourd — une fenêtre bordée de rouge s'ouvre et l'explique en
+          une phrase. Cliquez sur <strong>J'ai compris</strong> (ou appuyez sur Échap)&nbsp;: vous
+          restez sur la page où vous étiez, et vous pouvez réessayer.
+        </p>
+        <p>
+          Si la fenêtre affiche un <strong>code à donner</strong> (huit lettres et chiffres), c'est
+          un problème technique&nbsp;: notez le code et transmettez-le à un responsable. Il permet de
+          retrouver exactement ce qui s'est passé.
+        </p>
       </section>
 
       <section id="sans-groupe">
@@ -1305,6 +1322,11 @@
           qui doit tenir dans la largeur y tient. Vous ouvrez, vous imprimez : plus besoin de passer
           par « Mise en page » ni de corriger un tableau coupé en deux.
         </p>
+        <p>
+          Ils <strong>calculent eux-mêmes</strong>&nbsp;: totaux, taux de présence, comptages,
+          pourcentages et montants sont des formules dans les cellules. Corriger un chiffre dans le
+          classeur met à jour tout ce qui en dépend.
+        </p>
         <ul class="plain">
           <li>La <strong>convention de volontariat</strong> tient sur <strong>une seule page</strong>,
           signature comprise. Elle débordait d'un rien, et partait donc sur deux feuilles.</li>
@@ -1789,9 +1811,12 @@
           seuls. Tant qu'une case reste ainsi, la Console vous prévient en bas que le total du mois
           est incomplet. Seul un moniteur qui n'a rien presté du tout ce mois-là n'a pas d'onglet —
           une convention à zéro euro se signerait aussi bien qu'une autre.</p>
-          <p><strong>Les totaux sont des formules, pas des nombres figés.</strong> Si vous corrigez
-          une heure ou le taux au moment de signer, le total et le montant de la phrase d'indemnité
-          suivent tout seuls.</p>
+          <p><strong>Tout est calculé dans le classeur.</strong> La seule donnée brute est la
+          colonne <em>Minutes</em> de l'onglet <em>Détail</em>&nbsp;; tout le reste en découle par
+          formule&nbsp;: le récapitulatif, la ventilation par mois, les heures de chaque convention,
+          leurs totaux et montants, et la Console, qui lit les heures et le taux sur les conventions.
+          Corrigez une durée dans <em>Détail</em>, ou une heure ou un taux sur une convention, et tout
+          ce qui en dépend suit tout seul.</p>
           <p><strong>Trois réglages conditionnent le résultat.</strong> Les données de l'association
           — siège, téléphone, statut, but, lieu, assureur, n° de police — se saisissent une fois
           dans Comptabilité &rarr; <strong>Paramètre</strong>. L'<strong>adresse</strong> et

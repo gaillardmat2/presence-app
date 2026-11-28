@@ -24,6 +24,30 @@
       cache — un deploiement change la valeur, et le cache tombe.
     -->
     <link rel="stylesheet" th:href="@{/css/app.css(v=${assetVersion})}" href="/css/app.css">
+    <!--
+      La fenetre d'erreur. erreur.js lit ces balises et ouvre la fenetre
+      par-dessus la page. Placees dans l'en-tete, commun a TOUTES les pages :
+      aucune ne peut l'oublier. Trois sources, par ordre de priorite :
+        1. erreurTitre / erreurMessage : une erreur attrapee par
+           GlobalErrorAdvice, qui a renvoye sur la page d'ou l'on venait ;
+        2. error : le message de refus qu'un controleur pose lui-meme
+           (« Ce nom existe deja », …) — il s'affichait en bandeau, qui
+           disparaissait au bout de six secondes ;
+        3. un e-mail qui n'a pas pu partir.
+      « status » n'existe que sur la page d'erreur de Spring Boot, ou « error »
+      vaut « Not Found » : error.html y pose ses propres textes.
+    -->
+    <th:block th:with="eTitre=${erreurTitre != null ? erreurTitre
+                              : (error != null and status == null ? 'Attention'
+                              : (mailReceipt != null and mailReceipt.failure ? 'E-mail non envoyé' : null))},
+                       eMessage=${erreurMessage != null ? erreurMessage
+                              : (error != null and status == null ? error
+                              : (mailReceipt != null and mailReceipt.failure ? mailReceipt.message : null))}">
+        <meta name="erreur-titre" th:if="${eTitre != null}" th:content="${eTitre}">
+        <meta name="erreur-message" th:if="${eMessage != null}" th:content="${eMessage}">
+    </th:block>
+    <meta name="erreur-retour" th:if="${erreurRetour != null}" th:content="${erreurRetour}">
+    <script defer th:src="@{/js/erreur.js(v=${assetVersion})}" src="/js/erreur.js"></script>
 </head>
 
 <body>
@@ -228,13 +252,12 @@
 <!-- Messages flash -->
 <div th:fragment="flash" class="flash-zone">
     <div class="flash flash-ok" th:if="${info}" th:text="${info}"></div>
-    <div class="flash flash-error" th:if="${error}" th:text="${error}"></div>
+    <!-- Les erreurs (« error ») s'ouvrent en fenetre : voir le fragment head. -->
     <!--
       Accusé d'envoi produit par MailService : toute action ayant déclenché un
       e-mail est confirmée ici, sans que le contrôleur ait à y penser.
     -->
-    <div th:if="${mailReceipt != null}"
-         th:class="${mailReceipt.failure} ? 'flash flash-error' : 'flash flash-mail'"
+    <div th:if="${mailReceipt != null and !mailReceipt.failure}" class="flash flash-mail"
          th:text="${mailReceipt.message}"></div>
 </div>
 
