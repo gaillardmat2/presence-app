@@ -14,7 +14,7 @@
  * 4. Quand un script de la page plante : une fois par page, voir plus bas.
  *
  * Ce fichier n'a besoin de rien d'autre : il est charge sur toutes les pages,
- * y compris la connexion, ou app.js n'est pas toujours present.
+ * y compris la connexion, ou les autres scripts ne sont pas toujours charges.
  */
 (function () {
     'use strict';

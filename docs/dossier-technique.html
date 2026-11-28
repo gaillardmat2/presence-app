@@ -513,11 +513,18 @@
           <p><code>SessionCalendar</code> est le <strong>seul endroit</strong> qui répond aux questions de date, et il les pose toujours à partir d'un groupe : le jour n'est plus une constante. <code>AccessGuard</code> est le seul endroit qui décide qui voit quoi. Toute évolution sur ces deux sujets passe par ces classes, pas par les contrôleurs.</p>
         </div>
 
-        <h3><code>static/js/app.js</code>, un seul fichier</h3>
+        <h3><code>static/js/</code>, un fichier par sujet</h3>
         <p>
           Tout le comportement côté navigateur — aperçus, bascules, confirmations en page,
-          rechargements ciblés — vit dans un unique <code>app.js</code>, sans empaquetage ni
-          dépendance : chaque fonction <code>equiperXxx()</code> cherche ses éléments par attribut
+          rechargements ciblés — vit dans <code>static/js/</code>, sans empaquetage ni
+          dépendance, découpé par sujet depuis novembre 2026 (il tenait en un seul
+          <code>app.js</code> de 1 600 lignes) : <code>commun.js</code>, <code>recherche.js</code>,
+          <code>appel.js</code>, <code>formulaires.js</code>, <code>navigation.js</code>,
+          <code>confirmations.js</code>, <code>partage.js</code>, <code>envoi.js</code>,
+          <code>compta.js</code>, <code>sondages.js</code>, plus <code>erreur.js</code> chargé dans
+          l'en-tête. Le fragment <code>scripts</code> de <code>layout.html</code> les charge dans
+          l'ordre sur chaque page ; <code>commun.js</code> crée <code>window.Presences</code>, le seul
+          nom global, que les autres partagent. Chaque fonction <code>equiperXxx()</code> cherche ses éléments par attribut
           <code>data-*</code> et ne fait rien si elle n'en trouve pas, de sorte qu'une page qui ne
           porte pas le marqueur reste silencieusement inerte plutôt que de lever une erreur.
         </p>
@@ -858,7 +865,7 @@
 
         <h3>La feuille part en un seul envoi</h3>
         <p>
-          Toucher un statut n'envoie plus rien : <code>app.js</code> intercepte les boutons, retient
+          Toucher un statut n'envoie plus rien : <code>appel.js</code> intercepte les boutons, retient
           les choix dans la page, et les ajoute au formulaire de validation sous la forme
           <code>eleve_12=PRESENT</code> / <code>moniteur_3=ABSENT</code>.
           <code>AttendanceService.applyBatch</code> les écrit <strong>avant</strong> de figer la
@@ -966,7 +973,7 @@
           Deux champs à l'écran, une seule valeur en base : la personne pense en heures et en
           minutes, le serveur stocke des minutes. La conversion vit dans
           <code>AttendanceController.enMinutes</code> pour le chemin sans script, et dans
-          <code>app.js</code> pour l'autre. Deux champs vides valent <em>effacer</em>, et non zéro.
+          <code>formulaires.js</code> pour l'autre. Deux champs vides valent <em>effacer</em>, et non zéro.
           L'export CSV des moniteurs porte la colonne « Minutes prestées » ; l'extrait de paie,
           ci-dessous, en fait un usage plus direct.
         </p>
@@ -1367,7 +1374,7 @@
           module : un lien du menu est une navigation, et il emporterait ce qui n'est pas encore
           parti en base. Sur la feuille d'appel, c'est <em>tout</em> l'appel — les statuts vivent
           dans la page jusqu'à la validation, par choix ; sur un mouvement comptable, c'est la ligne
-          en cours de frappe. <code>equiperSortieSansPerte</code> (<code>app.js</code>) intercepte
+          en cours de frappe. <code>equiperSortieSansPerte</code> (<code>envoi.js</code>) intercepte
           donc les liens du menu, de la barre du bas et de la sous-navigation quand une saisie est
           en cours : l'adresse demandée voyage dans le champ caché <code>[data-module-cible]</code>,
           le formulaire s'envoie, et <code>ModuleService.basculerSiDemande</code> redirige vers
@@ -2309,6 +2316,10 @@
               <tr><td>La fenêtre d'erreur</td><td><code>static/js/erreur.js</code>, <code>GlobalErrorAdvice</code></td><td>toutes les pages</td></tr>
               <tr><td>Soldes, écart d'ouverture, formulaire d'ouverture</td><td><code>templates/compta/soldes.html</code></td><td>tableau de bord, écran Ouverture, onglet Paramètre</td></tr>
               <tr><td>Identité et responsable d'un élève</td><td><code>templates/fragments/eleve-champs.html</code></td><td>fiche élève du moniteur et de l'administration</td></tr>
+              <tr><td>Le logo des pages sans menu</td><td>fragment <code>logo</code> de <code>layout.html</code></td><td>connexion, inscription, mot de passe, hors ligne</td></tr>
+              <tr><td>La barre des pages publiques</td><td>fragment <code>entetePublic</code></td><td>répondre à un sondage, merci, sondage indisponible</td></tr>
+              <tr><td>Le choix du club en haut de page</td><td>fragment <code>filtreClub</code></td><td>cours, programme technique, sondages</td></tr>
+              <tr><td>La liste des scripts</td><td>fragment <code>scripts</code></td><td>toutes les pages connectées</td></tr>
             </tbody>
           </table>
         </div>
@@ -2657,7 +2668,7 @@
           même créneau — « Mardi et jeudi · 18h30 – 20h00 » — et se décompose sinon : « Mardi
           18h30 – 20h00 · Dimanche 10h – 11h30 ». Fondre deux créneaux différents en une seule plage
           aurait affiché une heure fausse la moitié du temps. Sur la fiche du groupe, les sept
-          lignes d'horaire sont rendues et <code>app.js</code> masque celles dont le jour n'est pas
+          lignes d'horaire sont rendues et <code>formulaires.js</code> masque celles dont le jour n'est pas
           coché ; sans JavaScript elles restent toutes visibles et le serveur ne retient que les
           jours cochés.
         </p>

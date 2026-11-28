@@ -6,13 +6,7 @@
 <div class="auth-shell">
     <div class="auth-card" style="text-align: center">
 
-        <div class="auth-brand" style="justify-content: center">
-            <span class="brand-mark">
-                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#0d1117" stroke-width="3"
-                     stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>
-            </span>
-            <span class="brand-name">PRÉSENCES</span>
-        </div>
+        <div th:replace="~{fragments/layout :: logo(true)}"></div>
 
         <h1 style="margin-bottom: 12px">Vous êtes hors ligne</h1>
         <p class="auth-lead">

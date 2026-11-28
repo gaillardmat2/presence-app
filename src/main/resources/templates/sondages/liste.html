@@ -22,7 +22,7 @@
         </div>
     </div>
 
-    <form th:replace="~{sondages/nav :: filtres('/sondages')}"></form>
+    <form th:replace="~{fragments/layout :: filtreClub('/sondages')}"></form>
 
     <div class="empty" th:if="${sondages.isEmpty()}">
         Aucun sondage pour ce club. Le premier se crée en une minute : un titre, quelques questions,
@@ -93,7 +93,7 @@
 </main>
 
 <div th:replace="~{fragments/layout :: popup}"></div>
-<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
 
 </body>
 </html>

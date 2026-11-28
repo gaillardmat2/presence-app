@@ -10,20 +10,6 @@
        th:classappend="${active == 'catalogue'} ? 'active' : ''">Programme technique</a>
 </nav>
 
-<!-- Le club, quand il y en a plusieurs. La classe no-print est portée ici, sur la
-     définition du fragment : th:replace jette l'élément hôte et ses attributs, une
-     classe posée à l'appel serait donc perdue. -->
-<form th:fragment="filtres(action)" method="get" th:action="${action}" class="stats-filters no-print"
-      th:if="${plusieursClubs}">
-    <div class="field">
-        <label for="filtre-club">Club</label>
-        <select id="filtre-club" name="club" onchange="this.form.submit()">
-            <option th:each="c : ${clubs}" th:value="${c.id}" th:text="${c.displayName}"
-                    th:selected="${c.id == club.id}">Club</option>
-        </select>
-    </div>
-    <noscript><button class="btn btn-outline btn-sm" type="submit">Afficher</button></noscript>
-</form>
 
 </body>
 </html>

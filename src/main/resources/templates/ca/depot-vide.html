@@ -20,6 +20,6 @@
     </div>
 </main>
 
-<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
 </body>
 </html>

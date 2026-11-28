@@ -49,7 +49,7 @@
 
     <div class="feuille" data-recherche>
 
-        <!-- La barre ne s'imprime pas, et app.js la vide avant l'impression :
+        <!-- La barre ne s'imprime pas, et recherche.js la vide avant l'impression :
              la feuille déposée porte toujours l'exercice entier. À l'écran, en
              revanche, elle répond à ce pour quoi cet onglet existe — « combien
              le souper club a-t-il rapporté cette année » — sans dérouler le
@@ -153,7 +153,7 @@
 </main>
 
 <div th:replace="~{fragments/layout :: popup}"></div>
-<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
 
 </body>
 </html>

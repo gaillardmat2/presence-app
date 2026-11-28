@@ -369,7 +369,7 @@ a.bar-name:hover { color: var(--accent); }
 
 /* ------------------------------------------------------- barre de recherche
 
-   Elle filtre la liste dans la page — voir equiperRecherche() dans app.js.
+   Elle filtre la liste dans la page — voir equiperRecherche() dans recherche.js.
    Sans JavaScript, elle n'est simplement pas rendue par le gabarit : une barre
    qui ne filtrerait rien serait pire que pas de barre du tout. */
 
@@ -420,7 +420,7 @@ a.bar-name:hover { color: var(--accent); }
 .recherche-active .recherche-compte { color: var(--warn-soft); }
 
 /* A l'ECRAN seulement. Sur papier, rien n'est jamais masqué par la recherche :
-   app.js vide la barre avant l'impression, et si un navigateur ne prévient pas
+   recherche.js vide la barre avant l'impression, et si un navigateur ne prévient pas
    qu'il imprime, les lignes sortent quand même. Écrire la règle ainsi plutôt
    que de la défaire à l'impression par « display: revert » : revert rendait
    aux lignes l'affichage par défaut du navigateur, et cassait la mise en page
@@ -590,7 +590,7 @@ select {
 .checkbox input { width: 20px; height: 20px; min-height: 0; accent-color: var(--accent); }
 .checkbox label { font-size: 14px; text-transform: none; letter-spacing: 0; color: var(--text-soft); font-weight: 400; }
 
-/* Bouton « Afficher » posé dans le champ, ajouté par app.js. Le champ garde
+/* Bouton « Afficher » posé dans le champ, ajouté par recherche.js. Le champ garde
    assez de marge à droite pour que le texte saisi ne passe pas dessous. */
 .password-wrap { position: relative; display: block; }
 .password-wrap input { padding-right: 92px; }
@@ -1360,7 +1360,7 @@ td.actions { text-align: right; white-space: nowrap; }
 
 /*
   Une ligne par jour : le nom, l'heure de debut, l'heure de fin. Les lignes des
-  jours non coches sont masquees par app.js ; sans JavaScript elles restent
+  jours non coches sont masquees par recherche.js ; sans JavaScript elles restent
   toutes visibles, ce qui est utilisable et n'ecrit rien de travers.
 */
 .jour-horaire {

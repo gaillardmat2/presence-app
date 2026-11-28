@@ -6,13 +6,7 @@
 <div class="auth-shell">
     <div class="auth-card">
 
-        <div class="auth-brand">
-            <span class="brand-mark">
-                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#0d1117" stroke-width="3"
-                     stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>
-            </span>
-            <span class="brand-name">PRÉSENCES</span>
-        </div>
+        <div th:replace="~{fragments/layout :: logo(false)}"></div>
 
         <!-- Lien expiré -->
         <div th:if="${expired}">
@@ -77,7 +71,7 @@
     </div>
 </div>
 
-<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
 
 </body>
 </html>

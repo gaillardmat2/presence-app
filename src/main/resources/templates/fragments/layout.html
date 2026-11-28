@@ -286,7 +286,7 @@
 
 <!-- ------------------------------------------------------ barre de recherche
 
-     Elle filtre la liste dans la page — voir equiperRecherche() dans app.js.
+     Elle filtre la liste dans la page — voir equiperRecherche() dans recherche.js.
 
      CE FRAGMENT NE PORTE PAS data-recherche, ET C'EST VOULU
      Le script cherche les lignes À L'INTÉRIEUR du bloc marqué. Le marqueur va
@@ -303,11 +303,11 @@
      un pis-aller : une barre qui s'appelle pareil d'un écran à l'autre se
      reconnaît sans se lire.
 
-     Elle est rendue MASQUÉE, et c'est app.js qui la montre, seulement quand
+     Elle est rendue MASQUÉE, et c'est recherche.js qui la montre, seulement quand
      il y a des lignes à filtrer : sans le script, un champ inerte sur vingt
      écrans serait pire que pas de champ du tout.
 
-     Elle ne s'imprime pas, et app.js la vide avant l'impression : le document
+     Elle ne s'imprime pas, et recherche.js la vide avant l'impression : le document
      papier porte toujours la liste entière. -->
 <div th:fragment="recherche(cle)" class="recherche no-print" hidden>
     <label class="sr-only" th:for="|recherche-${cle}|">Rechercher dans la liste</label>
@@ -315,6 +315,67 @@
            th:id="|recherche-${cle}|" autocomplete="off" placeholder="Rechercher…">
     <span class="recherche-compte" data-recherche-compte role="status" aria-live="polite"></span>
 </div>
+
+<!--
+  Le logo des pages sans menu (connexion, mot de passe, inscription, hors ligne).
+  centre : true pour le centrer.
+-->
+<div th:fragment="logo(centre)" class="auth-brand" th:style="${centre} ? 'justify-content: center' : null">
+    <span class="brand-mark">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#0d1117" stroke-width="3"
+             stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>
+    </span>
+    <span class="brand-name">PRÉSENCES</span>
+</div>
+
+<!-- La barre du haut des pages publiques (repondre a un sondage sans compte). -->
+<header th:fragment="entetePublic(nom)" class="topbar">
+    <span class="brand">
+        <span class="brand-mark">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#0d1117" stroke-width="3"
+                 stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>
+        </span>
+        <span class="brand-name" th:text="${nom}">SONDAGE</span>
+    </span>
+</header>
+
+<!--
+  Le choix du club, pour les ecrans qui en proposent un (cours, sondages),
+  quand la personne en a plusieurs. action : l'adresse de la page.
+-->
+<form th:fragment="filtreClub(action)" method="get" th:action="${action}" class="stats-filters no-print"
+      th:if="${plusieursClubs}">
+    <div class="field">
+        <label for="filtre-club">Club</label>
+        <select id="filtre-club" name="club" onchange="this.form.submit()">
+            <option th:each="c : ${clubs}" th:value="${c.id}" th:text="${c.displayName}"
+                    th:selected="${c.id == club.id}">Club</option>
+        </select>
+    </div>
+    <noscript><button class="btn btn-outline btn-sm" type="submit">Afficher</button></noscript>
+</form>
+
+<!--
+  Les scripts de l'application, dans l'ordre ou ils doivent se charger. Chaque
+  page les inclut en bas, juste avant </body> :
+      <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+  commun.js d'abord : il cree window.Presences, que les autres lisent.
+  L'ordre des suivants compte aussi : confirmations.js doit pouvoir bloquer un
+  envoi avant que envoi.js ne verrouille les boutons.
+  Ajouter un fichier : une ligne ici, et une dans PRECACHE de sw.js.
+-->
+<th:block th:fragment="scripts">
+    <script th:src="@{/js/commun.js(v=${assetVersion})}"></script>
+    <script th:src="@{/js/recherche.js(v=${assetVersion})}"></script>
+    <script th:src="@{/js/appel.js(v=${assetVersion})}"></script>
+    <script th:src="@{/js/formulaires.js(v=${assetVersion})}"></script>
+    <script th:src="@{/js/navigation.js(v=${assetVersion})}"></script>
+    <script th:src="@{/js/confirmations.js(v=${assetVersion})}"></script>
+    <script th:src="@{/js/partage.js(v=${assetVersion})}"></script>
+    <script th:src="@{/js/envoi.js(v=${assetVersion})}"></script>
+    <script th:src="@{/js/compta.js(v=${assetVersion})}"></script>
+    <script th:src="@{/js/sondages.js(v=${assetVersion})}"></script>
+</th:block>
 
 </body>
 </html>

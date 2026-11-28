@@ -66,7 +66,7 @@
     <!-- La recherche filtre le livre dans la page, et les totaux du pied
          suivent : « combien le souper club a-t-il coûté cette année » se lit
          alors sans ouvrir un autre écran. L'impression et l'export, eux,
-         portent toujours sur l'exercice entier — app.js vide la barre avant
+         portent toujours sur l'exercice entier — recherche.js vide la barre avant
          d'imprimer, et le classeur .xlsx est écrit par le serveur. -->
     <div class="table-wrap" data-recherche th:unless="${mouvements.isEmpty()}">
         <div th:replace="~{fragments/layout :: recherche('livre')}"></div>
@@ -155,7 +155,7 @@
 </main>
 
 <div th:replace="~{fragments/layout :: popup}"></div>
-<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
 
 </body>
 </html>

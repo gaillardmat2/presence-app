@@ -78,7 +78,7 @@
                   obligeait à choisir l'horaire le moins faux, et la feuille
                   d'appel du dimanche annonçait 18h30.
 
-                  Les sept lignes sont rendues, et app.js masque celles dont le
+                  Les sept lignes sont rendues, et formulaires.js masque celles dont le
                   jour n'est pas coché. Sans JavaScript, elles restent toutes
                   visibles et le serveur ne retient que les jours cochés : c'est
                   la même amélioration progressive que partout ailleurs ici.
@@ -293,7 +293,7 @@
 </main>
 
 <div th:replace="~{fragments/layout :: popup}"></div>
-<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
 
 </body>
 </html>

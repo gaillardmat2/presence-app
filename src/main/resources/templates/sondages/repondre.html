@@ -8,15 +8,7 @@
   aussi pour quelqu'un qui n'a pas de compte, à qui un menu vers des écrans
   fermés ne servirait qu'à donner l'impression d'être au mauvais endroit.
 -->
-<header class="topbar">
-    <span class="brand">
-        <span class="brand-mark">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#0d1117" stroke-width="3"
-                 stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>
-        </span>
-        <span class="brand-name">SONDAGE</span>
-    </span>
-</header>
+<header th:replace="~{fragments/layout :: entetePublic('SONDAGE')}"></header>
 
 <div th:replace="~{fragments/layout :: flash}"></div>
 
@@ -148,7 +140,7 @@
 
 </main>
 
-<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
 
 </body>
 </html>

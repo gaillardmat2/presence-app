@@ -20,7 +20,7 @@
         </div>
     </div>
 
-    <form th:replace="~{cours/nav :: filtres('/cours/catalogue')}"></form>
+    <form th:replace="~{fragments/layout :: filtreClub('/cours/catalogue')}"></form>
 
     <div class="card section" th:unless="${peutEcrire}">
         <div class="card-body">
@@ -360,7 +360,7 @@
 </main>
 
 <div th:replace="~{fragments/layout :: popup}"></div>
-<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
 
 </body>
 </html>

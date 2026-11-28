@@ -6,12 +6,12 @@
 
 /* Le nom du cache est une version : le changer vide entierement l'ancien au
    prochain demarrage. Il faut le faire quand une ressource cesse d'etre servie
-   sous la meme URL — les gabarits demandent desormais /js/app.js et
+   sous la meme URL — les gabarits demandent les scripts de /js/ et
    /css/app.css avec un parametre de version, et les anciennes entrees sans
    parametre resteraient sinon indefiniment, la strategie etant « cache
    d'abord ». C'est ainsi qu'un correctif JavaScript peut n'atteindre jamais
    ceux qui ont deja installe l'application. */
-const CACHE = 'presences-v3';
+const CACHE = 'presences-v4';
 
 /* Ce qui se telecharge plutot que de s'afficher. Cliquer un lien vers un
    classeur declenche une NAVIGATION du point de vue du navigateur : le service
@@ -27,7 +27,17 @@ const TELECHARGEMENTS = /\.(xlsx|csv|coda|pdf|zip)$/i;
 
 const PRECACHE = [
     '/css/app.css',
-    '/js/app.js',
+    '/js/commun.js',
+    '/js/recherche.js',
+    '/js/appel.js',
+    '/js/formulaires.js',
+    '/js/navigation.js',
+    '/js/confirmations.js',
+    '/js/partage.js',
+    '/js/envoi.js',
+    '/js/compta.js',
+    '/js/sondages.js',
+    '/js/erreur.js',
     '/manifest.webmanifest',
     '/hors-ligne',
     '/icons/icon.svg'
