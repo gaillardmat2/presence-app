@@ -75,6 +75,12 @@ public class ModuleService {
         if (demande == null || demande.isBlank()) {
             return null;
         }
+        // Depuis le menu, la demande est la page ou l'on allait (« /eleves ») :
+        // la saisie est enregistree, puis on y va. Seule une adresse interne
+        // est suivie — jamais un autre site.
+        if (demande.startsWith("/")) {
+            return interne(demande) ? demande : null;
+        }
         return basculer(demande, null, request);
     }
 

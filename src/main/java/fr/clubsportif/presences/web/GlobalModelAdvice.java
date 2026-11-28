@@ -1,7 +1,6 @@
 package fr.clubsportif.presences.web;
 
 import fr.clubsportif.presences.domain.Alert;
-import fr.clubsportif.presences.domain.AppModule;
 import fr.clubsportif.presences.domain.Monitor;
 import fr.clubsportif.presences.security.AccountChangeFilter;
 import fr.clubsportif.presences.security.AccessGuard;
@@ -107,34 +106,18 @@ public class GlobalModelAdvice {
         model.addAttribute("me", principal.get());
         model.addAttribute("accountNotice", consumeAccountNotice(request));
 
-        // Cote de l'application ou l'on se trouve. La bascule des administrateurs
-        // doit montrer ou l'on est, pas seulement ou l'on peut aller.
-        model.addAttribute("adminSide", isAdminSide(request));
-
-        // Module ouvert, lu sur l'adresse plutot que sur le compte : c'est la
-        // page affichee qui fait foi, pas le dernier choix enregistre.
-        AppModule courant = moduleDeLAdresse(request);
-        model.addAttribute("moduleCourant", courant);
-        // Null a l'accueil : aucune application n'y est ouverte, et le
-        // selecteur ne doit en marquer aucune comme active.
-        model.addAttribute("moduleCourantLabel", courant == null
-                ? "ACCUEIL" : courant.getLabel().toUpperCase(java.util.Locale.FRENCH));
-        model.addAttribute("comptaSide", courant == AppModule.COMPTABILITE);
-
-        // Ou revenir apres avoir change de club : la ou l'on etait. Calcule ici
-        // plutot qu'en trois conditions imbriquees dans le gabarit — un
-        // ternaire de trop y a deja coute une erreur 500.
-        model.addAttribute("retourCourant", isAdminSide(request) ? "/admin"
-                : courant == null ? "/" : courant.getHome());
-
-        // Le bouton d'administration, decide ici de bout en bout.
-        remplirBoutonAdmin(model, principal.get(), request);
-
-        // « Mes moniteurs » : l'ecran des jours prestes. La question posee est
-        // « repond-elle de quelqu'un ? », et non « est-elle administratrice ? » —
-        // un responsable de groupe ne l'est pas, et c'est lui le premier
-        // concerne.
-        model.addAttribute("peutVoirPrestations", prestations.peutQuelqueChose());
+        // Le menu : tout ce que cette personne peut ouvrir, construit une fois
+        // ici. Voir Navigation pour qui voit quoi, et fragments/menu.html pour
+        // l'affichage.
+        // « Jours prestes de l'equipe » : la question posee est « repond-elle de
+        // quelqu'un ? », et non « est-elle administratrice ? » — un responsable
+        // de groupe ne l'est pas, et c'est lui le premier concerne.
+        Navigation.Menu menu = Navigation.pour(principal.get(), request.getServletPath(),
+                prestations.peutQuelqueChose());
+        model.addAttribute("menu", menu);
+        // Ou revenir apres avoir change de club : la liste ouverte (pas une
+        // fiche, qui appartient a l'ancien club), ou l'accueil.
+        model.addAttribute("retourCourant", menu.urlActive() == null ? "/" : menu.urlActive());
 
         // Accuse d'envoi d'e-mail : consomme sur les GET uniquement, pour la
         // meme raison que le message de changement de droits — un POST se
@@ -164,83 +147,6 @@ public class GlobalModelAdvice {
         // groupe et les changements survenus sur son compte.
         model.addAttribute("unreadAlerts",
                 alertService.unreadCount(monitor.get()) + journal.unseenCount(monitor.get()));
-    }
-
-    /**
-     * Le bouton d'administration : visible ou non, ou il mene, ce qu'il annonce.
-     *
-     * <p>Il etait masque dans la comptabilite, et le restait dans tout module
-     * qui serait venu ensuite : la condition nommait les ecrans ou l'on <em>ne
-     * voulait pas</em> du bouton, liste qui s'allonge a chaque extension et que
-     * personne ne pense a completer. Elle nomme desormais la seule chose qui
-     * compte — etre administrateur du club en cours, ce que
-     * {@code /admin/**} exige de toute facon.</p>
-     *
-     * <p>Le retour, lui, ramene au module ouvert sur le compte, et non
-     * systematiquement aux presences : quitter l'administration depuis la
-     * comptabilite doit rendre la comptabilite. Le module inconnu — un compte
-     * qui n'a jamais touche a la bascule — vaut les presences.</p>
-     */
-    private void remplirBoutonAdmin(Model model, MonitorPrincipal me, HttpServletRequest request) {
-        boolean visible = me.isAdmin();
-        String lien = "/admin";
-        String libelle = "Administration";
-
-        if (isAdminSide(request)) {
-            AppModule retour = me.getActiveModule();
-            boolean versPresences = retour == null || retour == AppModule.PRESENCES;
-            lien = versPresences ? AppModule.PRESENCES.getHome() : retour.getHome();
-            libelle = versPresences ? "Vue moniteur" : retour.getLabel();
-            // Un administrateur sans groupe n'a pas de vue moniteur : lui
-            // proposer d'y retourner l'enverrait sur un ecran vide. Les autres
-            // modules, eux, ont toujours quelque chose a montrer.
-            visible = visible && (!versPresences || me.getGroupId() != null);
-        }
-
-        model.addAttribute("adminVisible", visible);
-        model.addAttribute("adminLien", lien);
-        model.addAttribute("adminLibelle", libelle);
-    }
-
-    /** Vrai sur les ecrans d'administration, faux sur les ecrans moniteur. */
-    public static boolean isAdminSide(HttpServletRequest request) {
-        String path = request.getServletPath();
-        return path != null && path.startsWith("/admin");
-    }
-
-    /** Vrai sur les ecrans de comptabilite. */
-    public static boolean isComptaSide(HttpServletRequest request) {
-        String path = request.getServletPath();
-        return path != null && path.startsWith("/compta");
-    }
-
-    /**
-     * Le module auquel appartient l'adresse affichee, ou null a l'accueil.
-     *
-     * <p>Deduit du chemin d'accueil declare par chaque module, et non d'une
-     * liste de {@code if} : ajouter un module se fait dans {@link AppModule} et
-     * nulle part ailleurs. Une enumeration ecrite ici serait condamnee a oublier
-     * le suivant — c'est exactement ce qui est arrive au bouton
-     * d'administration, invisible depuis la comptabilite pendant deux
-     * livraisons.</p>
-     *
-     * <p>La racine rend <strong>null</strong> : c'est l'ecran de choix, ou
-     * aucune application n'est ouverte. Y repondre « presences » ferait marquer
-     * une carte comme active alors qu'on n'a encore rien choisi. Toutes les
-     * autres adresses inconnues appartiennent aux presences, qui sont le
-     * metier de base : l'appel, les eleves, les statistiques.</p>
-     */
-    public static AppModule moduleDeLAdresse(HttpServletRequest request) {
-        String path = request.getServletPath();
-        if (path == null || "/".equals(path)) {
-            return null;
-        }
-        for (AppModule module : AppModule.values()) {
-            if (path.startsWith(module.getHome())) {
-                return module;
-            }
-        }
-        return AppModule.PRESENCES;
     }
 
     /**

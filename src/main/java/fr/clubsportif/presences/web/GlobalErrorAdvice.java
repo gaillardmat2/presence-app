@@ -113,7 +113,10 @@ public class GlobalErrorAdvice {
         vue.addObject("erreurTitre", explication.titre());
         vue.addObject("erreurMessage", explication.message());
         vue.addObject("erreurRetour", "arriere");
-        currentUser.principal().ifPresent(principal -> vue.addObject("me", principal));
+        currentUser.principal().ifPresent(principal -> {
+            vue.addObject("me", principal);
+            vue.addObject("menu", Navigation.pour(principal, request.getServletPath(), false));
+        });
         return vue;
     }
 
@@ -294,9 +297,14 @@ public class GlobalErrorAdvice {
                                 HttpServletRequest request,
                                 Model model) {
 
-        currentUser.principal().ifPresent(principal -> model.addAttribute("me", principal));
+        // Ces pages sont rendues ici, hors du parcours normal : GlobalModelAdvice
+        // n'y passe pas. On leur donne la personne et le menu nous-memes, pour
+        // qu'elles ne soient pas une impasse.
+        currentUser.principal().ifPresent(principal -> {
+            model.addAttribute("me", principal);
+            model.addAttribute("menu", Navigation.pour(principal, request.getServletPath(), false));
+        });
         model.addAttribute("message", exception.getMessage());
-        model.addAttribute("adminSide", GlobalModelAdvice.isAdminSide(request));
 
         Map<String, ?> flash = RequestContextUtils.getInputFlashMap(request);
         if (flash != null) {

@@ -35,6 +35,7 @@ présences des élèves et des moniteurs, club par club et groupe par groupe.
 | Temps presté par un moniteur sur une séance | `MonitorAttendance.minutes`, droit par `AccessGuard.canRecordDuration` |
 | Export CSV, sauvegardes, restauration, effacement, remise à zéro | `/admin/systeme/**`, `BackupService` `RestoreService` `DeletionService` |
 | Classeurs Excel dont les totaux, taux et montants sont des formules (corriger une cellule met tout à jour) | `service/XlsxWriter` + chaque `*ExportService` — voir le dossier technique, « Les classeurs Excel calculent eux-mêmes » |
+| Un seul menu, rangé par rubriques, qui ne montre que ce que chacun peut ouvrir — colonne sur grand écran, panneau + barre du bas sur téléphone, jamais deux fois la même page à l'écran | `web/Navigation.java` (contenu), fragment `topbar` de `layout.html` et `accueil.html` (affichage) |
 | Toute erreur ouvre une fenêtre qui explique, et la fermer ramène à la page précédente | `web/GlobalErrorAdvice.toutLeReste`, `static/js/erreur.js`, fragment `head` de `layout.html` |
 
 Trois rôles : `MONITOR` (son groupe), `CLUB_ADMIN` (tout son club, via l'admin),

@@ -2,7 +2,6 @@ package fr.clubsportif.presences.web;
 
 import fr.clubsportif.presences.domain.Monitor;
 import fr.clubsportif.presences.security.CurrentUser;
-import fr.clubsportif.presences.security.MonitorPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -10,23 +9,15 @@ import org.springframework.web.bind.annotation.GetMapping;
 /**
  * Point d'entree.
  *
- * <h2>Deux portes, et pas une</h2>
- * La racine est l'<strong>accueil</strong> : elle presente les applications
- * ouvertes a la personne et la laisse choisir. Les presences, elles, ont leur
- * propre adresse, {@code /presences}. C'est ce qui empeche le choix de mener au
- * choix : si les presences habitaient encore la racine, le bouton
- * « Presences » de l'accueil aurait renvoye a l'accueil.
+ * <h2>L'accueil</h2>
+ * La racine montre a chacun ce qu'il peut faire, en grandes tuiles : les
+ * memes liens que le menu (voir {@link Navigation}), rien de plus. Sur grand
+ * ecran, le menu est deja affiche a gauche : l'accueil n'y repete pas les
+ * tuiles, il dit seulement bonjour.
  *
- * <h2>On ne fait choisir que ceux qui ont le choix</h2>
- * Un moniteur n'a qu'une application : lui montrer une porte unique serait un
- * clic pour rien, tous les jours. Il va donc directement a l'appel de son
- * groupe, comme avant. L'ecran d'accueil ne s'ouvre que pour qui gere un club —
- * c'est-a-dire pour qui a plusieurs applications a distinguer.
- *
- * <h2>Le dernier module ouvert est rappele, pas impose</h2>
- * L'accueil marque celui qu'on avait ouvert la derniere fois. Le rouvrir
- * d'autorite priverait du choix qu'on vient d'installer ; ne rien rappeler du
- * tout obligerait a relire les trois cartes chaque matin.
+ * <h2>Les presences gardent leur adresse</h2>
+ * {@code /presences} mene toujours a l'appel du groupe : les anciens favoris
+ * et les liens des e-mails continuent de fonctionner.
  */
 @Controller
 public class HomeController {
@@ -37,21 +28,11 @@ public class HomeController {
         this.currentUser = currentUser;
     }
 
-    /** L'accueil : le choix des applications, pour qui en a plusieurs. */
+    /** L'accueil : les tuiles du menu. Le menu lui-meme est fourni par GlobalModelAdvice. */
     @GetMapping("/")
-    public String accueil(Model model) {
-        Monitor monitor = currentUser.requireMonitor();
-        MonitorPrincipal me = currentUser.requirePrincipal();
-
-        if (!me.isPlusieursModules()) {
-            return presences(model);
-        }
-
-        model.addAttribute("modules", me.getModules());
-        // Lu sur la fiche et non sur le principal : juste apres une bascule, la
-        // session porte encore l'ancien choix.
-        model.addAttribute("moduleRetenu", monitor.getActiveModule());
-        return "choix-module";
+    public String accueil() {
+        currentUser.requirePrincipal();
+        return "accueil";
     }
 
     /**

@@ -443,6 +443,7 @@
         <li><a href="#clubs">Clubs multiples</a></li>
         <li><a href="#modules">Les quatre modules</a></li>
         <li><a href="#comptabilite">Comptabilité</a></li>
+        <li><a href="#navigation">La navigation</a></li>
         <li><a href="#classeurs">Les classeurs Excel calculent eux-mêmes</a></li>
         <li><a href="#erreurs">Quand quelque chose ne va pas</a></li>
         <li><a href="#securite">Sécurité et rôles</a></li>
@@ -1358,34 +1359,35 @@
           <p>La bascule dépose <code>SELF_SWITCH_ATTRIBUTE</code> en session pour que le rafraîchissement du principal se fasse <em>en silence</em> — la personne sait ce qu'elle vient de faire. Mais ce marqueur n'est consommé que si <code>AccountChangeFilter.outdated()</code> juge le principal périmé. Sans le module dans cette comparaison, le marqueur restait en session et étouffait le <strong>prochain vrai</strong> changement de droits, celui-là qu'il faut annoncer. Le module ne donne aucun droit et figure pourtant dans la liste : c'est le prix de la cohérence entre les deux mécanismes.</p>
         </div>
 
-        <h3>Basculer sans perdre la saisie en cours</h3>
+        <h3>Quitter par le menu sans perdre la saisie en cours</h3>
         <p>
-          Le bouton de bascule est une navigation : il emporte ce qui n'est pas encore parti en
-          base. Sur la feuille d'appel, c'est <em>tout</em> l'appel — les statuts vivent dans la
-          page jusqu'à la validation, par choix ; sur un mouvement comptable, c'est la ligne en
-          cours de frappe. La bascule enregistre donc <strong>avant</strong> de changer de côté, et
-          l'enregistrement passe par le formulaire lui-même : c'est lui qui sait ce qu'il contient.
-          Le module demandé voyage dans un champ caché, et <code>ModuleService.basculerSiDemande</code>
-          bascule une fois la sauvegarde faite.
+          Depuis la refonte de la navigation (novembre 2026), il n'y a plus de bouton de bascule de
+          module : un lien du menu est une navigation, et il emporterait ce qui n'est pas encore
+          parti en base. Sur la feuille d'appel, c'est <em>tout</em> l'appel — les statuts vivent
+          dans la page jusqu'à la validation, par choix ; sur un mouvement comptable, c'est la ligne
+          en cours de frappe. <code>equiperSortieSansPerte</code> (<code>app.js</code>) intercepte
+          donc les liens du menu, de la barre du bas et de la sous-navigation quand une saisie est
+          en cours : l'adresse demandée voyage dans le champ caché <code>[data-module-cible]</code>,
+          le formulaire s'envoie, et <code>ModuleService.basculerSiDemande</code> redirige vers
+          cette adresse une fois la sauvegarde faite (seule une adresse interne est suivie). Un nom
+          de module y est encore accepté, pour les anciens formulaires.
         </p>
 
         <div class="callout attention">
           <span class="label">Enregistrer n'est pas valider</span>
-          <p><code>POST /appel/{date}/enregistrer</code> appelle <code>applyBatch</code> et <strong>pas</strong> <code>validate</code> : les présences partent en base, la séance reste <code>IN_PROGRESS</code>, aucun contrôle d'absences répétées ne se déclenche, et la feuille se reprend sans qu'un administrateur ait à la rouvrir. La distinction est tout l'intérêt de l'endpoint : valider à la place du moniteur aurait été un acte métier commis par un bouton de navigation. Un mouvement comptable incomplet, lui, ne s'enregistre pas — la page revient avec ses erreurs et garde le module demandé dans <code>moduleEnAttente</code>, pour basculer une fois la ligne complète.</p>
+          <p><code>POST /appel/{date}/enregistrer</code> appelle <code>applyBatch</code> et <strong>pas</strong> <code>validate</code> : les présences partent en base, la séance reste <code>IN_PROGRESS</code>, aucun contrôle d'absences répétées ne se déclenche, et la feuille se reprend sans qu'un administrateur ait à la rouvrir. Valider à la place du moniteur aurait été un acte métier commis par un lien de navigation. Un mouvement comptable incomplet, lui, ne s'enregistre pas — la page revient avec ses erreurs.</p>
         </div>
 
         <div class="callout">
           <span class="label">Le script détourne, il ne remplace pas</span>
-          <p><code>requestSubmit()</code> déclenche l'évènement <code>submit</code>, où la feuille d'appel ajoute ses statuts en champs cachés ; <code>submit()</code> ne le déclenche pas et les perdrait. Là où <code>requestSubmit</code> manque, le script ne détourne donc <em>rien</em> : la bascule a lieu immédiatement et le garde-fou <code>beforeunload</code> prévient, comme avant. Un repli qui perd des données serait pire que pas de repli du tout.</p>
+          <p><code>requestSubmit()</code> déclenche l'évènement <code>submit</code>, où la feuille d'appel ajoute ses statuts en champs cachés ; <code>submit()</code> ne le déclenche pas et les perdrait. Là où <code>requestSubmit</code> manque, le script ne détourne donc <em>rien</em> : le lien s'ouvre et le garde-fou <code>beforeunload</code> prévient, comme avant.</p>
         </div>
 
         <p>
-          <code>HomeController</code> lit le module <strong>sur la fiche</strong> et non sur le
-          principal : juste après une bascule, la session porte encore l'ancien choix. Module
-          <code>COMPTABILITE</code> : redirection vers <code>/compta</code>. Aucun module choisi et
-          la comptabilité ouverte : la page de choix. Sinon, le comportement d'avant.
-          <code>GlobalModelAdvice</code> expose <code>comptaSide</code>, déduit du chemin — c'est la
-          page affichée qui fait foi, pas le dernier choix enregistré.
+          Le module retenu sur le compte (<code>active_module</code>) n'oriente plus la page
+          d'arrivée : la racine montre l'accueil à tout le monde. La colonne et
+          <code>POST /module</code> restent en place, sans effet visible, pour ne pas toucher au
+          schéma dans une étape consacrée à la navigation.
         </p>
       </section>
 
@@ -2245,6 +2247,54 @@
         </div>
       </section>
 
+      <section id="navigation">
+        <h2 class="section">La navigation</h2>
+        <p class="section-note">Novembre 2026 : un seul menu, construit en Java, affiché trois façons ; une destination n'apparaît jamais deux fois à l'écran.</p>
+        <p>
+          <strong>Le contenu</strong> du menu — quels liens, dans quelles rubriques, pour qui — est
+          écrit une seule fois, dans <code>web/Navigation.java</code>. <code>GlobalModelAdvice</code>
+          le construit à chaque page pour la personne connectée et le pose dans le modèle
+          (<code>menu</code>). Chaque lien reprend exactement la condition qui l'affichait avant la
+          refonte (rôle dans le club, module ouvert, appartenance au conseil, responsabilité d'une
+          équipe) : un lien qui mènerait à « Accès refusé » ne s'affiche jamais.
+        </p>
+        <p>
+          <strong>L'affichage</strong> est dans le fragment <code>topbar</code> de
+          <code>layout.html</code>, inclus par toutes les pages connectées, et dans
+          <code>accueil.html</code> :
+        </p>
+        <ul>
+          <li><strong>Grand écran</strong> (820 px et plus, Fold ouvert compris) : le menu est une
+              colonne fixe à gauche ; barre du bas, sous-navigation et tuiles de l'accueil sont
+              masquées.</li>
+          <li><strong>Téléphone</strong> : le menu est un panneau plein écran, ouvert par le lien
+              <code>#menu</code> de la barre du bas (sélecteur CSS <code>:target</code>, aucun
+              JavaScript) ; il couvre tout le reste quand il est ouvert. Fermé, la
+              <strong>sous-navigation</strong> montre en haut de page les autres liens de la
+              rubrique ouverte (<code>Menu.rubriqueActive()</code>), et l'accueil montre les liens en
+              tuiles.</li>
+        </ul>
+        <p>
+          <strong>Le lien actif</strong> est celui dont l'adresse est le plus long début du chemin
+          affiché (<code>Navigation.lienActif</code>) : <code>/admin/moniteurs/12</code> allume
+          « Moniteurs » et non « Tableau de bord ». <strong>Ajouter une page au menu</strong> : une
+          ligne dans <code>Navigation.pour</code>, dans la bonne rubrique, avec sa condition — rien
+          dans le gabarit ni dans le CSS.
+        </p>
+        <p>
+          Ce qui a disparu : la barre du bas propre aux présences, les icônes seules de la barre du
+          haut, le bouton de bascule administration / vue moniteur, la barre de bascule des
+          modules, les quinze onglets de l'administration et l'écran de choix du module. Aucune
+          adresse n'a changé. Les onglets propres à un module (Livre, Banque… en comptabilité)
+          restent dans leurs pages : ils portent le club et l'année affichés.
+        </p>
+        <p>
+          <code>NavigationTest</code> verrouille les promesses : un moniteur ne voit ni
+          administration ni comptabilité, le système reste réservé à l'administrateur système, et ni
+          une adresse ni un libellé n'apparaît deux fois dans le menu le plus complet.
+        </p>
+      </section>
+
       <section id="classeurs">
         <h2 class="section">Les classeurs Excel calculent eux-mêmes</h2>
         <p class="section-note">Novembre 2026 : chaque chiffre qui peut se déduire d'un autre est une formule dans la cellule, et non un nombre calculé par le serveur.</p>
@@ -2475,13 +2525,9 @@
 
         <p>
           Cette règle a une conséquence visible : un administrateur navigue en permanence entre deux
-          contextes, son groupe et son club. D'où le bouton de bascule, placé dans les actions de la
-          barre du haut, à côté de la cloche. <code>GlobalModelAdvice</code> expose
-          <code>adminSide</code>, vrai quand le chemin commence par <code>/admin</code> ; le bouton
-          annonce alors sa <em>destination</em> plutôt que la position courante — la page dit déjà où
-          l'on est, et un bouton qui nomme là où il mène se lit sans réfléchir. Il pointe sur
-          <code>/</code>, qui redirige vers l'appel du groupe, et disparaît côté administration pour
-          un administrateur sans groupe : le lien serait revenu sur ses pas.
+          contextes, son groupe et son club. Les deux sont dans le même menu
+          (<a href="#navigation">La navigation</a>) : <strong>Mon groupe</strong> d'un côté, les
+          rubriques d'administration de l'autre, sans bouton de bascule.
         </p>
 
         <div class="callout attention">
@@ -3429,8 +3475,8 @@
         <p>
           Les deux documents vivaient dans <code>docs/</code>, à s'échanger par courriel ou à
           retrouver dans un lien reçu un jour — autant dire qu'ils n'étaient lus que par ceux qui
-          savaient déjà où chercher. Ils sont désormais atteignables depuis la barre du haut, par
-          l'icône <strong>livre ouvert</strong>, à côté de la cloche : la question qui les rend
+          savaient déjà où chercher. Ils sont désormais atteignables par le bouton
+          <strong>Aide</strong>, en bas du menu : la question qui les rend
           utiles se pose en plein appel, pas devant une boîte mail.
         </p>
 

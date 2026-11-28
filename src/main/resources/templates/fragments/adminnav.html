@@ -2,26 +2,11 @@
 <html lang="fr" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <body>
 
-<!-- Onglets de l'administration. Usage : th:replace="~{fragments/adminnav :: nav('groupes')}" -->
-<nav th:fragment="nav(active)" class="admin-nav">
-    <a href="/admin" th:classappend="${active == 'accueil'} ? 'active' : ''">Tableau de bord</a>
-    <a href="/admin/clubs" th:classappend="${active == 'clubs'} ? 'active' : ''">Clubs</a>
-    <a href="/admin/groupes" th:classappend="${active == 'groupes'} ? 'active' : ''">Groupes</a>
-    <a href="/admin/moniteurs" th:classappend="${active == 'moniteurs'} ? 'active' : ''">Moniteurs</a>
-    <a href="/admin/eleves" th:classappend="${active == 'eleves'} ? 'active' : ''">Élèves</a>
-    <a href="/admin/membres" th:classappend="${active == 'membres'} ? 'active' : ''">Membres</a>
-    <a href="/admin/cotisations" th:classappend="${active == 'cotisations'} ? 'active' : ''">Cotisations</a>
-    <a href="/admin/registre" th:classappend="${active == 'registre'} ? 'active' : ''">Registre</a>
-    <a href="/admin/stages" th:classappend="${active == 'stages'} ? 'active' : ''">Stages</a>
-    <a href="/admin/laissez-passer" th:classappend="${active == 'laissez-passer'} ? 'active' : ''">Laissez-passer</a>
-    <a href="/admin/prestations" th:classappend="${active == 'prestations'} ? 'active' : ''">Prestations</a>
-    <a href="/admin/destinataires" th:classappend="${active == 'destinataires'} ? 'active' : ''">Destinataires</a>
-    <a href="/admin/administrateurs" th:classappend="${active == 'administrateurs'} ? 'active' : ''">Administrateurs</a>
-    <a href="/admin/plan-comptable" th:classappend="${active == 'plan-comptable'} ? 'active' : ''"
-       sec:authorize="hasRole('SYSADMIN')">Plan comptable</a>
-    <a href="/admin/systeme" th:classappend="${active == 'systeme'} ? 'active' : ''"
-       sec:authorize="hasRole('SYSADMIN')">Système</a>
-</nav>
+<!--
+  Les onglets de l'administration ont disparu : toutes les pages d'administration
+  sont dans le menu (web/Navigation.java), rangees par rubrique. Il ne reste ici
+  que le selecteur de club, qui est un filtre de la page et non une navigation.
+-->
 
 <!-- Sélecteur de club, visible seulement pour un administrateur système -->
 <form th:fragment="clubpicker(action)" method="get" th:action="${action}"

@@ -113,20 +113,6 @@ h3 { font-size: 19px; line-height: 1.15; }
 .topbar-sep { color: var(--dim); }
 .topbar-group { color: var(--text-soft); font-weight: 500; }
 
-.topbar-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
-
-.icon-button {
-    position: relative;
-    display: flex; align-items: center; justify-content: center;
-    width: 40px; height: 40px;
-    border-radius: 9px;
-    background: transparent;
-    border: 0;
-    color: var(--muted);
-    cursor: pointer;
-}
-.icon-button:hover { background: var(--surface); color: var(--text-soft); }
-
 .badge {
     position: absolute; top: 4px; right: 4px;
     min-width: 17px; height: 17px; padding: 0 4px;
@@ -768,24 +754,6 @@ td.actions { text-align: right; white-space: nowrap; }
 .bar > span { display: block; height: 7px; background: var(--accent); }
 .bar-warn > span { background: var(--warn); }
 
-/* ------------------------------------------------------------ navigation basse */
-
-.bottomnav {
-    position: fixed; left: 0; right: 0; bottom: 0;
-    display: grid; grid-template-columns: repeat(4, 1fr);
-    background: var(--surface);
-    border-top: 1px solid var(--border);
-    padding-bottom: env(safe-area-inset-bottom);
-    z-index: 15;
-}
-.bottomnav a {
-    display: flex; flex-direction: column; align-items: center; gap: 3px;
-    padding: 9px 0 11px 0;
-    color: var(--faint);
-    font-size: 11px;
-}
-.bottomnav a.active { color: var(--accent); font-weight: 600; }
-
 /* -------------------------------------------------------------------- modal */
 
 .modal-backdrop {
@@ -834,95 +802,6 @@ td.actions { text-align: right; white-space: nowrap; }
 .auth-brand .brand-name { font-size: 32px; }
 .auth-lead { font-size: 15px; color: var(--muted); line-height: 1.5; margin: 0 0 28px 0; }
 .auth-foot { margin-top: 24px; text-align: center; font-size: 12px; color: var(--faint); line-height: 1.6; }
-
-/* Bascule vers l'autre cote de l'application, dans la barre du haut. Un seul
-   bouton, qui annonce sa destination : la page dit deja ou l'on est. */
-
-.side-toggle {
-    display: inline-flex; align-items: center; gap: 8px;
-    height: 40px; padding: 0 14px;
-    border-radius: 9px;
-    background: var(--surface);
-    border: 1px solid var(--border-strong);
-    color: var(--text-soft);
-    font-family: var(--sans); font-size: 14px; font-weight: 600;
-    white-space: nowrap;
-}
-
-.side-toggle:hover {
-    background: var(--accent-dark);
-    border-color: var(--accent-dark);
-    color: var(--accent);
-}
-
-.side-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.side-toggle svg { flex: none; }
-
-/* Sur mobile, le libelle disparait (.hide-mobile) : le bouton redevient carre,
-   de la meme taille que la cloche a cote. */
-@media (max-width: 759px) {
-    .side-toggle { padding: 0; width: 40px; justify-content: center; }
-}
-
-/* Barre de contexte : le club actif, pour qui encadre dans plusieurs clubs. */
-
-.context-bar {
-    max-width: 1120px;
-    margin: 12px auto 0 auto;
-    padding: 0 16px;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 14px;
-}
-
-/* Bascule entre les deux applications. Deux boutons dans un meme cadre : on lit
-   d'un coup ou l'on est et ou l'on peut aller, ce qu'un bouton unique ne dit
-   qu'a moitie. */
-.module-switch {
-    display: inline-flex;
-    padding: 3px;
-    gap: 3px;
-    background: var(--surface);
-    border: 1px solid var(--border-strong);
-    border-radius: 10px;
-    flex: none;
-}
-
-.module-switch button {
-    appearance: none;
-    border: 0;
-    background: transparent;
-    color: var(--muted);
-    font-family: var(--sans); font-size: 13px; font-weight: 600;
-    padding: 7px 14px;
-    border-radius: 7px;
-    cursor: pointer;
-    white-space: nowrap;
-}
-
-.module-switch button:hover { color: var(--text-soft); }
-.module-switch button.active { background: var(--accent-dark); color: var(--accent); }
-.module-switch button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-
-.club-switch { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; }
-
-.club-switch label {
-    font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase;
-    color: var(--muted); font-weight: 600;
-}
-
-.club-switch select {
-    min-height: 38px;
-    padding: 8px 12px;
-    background: var(--surface-input); color: var(--text-soft);
-    border: 1px solid var(--border-strong); border-radius: 8px;
-    font-family: var(--sans); font-size: 14px; font-weight: 600;
-}
-
-@media (min-width: 760px) {
-    .context-bar { padding: 0 24px; }
-}
 
 /* Correction sur un appel valide : les memes boutons, mais teintes, pour qu'on
    ne confonde pas une retouche d'archive avec une saisie ordinaire. */
@@ -986,48 +865,6 @@ td.actions { text-align: right; white-space: nowrap; }
     .doc-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-/* Ecran de choix du module : deux portes, cote a cote, de meme taille — aucune
-   n'est presentee comme la bonne. */
-
-.module-choice {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 12px;
-    margin-bottom: 18px;
-}
-
-.module-card {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
-    width: 100%;
-    text-align: left;
-    padding: 22px;
-    background: var(--surface);
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius-lg);
-    cursor: pointer;
-    font-family: var(--sans);
-}
-
-.module-card:hover { border-color: var(--accent); background: var(--surface-input); }
-.module-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-.module-card-name {
-    font-family: var(--cond);
-    font-size: 27px; font-weight: 700; color: var(--text);
-    letter-spacing: 0.01em; text-transform: uppercase;
-}
-
-.module-card-desc { font-size: 14px; color: var(--muted); line-height: 1.5; }
-.module-card-go { margin-top: 8px; font-size: 13px; font-weight: 600; color: var(--accent); }
-
-@media (min-width: 760px) {
-    .module-choice { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .module-choice form { display: flex; }
-}
-
 /* ------------------------------------------------------------ administration */
 
 .admin-nav {
@@ -1046,7 +883,6 @@ td.actions { text-align: right; white-space: nowrap; }
 @media (min-width: 760px) {
     .topbar-context { display: flex; }
     .container { padding: 26px 24px 40px 24px; }
-    .bottomnav { display: none; }
     .stat-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .form-grid .full { grid-column: 1 / -1; }
@@ -1335,10 +1171,11 @@ td.actions { text-align: right; white-space: nowrap; }
        page à moitié noire à l'export PDF, alors que l'aperçu, qui les ignore
        par défaut, ne montrait rien. */
     html, body { background: #fff !important; color: #000 !important; }
-    .topbar, .context-bar, .admin-nav, .bottomnav, .flash-zone,
+    .topbar, .admin-nav, .menu, .barre-bas, .sous-menu, .flash-zone,
     .no-print, .account-notice, .modal-backdrop, .recherche { display: none !important; }
 
     .container { padding: 0 !important; max-width: none !important; }
+    body { padding-left: 0 !important; }
 
     .feuille-tete h2, .feuille h3 { color: #000 !important; }
     .feuille-tete p, .feuille-note { color: #333 !important; }
@@ -1558,3 +1395,168 @@ td.actions { text-align: right; white-space: nowrap; }
 .fenetre-erreur { z-index: 1000; }
 .fenetre-erreur .modal { border-top: 4px solid var(--danger); }
 .fenetre-erreur .modal-message { white-space: pre-line; }
+
+/* ================================================================== navigation
+   Le menu, la barre du bas, la sous-navigation et les tuiles de l'accueil.
+   Contenu : web/Navigation.java. Balisage : fragment « topbar » de layout.html.
+
+   Regle d'or : une destination n'est jamais affichee deux fois en meme temps.
+   - Telephone (moins de 820 px) : le menu est cache ; il s'ouvre en plein ecran
+     par le lien #menu (selecteur :target), et couvre alors tout le reste.
+   - Grand ecran (820 px et plus, Fold ouvert compris) : le menu est une colonne fixe a gauche ; la
+     barre du bas, la sous-navigation et les tuiles de l'accueil sont cachees. */
+
+:root { --largeur-menu: 260px; }
+
+/* --- Le menu ------------------------------------------------------------- */
+.menu {
+    display: none;
+    position: fixed; inset: 0;
+    z-index: 40;
+    overflow-y: auto;
+    background: var(--bg);
+    padding: 0 16px calc(24px + env(safe-area-inset-bottom)) 16px;
+    flex-direction: column; gap: 18px;
+}
+.menu:target { display: flex; }
+/* Le panneau defile : ses blocs gardent leur hauteur au lieu de s'ecraser. */
+.menu > * { flex: none; }
+
+.menu-tete {
+    position: sticky; top: 0; z-index: 1;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: calc(14px + env(safe-area-inset-top)) 0 10px 0;
+    background: var(--bg);
+}
+.menu-titre { font-family: var(--cond); font-size: 24px; font-weight: 700; letter-spacing: 0.04em; }
+.menu-fermer {
+    display: flex; align-items: center; justify-content: center;
+    width: 44px; height: 44px; border-radius: 12px;
+    background: var(--surface-high); color: var(--text);
+}
+
+.menu-profil {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 12px; border-radius: var(--radius-lg);
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text);
+}
+.menu-profil .avatar { width: 42px; height: 42px; background: #FF8A3D; color: #12151C; }
+.menu-profil-texte { display: flex; flex-direction: column; min-width: 0; }
+.menu-profil-texte span { font-size: 13px; color: var(--muted); }
+
+.menu-club { display: flex; flex-direction: column; gap: 6px; }
+.menu-club label, .menu-rubrique h2 {
+    font-family: var(--sans); font-size: 12px; font-weight: 600;
+    letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted);
+}
+.menu-club select {
+    min-height: 44px; padding: 8px 12px;
+    background: var(--surface-input); color: var(--text);
+    border: 1px solid var(--border-strong); border-radius: var(--radius);
+    font-family: var(--sans); font-size: 15px;
+}
+
+.menu-rubrique { display: flex; flex-direction: column; gap: 6px; }
+.menu-rubrique h2 { margin: 0 4px; }
+
+.menu-liens {
+    display: flex; flex-direction: column;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); overflow: hidden;
+}
+.menu-liens a {
+    display: flex; align-items: center; gap: 12px;
+    min-height: 44px; padding: 0 14px;
+    color: var(--text-soft); font-size: 15px;
+}
+.menu-liens a + a { border-top: 1px solid var(--hairline); }
+.menu-liens a:hover { background: var(--surface-high); color: var(--text); }
+.menu-liens a.actif { background: var(--accent-dark); color: var(--accent); font-weight: 600; }
+.menu-liens .badge { position: static; margin-left: auto; }
+.menu-pastille { width: 12px; height: 12px; border-radius: 4px; flex: none; }
+
+.menu-pied { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.menu-pied a, .menu-pied button {
+    display: flex; align-items: center; justify-content: center;
+    width: 100%; min-height: 46px; border-radius: var(--radius-lg);
+    font-family: var(--sans); font-size: 15px; font-weight: 600;
+}
+.menu-pied a { background: var(--surface); border: 1px solid var(--border); color: var(--text-soft); }
+.menu-pied a.actif { color: var(--accent); }
+.menu-pied form { margin: 0; }
+.menu-pied button { border: 0; background: var(--danger-bg); color: var(--danger-soft); cursor: pointer; }
+
+/* --- La barre du bas (telephone) ----------------------------------------- */
+.barre-bas {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    background: var(--surface); border-top: 1px solid var(--border);
+    padding-bottom: env(safe-area-inset-bottom);
+}
+.barre-bas a {
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 9px 0 11px 0; color: var(--muted); font-size: 12px; font-weight: 500;
+}
+.barre-bas a.actif { color: var(--accent); font-weight: 600; }
+.barre-bas-icone { position: relative; display: flex; }
+.barre-bas .badge { top: -6px; right: -12px; }
+
+/* --- La sous-navigation (telephone) : les pages voisines ------------------ */
+.sous-menu {
+    display: flex; gap: 6px; overflow-x: auto;
+    max-width: 1120px; margin: 12px auto 0 auto; padding: 0 16px 4px 16px;
+}
+.sous-menu a {
+    flex: none; padding: 9px 14px; border-radius: 999px;
+    background: var(--surface); color: var(--text-second);
+    font-size: 14px; white-space: nowrap;
+}
+.sous-menu a.actif { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+
+/* --- L'accueil : les tuiles ---------------------------------------------- */
+.accueil-tuiles { display: flex; flex-direction: column; gap: 20px; }
+.accueil-tuiles h2 {
+    font-family: var(--sans); font-size: 12px; font-weight: 600;
+    letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted);
+    margin: 0 0 8px 0;
+}
+.tuiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tuile {
+    display: flex; flex-direction: column; gap: 6px;
+    padding: 14px; border-radius: 16px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-top: 4px solid var(--couleur);
+    color: var(--text);
+}
+.tuile:hover { background: var(--surface-high); color: var(--text); }
+.tuile-icone {
+    display: flex; align-items: center; justify-content: center;
+    width: 40px; height: 40px; border-radius: 12px; background: var(--couleur);
+}
+.tuile-nom { font-weight: 600; font-size: 16px; }
+.tuile-texte { font-size: 13px; color: var(--muted); line-height: 1.35; }
+.accueil-grand-ecran { display: none; color: var(--muted); }
+.accueil-sans-groupe {
+    padding: 12px 14px; border-radius: var(--radius);
+    background: var(--warn-bg); color: var(--warn-soft);
+}
+
+/* --- Grand ecran : le menu devient une colonne --------------------------- */
+@media (min-width: 820px) {
+    body:has(.menu) { padding-left: var(--largeur-menu); }
+    .menu {
+        display: flex;
+        right: auto; width: var(--largeur-menu);
+        top: 0; z-index: 25;
+        padding-top: 72px;
+        border-right: 1px solid var(--border);
+        background: var(--bg-deep);
+        gap: 14px;
+    }
+    /* La barre du haut garde toute la largeur, par-dessus la colonne. */
+    .topbar { position: sticky; z-index: 26; margin-left: calc(-1 * var(--largeur-menu)); }
+    .menu-tete, .barre-bas, .sous-menu, .accueil-tuiles { display: none; }
+    .accueil-grand-ecran { display: block; }
+    .menu-liens a { min-height: 38px; font-size: 14px; }
+}

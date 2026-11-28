@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<!--
+  L'accueil.
+
+  Sur telephone : les liens du menu en grandes tuiles colorees, rubrique par
+  rubrique. Sur grand ecran, le menu est deja a gauche : les tuiles sont
+  cachees (classe accueil-tuiles), pour ne pas montrer deux fois les memes
+  liens. Les tuiles et le menu viennent de la meme liste : web/Navigation.java.
+-->
+<head th:replace="~{fragments/layout :: head('Accueil')}"></head>
+<body>
+
+<header th:replace="~{fragments/layout :: topbar}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container">
+
+    <div class="page-head">
+        <div>
+            <div class="overline" th:text="${me.clubName}">Club</div>
+            <h1>Salut <span th:text="${me.fullName}">toi</span></h1>
+            <div class="subtitle">Que veux-tu faire ?</div>
+        </div>
+    </div>
+
+    <p class="accueil-sans-groupe" th:if="${me.groupId == null and !me.admin}">
+        Tu n'es encore dans aucun groupe. Un responsable du club doit t'en attribuer un ;
+        en attendant, tu peux déjà consulter ce qui est ouvert à tout le club.
+    </p>
+
+    <p class="accueil-grand-ecran">Tout ce que tu peux faire est dans le menu, à gauche.</p>
+
+    <div class="accueil-tuiles">
+        <section th:each="rubrique : ${menu.rubriques()}">
+            <h2 th:text="${rubrique.titre()}">Rubrique</h2>
+            <div class="tuiles">
+                <a class="tuile" th:each="lien : ${rubrique.liens()}" th:href="${lien.url()}"
+                   th:style="'--couleur:' + ${lien.couleur()}">
+                    <span class="tuile-icone">
+                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#ffffff"
+                             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                             th:utext="${lien.icone()}"></svg>
+                    </span>
+                    <span class="tuile-nom" th:text="${lien.libelle()}">Lien</span>
+                    <span class="tuile-texte" th:text="${lien.description()}">Description</span>
+                </a>
+            </div>
+        </section>
+    </div>
+
+</main>
+
+<div th:replace="~{fragments/layout :: popup}"></div>
+<script th:src="@{/js/app.js(v=${assetVersion})}"></script>
+
+</body>
+</html>
