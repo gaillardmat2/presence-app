@@ -2,8 +2,6 @@ package fr.clubsportif.presences.domain;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.time.Instant;
 import java.time.LocalTime;
@@ -22,8 +20,6 @@ import java.util.List;
  */
 @Entity
 @Table(name = "training_group")
-@Getter
-@Setter
 public class TrainingGroup {
 
     @Id
@@ -270,5 +266,111 @@ public class TrainingGroup {
         return moment.getMinute() == 0
                 ? moment.getHour() + "h"
                 : String.format("%dh%02d", moment.getHour(), moment.getMinute());
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public Club getClub() {
+        return club;
+    }
+
+    public void setClub(Club club) {
+        this.club = club;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public String getLocation() {
+        return location;
+    }
+
+    public void setLocation(String location) {
+        this.location = location;
+    }
+
+    public LocalTime getStartTime() {
+        return startTime;
+    }
+
+    public void setStartTime(LocalTime startTime) {
+        this.startTime = startTime;
+    }
+
+    public LocalTime getEndTime() {
+        return endTime;
+    }
+
+    public void setEndTime(LocalTime endTime) {
+        this.endTime = endTime;
+    }
+
+    public List<GroupHoraire> getHoraires() {
+        return horaires;
+    }
+
+    public void setHoraires(List<GroupHoraire> horaires) {
+        this.horaires = horaires;
+    }
+
+    public Monitor getResponsibleMonitor() {
+        return responsibleMonitor;
+    }
+
+    public void setResponsibleMonitor(Monitor responsibleMonitor) {
+        this.responsibleMonitor = responsibleMonitor;
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
+    }
+
+    public int getCoursVariation() {
+        return coursVariation;
+    }
+
+    public void setCoursVariation(int coursVariation) {
+        this.coursVariation = coursVariation;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(Instant createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    public String getTrainingDays() {
+        return trainingDays;
+    }
+
+    public void setTrainingDays(String trainingDays) {
+        this.trainingDays = trainingDays;
+    }
+
+    public List<Student> getStudents() {
+        return students;
+    }
+
+    public void setStudents(List<Student> students) {
+        this.students = students;
     }
 }

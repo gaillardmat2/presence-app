@@ -16,8 +16,6 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.time.Instant;
 import java.util.LinkedHashSet;
@@ -51,8 +49,6 @@ import java.util.Set;
 @Table(name = "cours_technique",
         uniqueConstraints = @UniqueConstraint(name = "uk_cours_technique_nom",
                 columnNames = {"club_id", "nom", "niveau"}))
-@Getter
-@Setter
 public class CoursTechnique {
 
     @Id
@@ -149,5 +145,79 @@ public class CoursTechnique {
             }
         }
         return actives;
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public Club getClub() {
+        return club;
+    }
+
+    public void setClub(Club club) {
+        this.club = club;
+    }
+
+    public Set<CoursAttaque> getAttaques() {
+        return attaques;
+    }
+
+    public void setAttaques(Set<CoursAttaque> attaques) {
+        this.attaques = attaques;
+    }
+
+    public String getNom() {
+        return nom;
+    }
+
+    public void setNom(String nom) {
+        this.nom = nom;
+    }
+
+    public FamilleDefense getFamille() {
+        return famille;
+    }
+
+    public void setFamille(FamilleDefense famille) {
+        this.famille = famille;
+    }
+
+    public Belt getNiveau() {
+        return niveau;
+    }
+
+    public void setNiveau(Belt niveau) {
+        this.niveau = niveau;
+    }
+
+    public Set<CoursCleFinale> getClesFinales() {
+        return clesFinales;
+    }
+
+    public void setClesFinales(Set<CoursCleFinale> clesFinales) {
+        this.clesFinales = clesFinales;
+    }
+
+    public boolean isActif() {
+        return actif;
+    }
+
+    public void setActif(boolean actif) {
+        this.actif = actif;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(Instant createdAt) {
+        this.createdAt = createdAt;
     }
 }

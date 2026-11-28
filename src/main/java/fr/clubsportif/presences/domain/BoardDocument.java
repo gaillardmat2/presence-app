@@ -1,8 +1,6 @@
 package fr.clubsportif.presences.domain;
 
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -10,8 +8,6 @@ import java.time.LocalDate;
 /** Un document du conseil d'administration : PV, statuts, budget, courrier. */
 @Entity
 @Table(name = "board_document")
-@Getter
-@Setter
 public class BoardDocument {
 
     /** Les types que le navigateur sait afficher sans rien telecharger. */
@@ -72,5 +68,103 @@ public class BoardDocument {
             return Math.round(sizeBytes / 1024f) + " Ko";
         }
         return String.format("%.1f Mo", sizeBytes / (1024f * 1024f)).replace('.', ',');
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public Club getClub() {
+        return club;
+    }
+
+    public void setClub(Club club) {
+        this.club = club;
+    }
+
+    public BoardCategory getCategory() {
+        return category;
+    }
+
+    public void setCategory(BoardCategory category) {
+        this.category = category;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    public LocalDate getDocDate() {
+        return docDate;
+    }
+
+    public void setDocDate(LocalDate docDate) {
+        this.docDate = docDate;
+    }
+
+    public String getFileName() {
+        return fileName;
+    }
+
+    public void setFileName(String fileName) {
+        this.fileName = fileName;
+    }
+
+    public String getContentType() {
+        return contentType;
+    }
+
+    public void setContentType(String contentType) {
+        this.contentType = contentType;
+    }
+
+    public long getSizeBytes() {
+        return sizeBytes;
+    }
+
+    public void setSizeBytes(long sizeBytes) {
+        this.sizeBytes = sizeBytes;
+    }
+
+    public byte[] getContent() {
+        return content;
+    }
+
+    public void setContent(byte[] content) {
+        this.content = content;
+    }
+
+    public String getNotes() {
+        return notes;
+    }
+
+    public void setNotes(String notes) {
+        this.notes = notes;
+    }
+
+    public Instant getUploadedAt() {
+        return uploadedAt;
+    }
+
+    public void setUploadedAt(Instant uploadedAt) {
+        this.uploadedAt = uploadedAt;
+    }
+
+    public Monitor getUploadedBy() {
+        return uploadedBy;
+    }
+
+    public void setUploadedBy(Monitor uploadedBy) {
+        this.uploadedBy = uploadedBy;
     }
 }

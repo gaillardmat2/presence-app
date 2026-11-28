@@ -1,8 +1,6 @@
 package fr.clubsportif.presences.domain;
 
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.time.Instant;
 
@@ -16,8 +14,6 @@ import java.time.Instant;
  */
 @Entity
 @Table(name = "club_event_participant")
-@Getter
-@Setter
 public class ClubEventParticipant {
 
     @Id
@@ -70,5 +66,71 @@ public class ClubEventParticipant {
 
     public String getDuLabel() {
         return Montants.format(duCents());
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public ClubEvent getEvent() {
+        return event;
+    }
+
+    public void setEvent(ClubEvent event) {
+        this.event = event;
+    }
+
+    public Student getStudent() {
+        return student;
+    }
+
+    public void setStudent(Student student) {
+        this.student = student;
+    }
+
+    public String getExternalName() {
+        return externalName;
+    }
+
+    public void setExternalName(String externalName) {
+        this.externalName = externalName;
+    }
+
+    public boolean isPresent() {
+        return present;
+    }
+
+    public void setPresent(boolean present) {
+        this.present = present;
+    }
+
+    public boolean isPaid() {
+        return paid;
+    }
+
+    public void setPaid(boolean paid) {
+        this.paid = paid;
+    }
+
+    public Long getAmountCents() {
+        return amountCents;
+    }
+
+    public void setAmountCents(Long amountCents) {
+        this.amountCents = amountCents;
+    }
+
+    public Instant getRegisteredAt() {
+        return registeredAt;
+    }
+
+    public void setRegisteredAt(Instant registeredAt) {
+        this.registeredAt = registeredAt;
     }
 }

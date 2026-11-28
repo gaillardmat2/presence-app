@@ -5,8 +5,6 @@ import jakarta.persistence.Embeddable;
 import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.io.Serializable;
 import java.time.Instant;
@@ -28,8 +26,6 @@ import java.util.Objects;
  */
 @Entity
 @Table(name = "alert_popup_seen")
-@Getter
-@Setter
 public class AlertPopupSeen {
 
     @EmbeddedId
@@ -48,8 +44,6 @@ public class AlertPopupSeen {
 
     /** La cle : une alerte, une personne. */
     @Embeddable
-    @Getter
-    @Setter
     public static class Id implements Serializable {
 
         @Column(name = "alert_id", nullable = false)
@@ -81,5 +75,41 @@ public class AlertPopupSeen {
         public int hashCode() {
             return Objects.hash(alertId, monitorId);
         }
+
+        // ----------------------------------------------------------- accesseurs
+
+        public Long getAlertId() {
+            return alertId;
+        }
+
+        public void setAlertId(Long alertId) {
+            this.alertId = alertId;
+        }
+
+        public Long getMonitorId() {
+            return monitorId;
+        }
+
+        public void setMonitorId(Long monitorId) {
+            this.monitorId = monitorId;
+        }
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Id getId() {
+        return id;
+    }
+
+    public void setId(Id id) {
+        this.id = id;
+    }
+
+    public Instant getSeenAt() {
+        return seenAt;
+    }
+
+    public void setSeenAt(Instant seenAt) {
+        this.seenAt = seenAt;
     }
 }

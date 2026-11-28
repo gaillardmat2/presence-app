@@ -4,8 +4,6 @@ import fr.clubsportif.presences.domain.CashDirection;
 import fr.clubsportif.presences.domain.CashEntry;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import lombok.Getter;
-import lombok.Setter;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDate;
@@ -19,8 +17,6 @@ import java.time.LocalDate;
  * est lu par {@link #centimes()}, qui accepte les deux et rend l'entier de
  * centimes que la base attend.
  */
-@Getter
-@Setter
 public class CashEntryForm {
 
     private Long id;
@@ -123,5 +119,127 @@ public class CashEntryForm {
         form.setCounterpartyIban(entry.getCounterpartyIban());
         form.setCounterpartyName(entry.getCounterpartyName());
         return form;
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public Long getClubId() {
+        return clubId;
+    }
+
+    public void setClubId(Long clubId) {
+        this.clubId = clubId;
+    }
+
+    public CashDirection getDirection() {
+        return direction;
+    }
+
+    public void setDirection(CashDirection direction) {
+        this.direction = direction;
+    }
+
+    public String getCategory() {
+        return category;
+    }
+
+    public void setCategory(String category) {
+        this.category = category;
+    }
+
+    public LocalDate getEntryDate() {
+        return entryDate;
+    }
+
+    public void setEntryDate(LocalDate entryDate) {
+        this.entryDate = entryDate;
+    }
+
+    public String getLabel() {
+        return label;
+    }
+
+    public void setLabel(String label) {
+        this.label = label;
+    }
+
+    public String getAmount() {
+        return amount;
+    }
+
+    public void setAmount(String amount) {
+        this.amount = amount;
+    }
+
+    public String getPaymentMethod() {
+        return paymentMethod;
+    }
+
+    public void setPaymentMethod(String paymentMethod) {
+        this.paymentMethod = paymentMethod;
+    }
+
+    public String getDocumentRef() {
+        return documentRef;
+    }
+
+    public void setDocumentRef(String documentRef) {
+        this.documentRef = documentRef;
+    }
+
+    public String getPlanLine() {
+        return planLine;
+    }
+
+    public void setPlanLine(String planLine) {
+        this.planLine = planLine;
+    }
+
+    public String getNotes() {
+        return notes;
+    }
+
+    public void setNotes(String notes) {
+        this.notes = notes;
+    }
+
+    public String getStructuredReference() {
+        return structuredReference;
+    }
+
+    public void setStructuredReference(String structuredReference) {
+        this.structuredReference = structuredReference;
+    }
+
+    public String getCounterpartyIban() {
+        return counterpartyIban;
+    }
+
+    public void setCounterpartyIban(String counterpartyIban) {
+        this.counterpartyIban = counterpartyIban;
+    }
+
+    public String getCounterpartyName() {
+        return counterpartyName;
+    }
+
+    public void setCounterpartyName(String counterpartyName) {
+        this.counterpartyName = counterpartyName;
+    }
+
+    public Long getBankLineId() {
+        return bankLineId;
+    }
+
+    public void setBankLineId(Long bankLineId) {
+        this.bankLineId = bankLineId;
     }
 }

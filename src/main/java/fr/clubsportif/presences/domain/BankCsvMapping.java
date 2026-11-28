@@ -1,8 +1,6 @@
 package fr.clubsportif.presences.domain;
 
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.time.Instant;
 
@@ -26,8 +24,6 @@ import java.time.Instant;
 @Table(name = "bank_csv_mapping",
         uniqueConstraints = @UniqueConstraint(name = "uk_bank_csv_mapping_club_banque",
                 columnNames = {"club_id", "bank"}))
-@Getter
-@Setter
 public class BankCsvMapping {
 
     /** Colonne non utilisee. */
@@ -132,5 +128,159 @@ public class BankCsvMapping {
 
     public String getBankLabel() {
         return bank == null ? "—" : bank.getLabel();
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public Club getClub() {
+        return club;
+    }
+
+    public void setClub(Club club) {
+        this.club = club;
+    }
+
+    public Banque getBank() {
+        return bank;
+    }
+
+    public void setBank(Banque bank) {
+        this.bank = bank;
+    }
+
+    public String getLabel() {
+        return label;
+    }
+
+    public void setLabel(String label) {
+        this.label = label;
+    }
+
+    public String getSeparator() {
+        return separator;
+    }
+
+    public void setSeparator(String separator) {
+        this.separator = separator;
+    }
+
+    public int getHeaderLine() {
+        return headerLine;
+    }
+
+    public void setHeaderLine(int headerLine) {
+        this.headerLine = headerLine;
+    }
+
+    public int getColDate() {
+        return colDate;
+    }
+
+    public void setColDate(int colDate) {
+        this.colDate = colDate;
+    }
+
+    public int getColAmount() {
+        return colAmount;
+    }
+
+    public void setColAmount(int colAmount) {
+        this.colAmount = colAmount;
+    }
+
+    public int getColDebit() {
+        return colDebit;
+    }
+
+    public void setColDebit(int colDebit) {
+        this.colDebit = colDebit;
+    }
+
+    public int getColCredit() {
+        return colCredit;
+    }
+
+    public void setColCredit(int colCredit) {
+        this.colCredit = colCredit;
+    }
+
+    public int getColCounterparty() {
+        return colCounterparty;
+    }
+
+    public void setColCounterparty(int colCounterparty) {
+        this.colCounterparty = colCounterparty;
+    }
+
+    public int getColIban() {
+        return colIban;
+    }
+
+    public void setColIban(int colIban) {
+        this.colIban = colIban;
+    }
+
+    public int getColCommunication() {
+        return colCommunication;
+    }
+
+    public void setColCommunication(int colCommunication) {
+        this.colCommunication = colCommunication;
+    }
+
+    public int getColStructured() {
+        return colStructured;
+    }
+
+    public void setColStructured(int colStructured) {
+        this.colStructured = colStructured;
+    }
+
+    public int getColDocument() {
+        return colDocument;
+    }
+
+    public void setColDocument(int colDocument) {
+        this.colDocument = colDocument;
+    }
+
+    public int getColDetails() {
+        return colDetails;
+    }
+
+    public void setColDetails(int colDetails) {
+        this.colDetails = colDetails;
+    }
+
+    public String getDateFormat() {
+        return dateFormat;
+    }
+
+    public void setDateFormat(String dateFormat) {
+        this.dateFormat = dateFormat;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void setUpdatedAt(Instant updatedAt) {
+        this.updatedAt = updatedAt;
+    }
+
+    public Monitor getUpdatedBy() {
+        return updatedBy;
+    }
+
+    public void setUpdatedBy(Monitor updatedBy) {
+        this.updatedBy = updatedBy;
     }
 }

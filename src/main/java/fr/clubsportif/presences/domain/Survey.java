@@ -1,8 +1,6 @@
 package fr.clubsportif.presences.domain;
 
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -25,8 +23,6 @@ import java.util.List;
  */
 @Entity
 @Table(name = "survey")
-@Getter
-@Setter
 public class Survey {
 
     @Id
@@ -127,5 +123,111 @@ public class Survey {
     @Transient
     public boolean isModifiable() {
         return status == SurveyStatus.BROUILLON;
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public Club getClub() {
+        return club;
+    }
+
+    public void setClub(Club club) {
+        this.club = club;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    public SurveyStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(SurveyStatus status) {
+        this.status = status;
+    }
+
+    public SurveyAudience getAudience() {
+        return audience;
+    }
+
+    public void setAudience(SurveyAudience audience) {
+        this.audience = audience;
+    }
+
+    public boolean isAnonymous() {
+        return anonymous;
+    }
+
+    public void setAnonymous(boolean anonymous) {
+        this.anonymous = anonymous;
+    }
+
+    public String getPublicToken() {
+        return publicToken;
+    }
+
+    public void setPublicToken(String publicToken) {
+        this.publicToken = publicToken;
+    }
+
+    public LocalDate getOpensOn() {
+        return opensOn;
+    }
+
+    public void setOpensOn(LocalDate opensOn) {
+        this.opensOn = opensOn;
+    }
+
+    public LocalDate getClosesOn() {
+        return closesOn;
+    }
+
+    public void setClosesOn(LocalDate closesOn) {
+        this.closesOn = closesOn;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(Instant createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    public Monitor getCreatedBy() {
+        return createdBy;
+    }
+
+    public void setCreatedBy(Monitor createdBy) {
+        this.createdBy = createdBy;
+    }
+
+    public List<SurveyQuestion> getQuestions() {
+        return questions;
+    }
+
+    public void setQuestions(List<SurveyQuestion> questions) {
+        this.questions = questions;
     }
 }

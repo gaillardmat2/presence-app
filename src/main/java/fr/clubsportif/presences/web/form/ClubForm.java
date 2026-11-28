@@ -4,11 +4,7 @@ import fr.clubsportif.presences.domain.Club;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
-import lombok.Getter;
-import lombok.Setter;
 
-@Getter
-@Setter
 public class ClubForm {
 
     private Long id;
@@ -123,5 +119,135 @@ public class ClubForm {
         form.setTrackBDays(nomsDe(club.getTrackBDaysSet()));
         form.setBlackBeltDays(nomsDe(club.getBlackBeltDaysSet()));
         return form;
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public String getCity() {
+        return city;
+    }
+
+    public void setCity(String city) {
+        this.city = city;
+    }
+
+    public String getContactEmail() {
+        return contactEmail;
+    }
+
+    public void setContactEmail(String contactEmail) {
+        this.contactEmail = contactEmail;
+    }
+
+    public String getNumeroEntreprise() {
+        return numeroEntreprise;
+    }
+
+    public void setNumeroEntreprise(String numeroEntreprise) {
+        this.numeroEntreprise = numeroEntreprise;
+    }
+
+    public Integer getAbsenceThresholdWeeks() {
+        return absenceThresholdWeeks;
+    }
+
+    public void setAbsenceThresholdWeeks(Integer absenceThresholdWeeks) {
+        this.absenceThresholdWeeks = absenceThresholdWeeks;
+    }
+
+    public String getIban() {
+        return iban;
+    }
+
+    public void setIban(String iban) {
+        this.iban = iban;
+    }
+
+    public String getBankName() {
+        return bankName;
+    }
+
+    public void setBankName(String bankName) {
+        this.bankName = bankName;
+    }
+
+    public String getMutuelles() {
+        return mutuelles;
+    }
+
+    public void setMutuelles(String mutuelles) {
+        this.mutuelles = mutuelles;
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
+    }
+
+    public java.util.List<String> getDays() {
+        return days;
+    }
+
+    public void setDays(java.util.List<String> days) {
+        this.days = days;
+    }
+
+    public String getTrackAName() {
+        return trackAName;
+    }
+
+    public void setTrackAName(String trackAName) {
+        this.trackAName = trackAName;
+    }
+
+    public java.util.List<String> getTrackADays() {
+        return trackADays;
+    }
+
+    public void setTrackADays(java.util.List<String> trackADays) {
+        this.trackADays = trackADays;
+    }
+
+    public String getTrackBName() {
+        return trackBName;
+    }
+
+    public void setTrackBName(String trackBName) {
+        this.trackBName = trackBName;
+    }
+
+    public java.util.List<String> getTrackBDays() {
+        return trackBDays;
+    }
+
+    public void setTrackBDays(java.util.List<String> trackBDays) {
+        this.trackBDays = trackBDays;
+    }
+
+    public java.util.List<String> getBlackBeltDays() {
+        return blackBeltDays;
+    }
+
+    public void setBlackBeltDays(java.util.List<String> blackBeltDays) {
+        this.blackBeltDays = blackBeltDays;
     }
 }

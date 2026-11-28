@@ -1,8 +1,6 @@
 package fr.clubsportif.presences.web.form;
 
 import fr.clubsportif.presences.domain.Club;
-import lombok.Getter;
-import lombok.Setter;
 
 /**
  * Les elements personnalisables de la page de garde des comptes — tout, sauf
@@ -14,8 +12,6 @@ import lombok.Setter;
  * personne voit le document qu'elle personnalise, pas un formulaire
  * d'administration a part.</p>
  */
-@Getter
-@Setter
 public class ComptesPageGardeForm {
 
     private Long clubId;
@@ -35,5 +31,55 @@ public class ComptesPageGardeForm {
         form.setTitre(club.getComptesTitre());
         form.setMentionLibre(club.getComptesMentionLibre());
         return form;
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getClubId() {
+        return clubId;
+    }
+
+    public void setClubId(Long clubId) {
+        this.clubId = clubId;
+    }
+
+    public int getAnnee() {
+        return annee;
+    }
+
+    public void setAnnee(int annee) {
+        this.annee = annee;
+    }
+
+    public String getIntitule() {
+        return intitule;
+    }
+
+    public void setIntitule(String intitule) {
+        this.intitule = intitule;
+    }
+
+    public String getAdresse() {
+        return adresse;
+    }
+
+    public void setAdresse(String adresse) {
+        this.adresse = adresse;
+    }
+
+    public String getTitre() {
+        return titre;
+    }
+
+    public void setTitre(String titre) {
+        this.titre = titre;
+    }
+
+    public String getMentionLibre() {
+        return mentionLibre;
+    }
+
+    public void setMentionLibre(String mentionLibre) {
+        this.mentionLibre = mentionLibre;
     }
 }

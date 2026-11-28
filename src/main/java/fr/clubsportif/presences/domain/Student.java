@@ -3,8 +3,6 @@ package fr.clubsportif.presences.domain;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -15,8 +13,6 @@ import java.time.LocalDate;
  */
 @Entity
 @Table(name = "student")
-@Getter
-@Setter
 public class Student {
 
     @Id
@@ -298,5 +294,103 @@ public class Student {
 
     private boolean notBlank(String value) {
         return value != null && !value.isBlank();
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public TrainingGroup getGroup() {
+        return group;
+    }
+
+    public void setGroup(TrainingGroup group) {
+        this.group = group;
+    }
+
+    public Person getPerson() {
+        return person;
+    }
+
+    public void setPerson(Person person) {
+        this.person = person;
+    }
+
+    public String getGuardianName() {
+        return guardianName;
+    }
+
+    public void setGuardianName(String guardianName) {
+        this.guardianName = guardianName;
+    }
+
+    public String getGuardianPhone() {
+        return guardianPhone;
+    }
+
+    public void setGuardianPhone(String guardianPhone) {
+        this.guardianPhone = guardianPhone;
+    }
+
+    public String getGuardianEmail() {
+        return guardianEmail;
+    }
+
+    public void setGuardianEmail(String guardianEmail) {
+        this.guardianEmail = guardianEmail;
+    }
+
+    public String getNotes() {
+        return notes;
+    }
+
+    public void setNotes(String notes) {
+        this.notes = notes;
+    }
+
+    public Instant getPhotoUpdatedAt() {
+        return photoUpdatedAt;
+    }
+
+    public void setPhotoUpdatedAt(Instant photoUpdatedAt) {
+        this.photoUpdatedAt = photoUpdatedAt;
+    }
+
+    public String getTrainingDays() {
+        return trainingDays;
+    }
+
+    public void setTrainingDays(String trainingDays) {
+        this.trainingDays = trainingDays;
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(Instant createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    public Monitor getCreatedBy() {
+        return createdBy;
+    }
+
+    public void setCreatedBy(Monitor createdBy) {
+        this.createdBy = createdBy;
     }
 }

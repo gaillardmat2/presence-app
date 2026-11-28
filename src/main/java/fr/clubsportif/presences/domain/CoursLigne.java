@@ -11,8 +11,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import lombok.Getter;
-import lombok.Setter;
 
 /**
  * Une ligne d'un cours : une defense a travailler, pour une ceinture donnee,
@@ -27,8 +25,6 @@ import lombok.Setter;
  */
 @Entity
 @Table(name = "cours_ligne")
-@Getter
-@Setter
 public class CoursLigne {
 
     @Id
@@ -84,5 +80,55 @@ public class CoursLigne {
     public String getNiveauSource() {
         return technique == null || technique.getNiveau() == null
                 ? "" : technique.getNiveau().getLabel();
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public CoursSeance getSeance() {
+        return seance;
+    }
+
+    public void setSeance(CoursSeance seance) {
+        this.seance = seance;
+    }
+
+    public Belt getNiveau() {
+        return niveau;
+    }
+
+    public void setNiveau(Belt niveau) {
+        this.niveau = niveau;
+    }
+
+    public int getRang() {
+        return rang;
+    }
+
+    public void setRang(int rang) {
+        this.rang = rang;
+    }
+
+    public CoursTechnique getTechnique() {
+        return technique;
+    }
+
+    public void setTechnique(CoursTechnique technique) {
+        this.technique = technique;
+    }
+
+    public CoursCleFinale getCleFinale() {
+        return cleFinale;
+    }
+
+    public void setCleFinale(CoursCleFinale cleFinale) {
+        this.cleFinale = cleFinale;
     }
 }

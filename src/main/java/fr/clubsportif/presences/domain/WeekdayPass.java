@@ -1,8 +1,6 @@
 package fr.clubsportif.presences.domain;
 
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -33,8 +31,6 @@ import java.time.LocalDate;
         uniqueConstraints = @UniqueConstraint(
                 name = "uk_weekday_pass",
                 columnNames = {"monitor_id", "group_id", "session_date"}))
-@Getter
-@Setter
 public class WeekdayPass {
 
     @Id
@@ -80,5 +76,87 @@ public class WeekdayPass {
 
     public boolean isPending() {
         return status == PassStatus.DEMANDE;
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public Monitor getMonitor() {
+        return monitor;
+    }
+
+    public void setMonitor(Monitor monitor) {
+        this.monitor = monitor;
+    }
+
+    public TrainingGroup getGroup() {
+        return group;
+    }
+
+    public void setGroup(TrainingGroup group) {
+        this.group = group;
+    }
+
+    public LocalDate getSessionDate() {
+        return sessionDate;
+    }
+
+    public void setSessionDate(LocalDate sessionDate) {
+        this.sessionDate = sessionDate;
+    }
+
+    public PassStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(PassStatus status) {
+        this.status = status;
+    }
+
+    public String getReason() {
+        return reason;
+    }
+
+    public void setReason(String reason) {
+        this.reason = reason;
+    }
+
+    public Instant getRequestedAt() {
+        return requestedAt;
+    }
+
+    public void setRequestedAt(Instant requestedAt) {
+        this.requestedAt = requestedAt;
+    }
+
+    public Instant getDecidedAt() {
+        return decidedAt;
+    }
+
+    public void setDecidedAt(Instant decidedAt) {
+        this.decidedAt = decidedAt;
+    }
+
+    public Monitor getDecidedBy() {
+        return decidedBy;
+    }
+
+    public void setDecidedBy(Monitor decidedBy) {
+        this.decidedBy = decidedBy;
+    }
+
+    public String getDecisionNote() {
+        return decisionNote;
+    }
+
+    public void setDecisionNote(String decisionNote) {
+        this.decisionNote = decisionNote;
     }
 }

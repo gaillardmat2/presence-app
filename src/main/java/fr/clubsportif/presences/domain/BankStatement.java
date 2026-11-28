@@ -1,8 +1,6 @@
 package fr.clubsportif.presences.domain;
 
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.time.Instant;
 
@@ -17,8 +15,6 @@ import java.time.Instant;
  */
 @Entity
 @Table(name = "bank_statement")
-@Getter
-@Setter
 public class BankStatement {
 
     @Id
@@ -70,4 +66,86 @@ public class BankStatement {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "imported_by_id")
     private Monitor importedBy;
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public Club getClub() {
+        return club;
+    }
+
+    public void setClub(Club club) {
+        this.club = club;
+    }
+
+    public StatementFormat getFormat() {
+        return format;
+    }
+
+    public void setFormat(StatementFormat format) {
+        this.format = format;
+    }
+
+    public Banque getBank() {
+        return bank;
+    }
+
+    public void setBank(Banque bank) {
+        this.bank = bank;
+    }
+
+    public String getFileName() {
+        return fileName;
+    }
+
+    public void setFileName(String fileName) {
+        this.fileName = fileName;
+    }
+
+    public int getLineCount() {
+        return lineCount;
+    }
+
+    public void setLineCount(int lineCount) {
+        this.lineCount = lineCount;
+    }
+
+    public StatementSource getSource() {
+        return source;
+    }
+
+    public void setSource(StatementSource source) {
+        this.source = source;
+    }
+
+    public String getSender() {
+        return sender;
+    }
+
+    public void setSender(String sender) {
+        this.sender = sender;
+    }
+
+    public Instant getImportedAt() {
+        return importedAt;
+    }
+
+    public void setImportedAt(Instant importedAt) {
+        this.importedAt = importedAt;
+    }
+
+    public Monitor getImportedBy() {
+        return importedBy;
+    }
+
+    public void setImportedBy(Monitor importedBy) {
+        this.importedBy = importedBy;
+    }
 }

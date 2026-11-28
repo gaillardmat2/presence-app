@@ -1,8 +1,6 @@
 package fr.clubsportif.presences.domain;
 
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.time.Instant;
 
@@ -23,8 +21,6 @@ import java.time.Instant;
  */
 @Entity
 @Table(name = "belt_change")
-@Getter
-@Setter
 public class BeltChange {
 
     @Id
@@ -69,5 +65,63 @@ public class BeltChange {
             return category == null ? "Grade retire" : "Passage en cursus " + category.getLabel().toLowerCase();
         }
         return belt.getLabel();
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public Person getPerson() {
+        return person;
+    }
+
+    public void setPerson(Person person) {
+        this.person = person;
+    }
+
+    public Student getStudent() {
+        return student;
+    }
+
+    public void setStudent(Student student) {
+        this.student = student;
+    }
+
+    public Belt getBelt() {
+        return belt;
+    }
+
+    public void setBelt(Belt belt) {
+        this.belt = belt;
+    }
+
+    public BeltCategory getCategory() {
+        return category;
+    }
+
+    public void setCategory(BeltCategory category) {
+        this.category = category;
+    }
+
+    public Instant getChangedAt() {
+        return changedAt;
+    }
+
+    public void setChangedAt(Instant changedAt) {
+        this.changedAt = changedAt;
+    }
+
+    public Monitor getChangedBy() {
+        return changedBy;
+    }
+
+    public void setChangedBy(Monitor changedBy) {
+        this.changedBy = changedBy;
     }
 }

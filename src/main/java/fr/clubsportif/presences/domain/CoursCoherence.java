@@ -10,8 +10,6 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.time.Instant;
 
@@ -41,8 +39,6 @@ import java.time.Instant;
 @Table(name = "cours_coherence",
         uniqueConstraints = @UniqueConstraint(name = "uk_cours_coherence_club",
                 columnNames = "club_id"))
-@Getter
-@Setter
 public class CoursCoherence {
 
     @Id
@@ -79,5 +75,55 @@ public class CoursCoherence {
             return true;
         }
         return aRefaireLe != null && Instant.now().isAfter(aRefaireLe);
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public Club getClub() {
+        return club;
+    }
+
+    public void setClub(Club club) {
+        this.club = club;
+    }
+
+    public String getEmpreinte() {
+        return empreinte;
+    }
+
+    public void setEmpreinte(String empreinte) {
+        this.empreinte = empreinte;
+    }
+
+    public String getAnalyse() {
+        return analyse;
+    }
+
+    public void setAnalyse(String analyse) {
+        this.analyse = analyse;
+    }
+
+    public Instant getAnalyseeLe() {
+        return analyseeLe;
+    }
+
+    public void setAnalyseeLe(Instant analyseeLe) {
+        this.analyseeLe = analyseeLe;
+    }
+
+    public Instant getARefaireLe() {
+        return aRefaireLe;
+    }
+
+    public void setARefaireLe(Instant aRefaireLe) {
+        this.aRefaireLe = aRefaireLe;
     }
 }

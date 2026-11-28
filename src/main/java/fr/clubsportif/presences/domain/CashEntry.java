@@ -1,8 +1,6 @@
 package fr.clubsportif.presences.domain;
 
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -26,8 +24,6 @@ import java.time.LocalDate;
  */
 @Entity
 @Table(name = "cash_entry")
-@Getter
-@Setter
 public class CashEntry {
 
     @Id
@@ -161,5 +157,159 @@ public class CashEntry {
         long absolu = Math.abs(cents);
         String texte = (absolu / 100) + "," + String.format("%02d", absolu % 100);
         return cents < 0 ? "-" + texte : texte;
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public Club getClub() {
+        return club;
+    }
+
+    public void setClub(Club club) {
+        this.club = club;
+    }
+
+    public CashDirection getDirection() {
+        return direction;
+    }
+
+    public void setDirection(CashDirection direction) {
+        this.direction = direction;
+    }
+
+    public CashCategory getCategory() {
+        return category;
+    }
+
+    public void setCategory(CashCategory category) {
+        this.category = category;
+    }
+
+    public LocalDate getEntryDate() {
+        return entryDate;
+    }
+
+    public void setEntryDate(LocalDate entryDate) {
+        this.entryDate = entryDate;
+    }
+
+    public String getLabel() {
+        return label;
+    }
+
+    public void setLabel(String label) {
+        this.label = label;
+    }
+
+    public long getAmountCents() {
+        return amountCents;
+    }
+
+    public void setAmountCents(long amountCents) {
+        this.amountCents = amountCents;
+    }
+
+    public PaymentMethod getPaymentMethod() {
+        return paymentMethod;
+    }
+
+    public void setPaymentMethod(PaymentMethod paymentMethod) {
+        this.paymentMethod = paymentMethod;
+    }
+
+    public String getDocumentRef() {
+        return documentRef;
+    }
+
+    public void setDocumentRef(String documentRef) {
+        this.documentRef = documentRef;
+    }
+
+    public String getPlanLine() {
+        return planLine;
+    }
+
+    public void setPlanLine(String planLine) {
+        this.planLine = planLine;
+    }
+
+    public String getNotes() {
+        return notes;
+    }
+
+    public void setNotes(String notes) {
+        this.notes = notes;
+    }
+
+    public String getStructuredReference() {
+        return structuredReference;
+    }
+
+    public void setStructuredReference(String structuredReference) {
+        this.structuredReference = structuredReference;
+    }
+
+    public String getCounterpartyIban() {
+        return counterpartyIban;
+    }
+
+    public void setCounterpartyIban(String counterpartyIban) {
+        this.counterpartyIban = counterpartyIban;
+    }
+
+    public String getCounterpartyName() {
+        return counterpartyName;
+    }
+
+    public void setCounterpartyName(String counterpartyName) {
+        this.counterpartyName = counterpartyName;
+    }
+
+    public boolean isToClassify() {
+        return toClassify;
+    }
+
+    public void setToClassify(boolean toClassify) {
+        this.toClassify = toClassify;
+    }
+
+    public Person getPerson() {
+        return person;
+    }
+
+    public void setPerson(Person person) {
+        this.person = person;
+    }
+
+    public Integer getFeeSeason() {
+        return feeSeason;
+    }
+
+    public void setFeeSeason(Integer feeSeason) {
+        this.feeSeason = feeSeason;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(Instant createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    public Monitor getCreatedBy() {
+        return createdBy;
+    }
+
+    public void setCreatedBy(Monitor createdBy) {
+        this.createdBy = createdBy;
     }
 }

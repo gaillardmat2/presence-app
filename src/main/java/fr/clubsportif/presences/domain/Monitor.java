@@ -3,8 +3,6 @@ package fr.clubsportif.presences.domain;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -30,8 +28,6 @@ import java.util.stream.Collectors;
  */
 @Entity
 @Table(name = "monitor", uniqueConstraints = @UniqueConstraint(name = "uk_monitor_email", columnNames = "email"))
-@Getter
-@Setter
 public class Monitor {
 
     @Id
@@ -542,5 +538,135 @@ public class Monitor {
     /** Le compte a ete active (lien d'inscription utilise). */
     public boolean isRegistered() {
         return passwordHash != null && !passwordHash.isBlank();
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public List<ClubMembership> getMemberships() {
+        return memberships;
+    }
+
+    public void setMemberships(List<ClubMembership> memberships) {
+        this.memberships = memberships;
+    }
+
+    public Long getActiveClubId() {
+        return activeClubId;
+    }
+
+    public void setActiveClubId(Long activeClubId) {
+        this.activeClubId = activeClubId;
+    }
+
+    public boolean isSysadmin() {
+        return sysadmin;
+    }
+
+    public void setSysadmin(boolean sysadmin) {
+        this.sysadmin = sysadmin;
+    }
+
+    public boolean isBoardMember() {
+        return boardMember;
+    }
+
+    public void setBoardMember(boolean boardMember) {
+        this.boardMember = boardMember;
+    }
+
+    public Person getPerson() {
+        return person;
+    }
+
+    public void setPerson(Person person) {
+        this.person = person;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    public Integer getHourlyRateCents() {
+        return hourlyRateCents;
+    }
+
+    public void setHourlyRateCents(Integer hourlyRateCents) {
+        this.hourlyRateCents = hourlyRateCents;
+    }
+
+    public String getPayoutIban() {
+        return payoutIban;
+    }
+
+    public void setPayoutIban(String payoutIban) {
+        this.payoutIban = payoutIban;
+    }
+
+    public String getPasswordHash() {
+        return passwordHash;
+    }
+
+    public void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    public void setEnabled(boolean enabled) {
+        this.enabled = enabled;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(Instant createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    public Instant getArchivedAt() {
+        return archivedAt;
+    }
+
+    public void setArchivedAt(Instant archivedAt) {
+        this.archivedAt = archivedAt;
+    }
+
+    public Instant getLastLoginAt() {
+        return lastLoginAt;
+    }
+
+    public void setLastLoginAt(Instant lastLoginAt) {
+        this.lastLoginAt = lastLoginAt;
+    }
+
+    public Instant getPhotoUpdatedAt() {
+        return photoUpdatedAt;
+    }
+
+    public void setPhotoUpdatedAt(Instant photoUpdatedAt) {
+        this.photoUpdatedAt = photoUpdatedAt;
+    }
+
+    public Instant getNotificationsSeenAt() {
+        return notificationsSeenAt;
+    }
+
+    public void setNotificationsSeenAt(Instant notificationsSeenAt) {
+        this.notificationsSeenAt = notificationsSeenAt;
     }
 }

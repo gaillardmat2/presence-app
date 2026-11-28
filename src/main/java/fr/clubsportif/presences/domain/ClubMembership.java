@@ -1,8 +1,6 @@
 package fr.clubsportif.presences.domain;
 
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.time.Instant;
 
@@ -26,8 +24,6 @@ import java.time.Instant;
         uniqueConstraints = @UniqueConstraint(
                 name = "uk_membership_monitor_club",
                 columnNames = {"monitor_id", "club_id"}))
-@Getter
-@Setter
 public class ClubMembership {
 
     @Id
@@ -203,5 +199,87 @@ public class ClubMembership {
 
     public Long getClubId() {
         return club == null ? null : club.getId();
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public Monitor getMonitor() {
+        return monitor;
+    }
+
+    public void setMonitor(Monitor monitor) {
+        this.monitor = monitor;
+    }
+
+    public Club getClub() {
+        return club;
+    }
+
+    public void setClub(Club club) {
+        this.club = club;
+    }
+
+    public Role getRole() {
+        return role;
+    }
+
+    public void setRole(Role role) {
+        this.role = role;
+    }
+
+    public TrainingGroup getGroup() {
+        return group;
+    }
+
+    public void setGroup(TrainingGroup group) {
+        this.group = group;
+    }
+
+    public java.util.Set<TrainingGroup> getExtraGroups() {
+        return extraGroups;
+    }
+
+    public void setExtraGroups(java.util.Set<TrainingGroup> extraGroups) {
+        this.extraGroups = extraGroups;
+    }
+
+    public boolean isStatsAllGroups() {
+        return statsAllGroups;
+    }
+
+    public void setStatsAllGroups(boolean statsAllGroups) {
+        this.statsAllGroups = statsAllGroups;
+    }
+
+    public boolean isModuleCours() {
+        return moduleCours;
+    }
+
+    public void setModuleCours(boolean moduleCours) {
+        this.moduleCours = moduleCours;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(Instant createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    public String getTrainingDays() {
+        return trainingDays;
+    }
+
+    public void setTrainingDays(String trainingDays) {
+        this.trainingDays = trainingDays;
     }
 }

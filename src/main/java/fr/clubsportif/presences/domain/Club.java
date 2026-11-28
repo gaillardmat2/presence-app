@@ -2,8 +2,6 @@ package fr.clubsportif.presences.domain;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -15,8 +13,6 @@ import java.util.List;
  */
 @Entity
 @Table(name = "club")
-@Getter
-@Setter
 public class Club {
 
     @Id
@@ -319,5 +315,247 @@ public class Club {
 
     public String getDisplayName() {
         return city == null || city.isBlank() ? name : name + " (" + city + ")";
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public String getCity() {
+        return city;
+    }
+
+    public void setCity(String city) {
+        this.city = city;
+    }
+
+    public String getIban() {
+        return iban;
+    }
+
+    public void setIban(String iban) {
+        this.iban = iban;
+    }
+
+    public String getBankName() {
+        return bankName;
+    }
+
+    public void setBankName(String bankName) {
+        this.bankName = bankName;
+    }
+
+    public String getContactEmail() {
+        return contactEmail;
+    }
+
+    public void setContactEmail(String contactEmail) {
+        this.contactEmail = contactEmail;
+    }
+
+    public String getNumeroEntreprise() {
+        return numeroEntreprise;
+    }
+
+    public void setNumeroEntreprise(String numeroEntreprise) {
+        this.numeroEntreprise = numeroEntreprise;
+    }
+
+    public String getComptesIntitule() {
+        return comptesIntitule;
+    }
+
+    public void setComptesIntitule(String comptesIntitule) {
+        this.comptesIntitule = comptesIntitule;
+    }
+
+    public String getComptesAdresse() {
+        return comptesAdresse;
+    }
+
+    public void setComptesAdresse(String comptesAdresse) {
+        this.comptesAdresse = comptesAdresse;
+    }
+
+    public String getComptesTitre() {
+        return comptesTitre;
+    }
+
+    public void setComptesTitre(String comptesTitre) {
+        this.comptesTitre = comptesTitre;
+    }
+
+    public String getComptesMentionLibre() {
+        return comptesMentionLibre;
+    }
+
+    public void setComptesMentionLibre(String comptesMentionLibre) {
+        this.comptesMentionLibre = comptesMentionLibre;
+    }
+
+    public String getConventionSiege() {
+        return conventionSiege;
+    }
+
+    public void setConventionSiege(String conventionSiege) {
+        this.conventionSiege = conventionSiege;
+    }
+
+    public String getConventionTelephone() {
+        return conventionTelephone;
+    }
+
+    public void setConventionTelephone(String conventionTelephone) {
+        this.conventionTelephone = conventionTelephone;
+    }
+
+    public String getConventionStatut() {
+        return conventionStatut;
+    }
+
+    public void setConventionStatut(String conventionStatut) {
+        this.conventionStatut = conventionStatut;
+    }
+
+    public String getConventionBut() {
+        return conventionBut;
+    }
+
+    public void setConventionBut(String conventionBut) {
+        this.conventionBut = conventionBut;
+    }
+
+    public String getConventionActivite() {
+        return conventionActivite;
+    }
+
+    public void setConventionActivite(String conventionActivite) {
+        this.conventionActivite = conventionActivite;
+    }
+
+    public String getConventionLieu() {
+        return conventionLieu;
+    }
+
+    public void setConventionLieu(String conventionLieu) {
+        this.conventionLieu = conventionLieu;
+    }
+
+    public String getConventionAssureur() {
+        return conventionAssureur;
+    }
+
+    public void setConventionAssureur(String conventionAssureur) {
+        this.conventionAssureur = conventionAssureur;
+    }
+
+    public String getConventionPolice() {
+        return conventionPolice;
+    }
+
+    public void setConventionPolice(String conventionPolice) {
+        this.conventionPolice = conventionPolice;
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
+    }
+
+    public String getTrainingDays() {
+        return trainingDays;
+    }
+
+    public void setTrainingDays(String trainingDays) {
+        this.trainingDays = trainingDays;
+    }
+
+    public String getTrackAName() {
+        return trackAName;
+    }
+
+    public void setTrackAName(String trackAName) {
+        this.trackAName = trackAName;
+    }
+
+    public String getTrackADays() {
+        return trackADays;
+    }
+
+    public void setTrackADays(String trackADays) {
+        this.trackADays = trackADays;
+    }
+
+    public String getTrackBName() {
+        return trackBName;
+    }
+
+    public void setTrackBName(String trackBName) {
+        this.trackBName = trackBName;
+    }
+
+    public String getTrackBDays() {
+        return trackBDays;
+    }
+
+    public void setTrackBDays(String trackBDays) {
+        this.trackBDays = trackBDays;
+    }
+
+    public String getBlackBeltDays() {
+        return blackBeltDays;
+    }
+
+    public void setBlackBeltDays(String blackBeltDays) {
+        this.blackBeltDays = blackBeltDays;
+    }
+
+    public Integer getAbsenceThresholdWeeks() {
+        return absenceThresholdWeeks;
+    }
+
+    public void setAbsenceThresholdWeeks(Integer absenceThresholdWeeks) {
+        this.absenceThresholdWeeks = absenceThresholdWeeks;
+    }
+
+    public String getMutuelles() {
+        return mutuelles;
+    }
+
+    public void setMutuelles(String mutuelles) {
+        this.mutuelles = mutuelles;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(Instant createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    public List<TrainingGroup> getGroups() {
+        return groups;
+    }
+
+    public void setGroups(List<TrainingGroup> groups) {
+        this.groups = groups;
     }
 }

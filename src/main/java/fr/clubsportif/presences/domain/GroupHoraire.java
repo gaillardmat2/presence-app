@@ -12,8 +12,6 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.time.DayOfWeek;
 import java.time.LocalTime;
@@ -37,8 +35,6 @@ import java.time.LocalTime;
 @Table(name = "training_group_horaire",
         uniqueConstraints = @UniqueConstraint(name = "uk_group_horaire_jour",
                 columnNames = {"group_id", "day_of_week"}))
-@Getter
-@Setter
 public class GroupHoraire {
 
     @Id
@@ -62,5 +58,47 @@ public class GroupHoraire {
     /** Vraie quand la ligne ne dit rien : elle n'a alors pas lieu d'exister. */
     public boolean estVide() {
         return debut == null && fin == null;
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public TrainingGroup getGroup() {
+        return group;
+    }
+
+    public void setGroup(TrainingGroup group) {
+        this.group = group;
+    }
+
+    public DayOfWeek getJour() {
+        return jour;
+    }
+
+    public void setJour(DayOfWeek jour) {
+        this.jour = jour;
+    }
+
+    public LocalTime getDebut() {
+        return debut;
+    }
+
+    public void setDebut(LocalTime debut) {
+        this.debut = debut;
+    }
+
+    public LocalTime getFin() {
+        return fin;
+    }
+
+    public void setFin(LocalTime fin) {
+        this.fin = fin;
     }
 }

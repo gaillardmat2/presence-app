@@ -1,8 +1,6 @@
 package fr.clubsportif.presences.domain;
 
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.time.Instant;
 
@@ -26,8 +24,6 @@ import java.time.Instant;
  */
 @Entity
 @Table(name = "cash_document")
-@Getter
-@Setter
 public class CashDocument {
 
     @Id
@@ -76,5 +72,71 @@ public class CashDocument {
         }
         long dixiemes = (sizeBytes * 10) / (1024 * 1024);
         return (dixiemes / 10) + "," + (dixiemes % 10) + " Mo";
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public CashEntry getEntry() {
+        return entry;
+    }
+
+    public void setEntry(CashEntry entry) {
+        this.entry = entry;
+    }
+
+    public String getFileName() {
+        return fileName;
+    }
+
+    public void setFileName(String fileName) {
+        this.fileName = fileName;
+    }
+
+    public String getContentType() {
+        return contentType;
+    }
+
+    public void setContentType(String contentType) {
+        this.contentType = contentType;
+    }
+
+    public long getSizeBytes() {
+        return sizeBytes;
+    }
+
+    public void setSizeBytes(long sizeBytes) {
+        this.sizeBytes = sizeBytes;
+    }
+
+    public byte[] getContent() {
+        return content;
+    }
+
+    public void setContent(byte[] content) {
+        this.content = content;
+    }
+
+    public Instant getUploadedAt() {
+        return uploadedAt;
+    }
+
+    public void setUploadedAt(Instant uploadedAt) {
+        this.uploadedAt = uploadedAt;
+    }
+
+    public Monitor getUploadedBy() {
+        return uploadedBy;
+    }
+
+    public void setUploadedBy(Monitor uploadedBy) {
+        this.uploadedBy = uploadedBy;
     }
 }

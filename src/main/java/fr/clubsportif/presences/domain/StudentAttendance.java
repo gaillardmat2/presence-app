@@ -1,8 +1,6 @@
 package fr.clubsportif.presences.domain;
 
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.time.Instant;
 
@@ -12,8 +10,6 @@ import java.time.Instant;
         name = "student_attendance",
         uniqueConstraints = @UniqueConstraint(name = "uk_attendance_session_student", columnNames = {"session_id", "student_id"})
 )
-@Getter
-@Setter
 public class StudentAttendance {
 
     @Id
@@ -41,4 +37,62 @@ public class StudentAttendance {
 
     @Column(name = "recorded_at", nullable = false)
     private Instant recordedAt = Instant.now();
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public TrainingSession getSession() {
+        return session;
+    }
+
+    public void setSession(TrainingSession session) {
+        this.session = session;
+    }
+
+    public Student getStudent() {
+        return student;
+    }
+
+    public void setStudent(Student student) {
+        this.student = student;
+    }
+
+    public AttendanceStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(AttendanceStatus status) {
+        this.status = status;
+    }
+
+    public String getComment() {
+        return comment;
+    }
+
+    public void setComment(String comment) {
+        this.comment = comment;
+    }
+
+    public Monitor getRecordedBy() {
+        return recordedBy;
+    }
+
+    public void setRecordedBy(Monitor recordedBy) {
+        this.recordedBy = recordedBy;
+    }
+
+    public Instant getRecordedAt() {
+        return recordedAt;
+    }
+
+    public void setRecordedAt(Instant recordedAt) {
+        this.recordedAt = recordedAt;
+    }
 }

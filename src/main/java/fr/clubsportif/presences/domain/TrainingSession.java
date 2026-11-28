@@ -1,8 +1,6 @@
 package fr.clubsportif.presences.domain;
 
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -16,8 +14,6 @@ import java.time.LocalDate;
         name = "training_session",
         uniqueConstraints = @UniqueConstraint(name = "uk_session_group_date", columnNames = {"group_id", "session_date"})
 )
-@Getter
-@Setter
 public class TrainingSession {
 
     @Id
@@ -47,5 +43,63 @@ public class TrainingSession {
 
     public boolean isValidated() {
         return status == SessionStatus.VALIDATED;
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public TrainingGroup getGroup() {
+        return group;
+    }
+
+    public void setGroup(TrainingGroup group) {
+        this.group = group;
+    }
+
+    public LocalDate getDate() {
+        return date;
+    }
+
+    public void setDate(LocalDate date) {
+        this.date = date;
+    }
+
+    public SessionStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(SessionStatus status) {
+        this.status = status;
+    }
+
+    public Instant getValidatedAt() {
+        return validatedAt;
+    }
+
+    public void setValidatedAt(Instant validatedAt) {
+        this.validatedAt = validatedAt;
+    }
+
+    public Monitor getValidatedBy() {
+        return validatedBy;
+    }
+
+    public void setValidatedBy(Monitor validatedBy) {
+        this.validatedBy = validatedBy;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(Instant createdAt) {
+        this.createdAt = createdAt;
     }
 }

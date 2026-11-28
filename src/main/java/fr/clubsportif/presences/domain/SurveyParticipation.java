@@ -1,8 +1,6 @@
 package fr.clubsportif.presences.domain;
 
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.io.Serializable;
 import java.time.Instant;
@@ -27,8 +25,6 @@ import java.util.Objects;
  */
 @Entity
 @Table(name = "survey_participation")
-@Getter
-@Setter
 public class SurveyParticipation {
 
     @EmbeddedId
@@ -47,8 +43,6 @@ public class SurveyParticipation {
 
     /** La cle : un sondage, une personne. */
     @Embeddable
-    @Getter
-    @Setter
     public static class Id implements Serializable {
 
         @Column(name = "survey_id", nullable = false)
@@ -80,5 +74,41 @@ public class SurveyParticipation {
         public int hashCode() {
             return Objects.hash(surveyId, monitorId);
         }
+
+        // ----------------------------------------------------------- accesseurs
+
+        public Long getSurveyId() {
+            return surveyId;
+        }
+
+        public void setSurveyId(Long surveyId) {
+            this.surveyId = surveyId;
+        }
+
+        public Long getMonitorId() {
+            return monitorId;
+        }
+
+        public void setMonitorId(Long monitorId) {
+            this.monitorId = monitorId;
+        }
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Id getId() {
+        return id;
+    }
+
+    public void setId(Id id) {
+        this.id = id;
+    }
+
+    public Instant getParticipatedAt() {
+        return participatedAt;
+    }
+
+    public void setParticipatedAt(Instant participatedAt) {
+        this.participatedAt = participatedAt;
     }
 }

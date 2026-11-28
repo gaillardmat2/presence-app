@@ -13,8 +13,6 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -49,8 +47,6 @@ import java.util.Map;
 @Table(name = "cours_seance",
         uniqueConstraints = @UniqueConstraint(name = "uk_cours_seance_group_date",
                 columnNames = {"group_id", "seance_date"}))
-@Getter
-@Setter
 public class CoursSeance {
 
     @Id
@@ -164,5 +160,87 @@ public class CoursSeance {
         public String getLibelle() {
             return niveau == null ? "" : niveau.getLabel();
         }
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public TrainingGroup getGroup() {
+        return group;
+    }
+
+    public void setGroup(TrainingGroup group) {
+        this.group = group;
+    }
+
+    public LocalDate getDate() {
+        return date;
+    }
+
+    public void setDate(LocalDate date) {
+        this.date = date;
+    }
+
+    public CoursAttaque getAttaque() {
+        return attaque;
+    }
+
+    public void setAttaque(CoursAttaque attaque) {
+        this.attaque = attaque;
+    }
+
+    public Instant getGeneratedAt() {
+        return generatedAt;
+    }
+
+    public void setGeneratedAt(Instant generatedAt) {
+        this.generatedAt = generatedAt;
+    }
+
+    public String getCommentaire() {
+        return commentaire;
+    }
+
+    public void setCommentaire(String commentaire) {
+        this.commentaire = commentaire;
+    }
+
+    public Instant getCommentaireAt() {
+        return commentaireAt;
+    }
+
+    public void setCommentaireAt(Instant commentaireAt) {
+        this.commentaireAt = commentaireAt;
+    }
+
+    public Monitor getCommentaireBy() {
+        return commentaireBy;
+    }
+
+    public void setCommentaireBy(Monitor commentaireBy) {
+        this.commentaireBy = commentaireBy;
+    }
+
+    public String getConsigne() {
+        return consigne;
+    }
+
+    public void setConsigne(String consigne) {
+        this.consigne = consigne;
+    }
+
+    public List<CoursLigne> getLignes() {
+        return lignes;
+    }
+
+    public void setLignes(List<CoursLigne> lignes) {
+        this.lignes = lignes;
     }
 }

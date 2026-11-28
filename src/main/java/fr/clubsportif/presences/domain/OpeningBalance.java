@@ -1,8 +1,6 @@
 package fr.clubsportif.presences.domain;
 
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.time.Instant;
 
@@ -25,8 +23,6 @@ import java.time.Instant;
 @Table(name = "opening_balance",
         uniqueConstraints = @UniqueConstraint(name = "uk_ouverture_annee",
                 columnNames = {"club_id", "year"}))
-@Getter
-@Setter
 public class OpeningBalance {
 
     @Id
@@ -77,5 +73,71 @@ public class OpeningBalance {
     @Transient
     public String getTotalLabel() {
         return Montants.format(getTotalCents());
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public Club getClub() {
+        return club;
+    }
+
+    public void setClub(Club club) {
+        this.club = club;
+    }
+
+    public int getYear() {
+        return year;
+    }
+
+    public void setYear(int year) {
+        this.year = year;
+    }
+
+    public long getBankCents() {
+        return bankCents;
+    }
+
+    public void setBankCents(long bankCents) {
+        this.bankCents = bankCents;
+    }
+
+    public long getCashCents() {
+        return cashCents;
+    }
+
+    public void setCashCents(long cashCents) {
+        this.cashCents = cashCents;
+    }
+
+    public String getNote() {
+        return note;
+    }
+
+    public void setNote(String note) {
+        this.note = note;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(Instant createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    public Monitor getCreatedBy() {
+        return createdBy;
+    }
+
+    public void setCreatedBy(Monitor createdBy) {
+        this.createdBy = createdBy;
     }
 }

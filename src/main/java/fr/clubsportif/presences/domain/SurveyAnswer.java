@@ -1,8 +1,6 @@
 package fr.clubsportif.presences.domain;
 
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.util.List;
 
@@ -16,8 +14,6 @@ import java.util.List;
  */
 @Entity
 @Table(name = "survey_answer")
-@Getter
-@Setter
 public class SurveyAnswer {
 
     @Id
@@ -45,5 +41,39 @@ public class SurveyAnswer {
     @Transient
     public String getValeurPlate() {
         return value == null ? "" : value.replace("\n", " ; ");
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public SurveyResponse getResponse() {
+        return response;
+    }
+
+    public void setResponse(SurveyResponse response) {
+        this.response = response;
+    }
+
+    public SurveyQuestion getQuestion() {
+        return question;
+    }
+
+    public void setQuestion(SurveyQuestion question) {
+        this.question = question;
+    }
+
+    public String getValue() {
+        return value;
+    }
+
+    public void setValue(String value) {
+        this.value = value;
     }
 }

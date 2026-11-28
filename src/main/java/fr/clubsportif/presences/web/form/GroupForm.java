@@ -3,14 +3,10 @@ package fr.clubsportif.presences.web.form;
 import fr.clubsportif.presences.domain.TrainingGroup;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import lombok.Getter;
-import lombok.Setter;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalTime;
 
-@Getter
-@Setter
 public class GroupForm {
 
     private Long id;
@@ -139,5 +135,79 @@ public class GroupForm {
             }
         }
         return form;
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public Long getClubId() {
+        return clubId;
+    }
+
+    public void setClubId(Long clubId) {
+        this.clubId = clubId;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public String getLocation() {
+        return location;
+    }
+
+    public void setLocation(String location) {
+        this.location = location;
+    }
+
+    public LocalTime getStartTime() {
+        return startTime;
+    }
+
+    public void setStartTime(LocalTime startTime) {
+        this.startTime = startTime;
+    }
+
+    public LocalTime getEndTime() {
+        return endTime;
+    }
+
+    public void setEndTime(LocalTime endTime) {
+        this.endTime = endTime;
+    }
+
+    public Long getResponsibleMonitorId() {
+        return responsibleMonitorId;
+    }
+
+    public void setResponsibleMonitorId(Long responsibleMonitorId) {
+        this.responsibleMonitorId = responsibleMonitorId;
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
+    }
+
+    public java.util.List<String> getDays() {
+        return days;
+    }
+
+    public void setDays(java.util.List<String> days) {
+        this.days = days;
     }
 }

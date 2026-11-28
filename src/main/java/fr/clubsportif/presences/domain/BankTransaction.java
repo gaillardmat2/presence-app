@@ -1,8 +1,6 @@
 package fr.clubsportif.presences.domain;
 
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -19,8 +17,6 @@ import java.time.LocalDate;
  */
 @Entity
 @Table(name = "bank_transaction")
-@Getter
-@Setter
 public class BankTransaction {
 
     @Id
@@ -99,5 +95,127 @@ public class BankTransaction {
 
     public boolean isMatched() {
         return matchedEntry != null;
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public Club getClub() {
+        return club;
+    }
+
+    public void setClub(Club club) {
+        this.club = club;
+    }
+
+    public BankStatement getStatement() {
+        return statement;
+    }
+
+    public void setStatement(BankStatement statement) {
+        this.statement = statement;
+    }
+
+    public LocalDate getValueDate() {
+        return valueDate;
+    }
+
+    public void setValueDate(LocalDate valueDate) {
+        this.valueDate = valueDate;
+    }
+
+    public long getAmountCents() {
+        return amountCents;
+    }
+
+    public void setAmountCents(long amountCents) {
+        this.amountCents = amountCents;
+    }
+
+    public String getCounterpartyName() {
+        return counterpartyName;
+    }
+
+    public void setCounterpartyName(String counterpartyName) {
+        this.counterpartyName = counterpartyName;
+    }
+
+    public String getCounterpartyIban() {
+        return counterpartyIban;
+    }
+
+    public void setCounterpartyIban(String counterpartyIban) {
+        this.counterpartyIban = counterpartyIban;
+    }
+
+    public String getCommunication() {
+        return communication;
+    }
+
+    public void setCommunication(String communication) {
+        this.communication = communication;
+    }
+
+    public String getDetails() {
+        return details;
+    }
+
+    public void setDetails(String details) {
+        this.details = details;
+    }
+
+    public String getStructuredReference() {
+        return structuredReference;
+    }
+
+    public void setStructuredReference(String structuredReference) {
+        this.structuredReference = structuredReference;
+    }
+
+    public String getDocumentRef() {
+        return documentRef;
+    }
+
+    public void setDocumentRef(String documentRef) {
+        this.documentRef = documentRef;
+    }
+
+    public String getExternalRef() {
+        return externalRef;
+    }
+
+    public void setExternalRef(String externalRef) {
+        this.externalRef = externalRef;
+    }
+
+    public CashEntry getMatchedEntry() {
+        return matchedEntry;
+    }
+
+    public void setMatchedEntry(CashEntry matchedEntry) {
+        this.matchedEntry = matchedEntry;
+    }
+
+    public Instant getMatchedAt() {
+        return matchedAt;
+    }
+
+    public void setMatchedAt(Instant matchedAt) {
+        this.matchedAt = matchedAt;
+    }
+
+    public Monitor getMatchedBy() {
+        return matchedBy;
+    }
+
+    public void setMatchedBy(Monitor matchedBy) {
+        this.matchedBy = matchedBy;
     }
 }

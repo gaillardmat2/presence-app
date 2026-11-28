@@ -1,8 +1,6 @@
 package fr.clubsportif.presences.domain;
 
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.time.Instant;
 
@@ -16,8 +14,6 @@ import java.time.Instant;
         name = "monitor_attendance",
         uniqueConstraints = @UniqueConstraint(name = "uk_monitor_attendance", columnNames = {"session_id", "monitor_id"})
 )
-@Getter
-@Setter
 public class MonitorAttendance {
 
     @Id
@@ -87,5 +83,95 @@ public class MonitorAttendance {
     /** « 1 h 30 », pour l'affichage. Vide si rien n'est encode. */
     public String getDurationLabel() {
         return Durees.label(minutes);
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public TrainingSession getSession() {
+        return session;
+    }
+
+    public void setSession(TrainingSession session) {
+        this.session = session;
+    }
+
+    public Monitor getMonitor() {
+        return monitor;
+    }
+
+    public void setMonitor(Monitor monitor) {
+        this.monitor = monitor;
+    }
+
+    public MonitorPresence getStatus() {
+        return status;
+    }
+
+    public void setStatus(MonitorPresence status) {
+        this.status = status;
+    }
+
+    public String getReason() {
+        return reason;
+    }
+
+    public void setReason(String reason) {
+        this.reason = reason;
+    }
+
+    public boolean isDeclaredInAdvance() {
+        return declaredInAdvance;
+    }
+
+    public void setDeclaredInAdvance(boolean declaredInAdvance) {
+        this.declaredInAdvance = declaredInAdvance;
+    }
+
+    public Monitor getRecordedBy() {
+        return recordedBy;
+    }
+
+    public void setRecordedBy(Monitor recordedBy) {
+        this.recordedBy = recordedBy;
+    }
+
+    public Instant getRecordedAt() {
+        return recordedAt;
+    }
+
+    public void setRecordedAt(Instant recordedAt) {
+        this.recordedAt = recordedAt;
+    }
+
+    public Integer getMinutes() {
+        return minutes;
+    }
+
+    public void setMinutes(Integer minutes) {
+        this.minutes = minutes;
+    }
+
+    public Monitor getMinutesCorrectedBy() {
+        return minutesCorrectedBy;
+    }
+
+    public void setMinutesCorrectedBy(Monitor minutesCorrectedBy) {
+        this.minutesCorrectedBy = minutesCorrectedBy;
+    }
+
+    public Instant getMinutesCorrectedAt() {
+        return minutesCorrectedAt;
+    }
+
+    public void setMinutesCorrectedAt(Instant minutesCorrectedAt) {
+        this.minutesCorrectedAt = minutesCorrectedAt;
     }
 }

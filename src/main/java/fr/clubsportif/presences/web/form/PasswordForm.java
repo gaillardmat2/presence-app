@@ -2,12 +2,8 @@ package fr.clubsportif.presences.web.form;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
-import lombok.Getter;
-import lombok.Setter;
 
 /** Choix ou reinitialisation d'un mot de passe. */
-@Getter
-@Setter
 public class PasswordForm {
 
     @NotBlank(message = "Le mot de passe est obligatoire")
@@ -19,5 +15,23 @@ public class PasswordForm {
 
     public boolean matches() {
         return password != null && password.equals(confirmation);
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public String getPassword() {
+        return password;
+    }
+
+    public void setPassword(String password) {
+        this.password = password;
+    }
+
+    public String getConfirmation() {
+        return confirmation;
+    }
+
+    public void setConfirmation(String confirmation) {
+        this.confirmation = confirmation;
     }
 }

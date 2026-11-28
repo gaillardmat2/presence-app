@@ -7,11 +7,7 @@ import fr.clubsportif.presences.domain.Role;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import lombok.Getter;
-import lombok.Setter;
 
-@Getter
-@Setter
 public class MonitorForm {
 
     private Long id;
@@ -145,5 +141,151 @@ public class MonitorForm {
                     membership.getDays().stream().map(Enum::name).toList()));
         }
         return form;
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public Long getClubId() {
+        return clubId;
+    }
+
+    public void setClubId(Long clubId) {
+        this.clubId = clubId;
+    }
+
+    public Long getGroupId() {
+        return groupId;
+    }
+
+    public void setGroupId(Long groupId) {
+        this.groupId = groupId;
+    }
+
+    public String getFirstName() {
+        return firstName;
+    }
+
+    public void setFirstName(String firstName) {
+        this.firstName = firstName;
+    }
+
+    public String getLastName() {
+        return lastName;
+    }
+
+    public void setLastName(String lastName) {
+        this.lastName = lastName;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public void setPhone(String phone) {
+        this.phone = phone;
+    }
+
+    public String getAddress() {
+        return address;
+    }
+
+    public void setAddress(String address) {
+        this.address = address;
+    }
+
+    public String getHourlyRate() {
+        return hourlyRate;
+    }
+
+    public void setHourlyRate(String hourlyRate) {
+        this.hourlyRate = hourlyRate;
+    }
+
+    public String getPayoutIban() {
+        return payoutIban;
+    }
+
+    public void setPayoutIban(String payoutIban) {
+        this.payoutIban = payoutIban;
+    }
+
+    public Role getRole() {
+        return role;
+    }
+
+    public void setRole(Role role) {
+        this.role = role;
+    }
+
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    public void setEnabled(boolean enabled) {
+        this.enabled = enabled;
+    }
+
+    public boolean isStatsAllGroups() {
+        return statsAllGroups;
+    }
+
+    public void setStatsAllGroups(boolean statsAllGroups) {
+        this.statsAllGroups = statsAllGroups;
+    }
+
+    public boolean isModuleCours() {
+        return moduleCours;
+    }
+
+    public void setModuleCours(boolean moduleCours) {
+        this.moduleCours = moduleCours;
+    }
+
+    public boolean isSendInvitation() {
+        return sendInvitation;
+    }
+
+    public void setSendInvitation(boolean sendInvitation) {
+        this.sendInvitation = sendInvitation;
+    }
+
+    public String getBeltCategory() {
+        return beltCategory;
+    }
+
+    public void setBeltCategory(String beltCategory) {
+        this.beltCategory = beltCategory;
+    }
+
+    public String getBelt() {
+        return belt;
+    }
+
+    public void setBelt(String belt) {
+        this.belt = belt;
+    }
+
+    public java.util.List<String> getDays() {
+        return days;
+    }
+
+    public void setDays(java.util.List<String> days) {
+        this.days = days;
     }
 }

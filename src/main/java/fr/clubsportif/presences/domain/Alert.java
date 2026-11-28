@@ -1,8 +1,6 @@
 package fr.clubsportif.presences.domain;
 
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -13,8 +11,6 @@ import java.time.LocalDate;
  */
 @Entity
 @Table(name = "alert")
-@Getter
-@Setter
 public class Alert {
 
     @Id
@@ -84,5 +80,127 @@ public class Alert {
 
     public boolean isPopupPending() {
         return popupDismissedAt == null && resolvedAt == null;
+    }
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public Club getClub() {
+        return club;
+    }
+
+    public void setClub(Club club) {
+        this.club = club;
+    }
+
+    public AlertType getType() {
+        return type;
+    }
+
+    public void setType(AlertType type) {
+        this.type = type;
+    }
+
+    public Monitor getTargetMonitor() {
+        return targetMonitor;
+    }
+
+    public void setTargetMonitor(Monitor targetMonitor) {
+        this.targetMonitor = targetMonitor;
+    }
+
+    public TrainingGroup getGroup() {
+        return group;
+    }
+
+    public void setGroup(TrainingGroup group) {
+        this.group = group;
+    }
+
+    public Student getStudent() {
+        return student;
+    }
+
+    public void setStudent(Student student) {
+        this.student = student;
+    }
+
+    public Monitor getMonitor() {
+        return monitor;
+    }
+
+    public void setMonitor(Monitor monitor) {
+        this.monitor = monitor;
+    }
+
+    public String getMessage() {
+        return message;
+    }
+
+    public void setMessage(String message) {
+        this.message = message;
+    }
+
+    public Integer getAbsenceCount() {
+        return absenceCount;
+    }
+
+    public void setAbsenceCount(Integer absenceCount) {
+        this.absenceCount = absenceCount;
+    }
+
+    public LocalDate getTriggerDate() {
+        return triggerDate;
+    }
+
+    public void setTriggerDate(LocalDate triggerDate) {
+        this.triggerDate = triggerDate;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(Instant createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    public Instant getPopupDismissedAt() {
+        return popupDismissedAt;
+    }
+
+    public void setPopupDismissedAt(Instant popupDismissedAt) {
+        this.popupDismissedAt = popupDismissedAt;
+    }
+
+    public Instant getReadAt() {
+        return readAt;
+    }
+
+    public void setReadAt(Instant readAt) {
+        this.readAt = readAt;
+    }
+
+    public Instant getResolvedAt() {
+        return resolvedAt;
+    }
+
+    public void setResolvedAt(Instant resolvedAt) {
+        this.resolvedAt = resolvedAt;
+    }
+
+    public Instant getEmailSentAt() {
+        return emailSentAt;
+    }
+
+    public void setEmailSentAt(Instant emailSentAt) {
+        this.emailSentAt = emailSentAt;
     }
 }

@@ -1,8 +1,6 @@
 package fr.clubsportif.presences.domain;
 
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.time.Instant;
 
@@ -19,8 +17,6 @@ import java.time.Instant;
  */
 @Entity
 @Table(name = "cotisation_payee")
-@Getter
-@Setter
 public class CotisationPayee {
 
     @Id
@@ -57,4 +53,62 @@ public class CotisationPayee {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "marked_by_id")
     private Monitor markedBy;
+
+    // ----------------------------------------------------------- accesseurs
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public Student getStudent() {
+        return student;
+    }
+
+    public void setStudent(Student student) {
+        this.student = student;
+    }
+
+    public Person getPerson() {
+        return person;
+    }
+
+    public void setPerson(Person person) {
+        this.person = person;
+    }
+
+    public Club getClub() {
+        return club;
+    }
+
+    public void setClub(Club club) {
+        this.club = club;
+    }
+
+    public int getSeason() {
+        return season;
+    }
+
+    public void setSeason(int season) {
+        this.season = season;
+    }
+
+    public Instant getMarkedAt() {
+        return markedAt;
+    }
+
+    public void setMarkedAt(Instant markedAt) {
+        this.markedAt = markedAt;
+    }
+
+    public Monitor getMarkedBy() {
+        return markedBy;
+    }
+
+    public void setMarkedBy(Monitor markedBy) {
+        this.markedBy = markedBy;
+    }
 }
