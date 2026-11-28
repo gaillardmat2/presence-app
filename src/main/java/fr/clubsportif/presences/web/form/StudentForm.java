@@ -1,5 +1,6 @@
 package fr.clubsportif.presences.web.form;
 
+import fr.clubsportif.presences.domain.TrainingDays;
 import fr.clubsportif.presences.domain.Student;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -59,20 +60,9 @@ public class StudentForm {
      */
     private java.util.List<String> days = new java.util.ArrayList<>();
 
+    /** Les cases cochees, en jours. La conversion est ecrite dans TrainingDays. */
     public java.util.Set<java.time.DayOfWeek> daysAsSet() {
-        java.util.Set<java.time.DayOfWeek> jours = new java.util.LinkedHashSet<>();
-        for (String nom : days) {
-            for (java.time.DayOfWeek jour : fr.clubsportif.presences.domain.TrainingDays.ALLOWED) {
-                if (jour.name().equals(nom)) {
-                    jours.add(jour);
-                }
-            }
-        }
-        return jours;
-    }
-
-    public boolean hasDay(String nom) {
-        return days.contains(nom);
+        return TrainingDays.depuisCases(days);
     }
 
 
@@ -90,8 +80,7 @@ public class StudentForm {
         form.setGuardianEmail(student.getGuardianEmail());
         form.setNotes(student.getNotes());
         form.setActive(student.isActive());
-        form.setDays(new java.util.ArrayList<>(
-                student.getDays().stream().map(Enum::name).toList()));
+        form.setDays(TrainingDays.enCases(student.getDays()));
         return form;
     }
 

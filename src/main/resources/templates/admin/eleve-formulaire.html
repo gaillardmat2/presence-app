@@ -48,33 +48,7 @@
                   « Enregistrer ».
                 -->
                 <div class="form-grid" th:if="${student == null}">
-                    <div class="field">
-                        <label for="beltCategory">Cursus</label>
-                        <select id="beltCategory" th:field="*{beltCategory}" data-grade="categorie">
-                            <option value="">Non renseigné</option>
-                            <option th:each="c : ${beltCategories}" th:value="${c.name()}"
-                                    th:text="${c.label}">Cursus</option>
-                        </select>
-                        <span class="hint">
-                            Enfant ou adulte : ce n'est pas un âge, c'est la progression suivie.
-                            Laissé sur « non renseigné », les deux listes sont proposées.
-                        </span>
-                    </div>
-                    <div class="field">
-                        <label for="belt">Ceinture à l'inscription</label>
-                        <select id="belt" th:field="*{belt}" data-grade="ceinture">
-                            <option value="">Aucune</option>
-                            <optgroup label="Enfant" data-grade-groupe="ENFANT">
-                                <option th:each="b : ${beltsEnfant}" th:value="${b.name()}"
-                                        th:text="${b.label}">Ceinture</option>
-                            </optgroup>
-                            <optgroup label="Adulte" data-grade-groupe="ADULTE">
-                                <option th:each="b : ${beltsAdulte}" th:value="${b.name()}"
-                                        th:text="${b.label}">Ceinture</option>
-                            </optgroup>
-                        </select>
-                        <span class="hint" data-grade="rappel"></span>
-                    </div>
+                    <th:block th:replace="~{fragments/champs :: grade(*{beltCategory}, *{belt}, 'Ceinture à l’inscription')}"></th:block>
                 </div>
             </div>
         </div>

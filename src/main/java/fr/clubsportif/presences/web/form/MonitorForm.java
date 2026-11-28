@@ -1,5 +1,6 @@
 package fr.clubsportif.presences.web.form;
 
+import fr.clubsportif.presences.domain.TrainingDays;
 import fr.clubsportif.presences.domain.Club;
 import fr.clubsportif.presences.domain.ClubMembership;
 import fr.clubsportif.presences.domain.Monitor;
@@ -91,20 +92,9 @@ public class MonitorForm {
      */
     private java.util.List<String> days = new java.util.ArrayList<>();
 
+    /** Les cases cochees, en jours. La conversion est ecrite dans TrainingDays. */
     public java.util.Set<java.time.DayOfWeek> daysAsSet() {
-        java.util.Set<java.time.DayOfWeek> jours = new java.util.LinkedHashSet<>();
-        for (String nom : days) {
-            for (java.time.DayOfWeek jour : fr.clubsportif.presences.domain.TrainingDays.ALLOWED) {
-                if (jour.name().equals(nom)) {
-                    jours.add(jour);
-                }
-            }
-        }
-        return jours;
-    }
-
-    public boolean hasDay(String nom) {
-        return days.contains(nom);
+        return TrainingDays.depuisCases(days);
     }
 
 
@@ -137,8 +127,7 @@ public class MonitorForm {
         // Les jours ou cette personne encadre dans ce club-ci. L'appartenance
         // est deja chargee plus haut : la relire serait une requete de plus.
         if (membership != null) {
-            form.setDays(new java.util.ArrayList<>(
-                    membership.getDays().stream().map(Enum::name).toList()));
+            form.setDays(TrainingDays.enCases(membership.getDays()));
         }
         return form;
     }

@@ -1,6 +1,8 @@
 package fr.clubsportif.presences.domain;
 
 import java.time.DayOfWeek;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -75,6 +77,44 @@ public final class TrainingDays {
             texte.append(jour.name());
         }
         return texte.toString();
+    }
+
+    /**
+     * Les cases cochees d'un formulaire en jours.
+     *
+     * <p>Un groupe de cases a cocher renvoie des noms : « MONDAY », « SATURDAY ».
+     * Cette methode les transforme en jours, et ignore tout nom inconnu plutot
+     * que de faire echouer l'enregistrement. Utilisee par toutes les fiches qui
+     * proposent des jours : club, groupe, moniteur, eleve.</p>
+     */
+    public static Set<DayOfWeek> depuisCases(List<String> noms) {
+        Set<DayOfWeek> jours = new LinkedHashSet<>();
+        if (noms == null) {
+            return jours;
+        }
+        for (String nom : noms) {
+            for (DayOfWeek jour : ALLOWED) {
+                if (jour.name().equals(nom)) {
+                    jours.add(jour);
+                }
+            }
+        }
+        return jours;
+    }
+
+    /**
+     * L'inverse de {@link #depuisCases} : les jours en noms de cases, pour
+     * pre-cocher un formulaire qu'on rouvre.
+     */
+    public static List<String> enCases(Collection<DayOfWeek> jours) {
+        List<String> noms = new ArrayList<>();
+        if (jours == null) {
+            return noms;
+        }
+        for (DayOfWeek jour : jours) {
+            noms.add(jour.name());
+        }
+        return noms;
     }
 
     /** Toujours du lundi au dimanche : deux fiches se comparent a l'oeil. */

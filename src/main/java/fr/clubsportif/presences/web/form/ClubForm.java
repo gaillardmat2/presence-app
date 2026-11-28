@@ -1,6 +1,7 @@
 package fr.clubsportif.presences.web.form;
 
 import fr.clubsportif.presences.domain.Club;
+import fr.clubsportif.presences.domain.TrainingDays;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -54,7 +55,7 @@ public class ClubForm {
     private java.util.List<String> blackBeltDays = new java.util.ArrayList<>();
 
     public java.util.Set<java.time.DayOfWeek> blackBeltAsSet() {
-        return enJours(blackBeltDays);
+        return TrainingDays.depuisCases(blackBeltDays);
     }
 
     /**
@@ -69,35 +70,19 @@ public class ClubForm {
      * expression passe sans probleme dans un {@code th:text} ordinaire.</p>
      */
     public java.util.List<java.time.DayOfWeek> getAllDays() {
-        return fr.clubsportif.presences.domain.TrainingDays.ALLOWED;
+        return TrainingDays.ALLOWED;
     }
 
     public java.util.Set<java.time.DayOfWeek> daysAsSet() {
-        return enJours(days);
+        return TrainingDays.depuisCases(days);
     }
 
     public java.util.Set<java.time.DayOfWeek> trackAAsSet() {
-        return enJours(trackADays);
+        return TrainingDays.depuisCases(trackADays);
     }
 
     public java.util.Set<java.time.DayOfWeek> trackBAsSet() {
-        return enJours(trackBDays);
-    }
-
-    private java.util.Set<java.time.DayOfWeek> enJours(java.util.List<String> noms) {
-        java.util.Set<java.time.DayOfWeek> jours = new java.util.LinkedHashSet<>();
-        for (String nom : noms) {
-            for (java.time.DayOfWeek jour : fr.clubsportif.presences.domain.TrainingDays.ALLOWED) {
-                if (jour.name().equals(nom)) {
-                    jours.add(jour);
-                }
-            }
-        }
-        return jours;
-    }
-
-    private static java.util.List<String> nomsDe(java.util.Set<java.time.DayOfWeek> jours) {
-        return new java.util.ArrayList<>(jours.stream().map(Enum::name).toList());
+        return TrainingDays.depuisCases(trackBDays);
     }
 
     public static ClubForm of(Club club) {
@@ -112,12 +97,12 @@ public class ClubForm {
         form.setMutuelles(club.getMutuelles());
         form.setAbsenceThresholdWeeks(club.getAbsenceThresholdWeeks());
         form.setActive(club.isActive());
-        form.setDays(nomsDe(club.getDays()));
+        form.setDays(TrainingDays.enCases(club.getDays()));
         form.setTrackAName(club.getTrackAName());
-        form.setTrackADays(nomsDe(club.getTrackADaysSet()));
+        form.setTrackADays(TrainingDays.enCases(club.getTrackADaysSet()));
         form.setTrackBName(club.getTrackBName());
-        form.setTrackBDays(nomsDe(club.getTrackBDaysSet()));
-        form.setBlackBeltDays(nomsDe(club.getBlackBeltDaysSet()));
+        form.setTrackBDays(TrainingDays.enCases(club.getTrackBDaysSet()));
+        form.setBlackBeltDays(TrainingDays.enCases(club.getBlackBeltDaysSet()));
         return form;
     }
 

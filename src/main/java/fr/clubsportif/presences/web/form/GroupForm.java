@@ -1,5 +1,6 @@
 package fr.clubsportif.presences.web.form;
 
+import fr.clubsportif.presences.domain.TrainingDays;
 import fr.clubsportif.presences.domain.TrainingGroup;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -36,16 +37,9 @@ public class GroupForm {
      */
     private java.util.List<String> days = new java.util.ArrayList<>();
 
+    /** Les cases cochees, en jours. La conversion est ecrite dans TrainingDays. */
     public java.util.Set<java.time.DayOfWeek> daysAsSet() {
-        java.util.Set<java.time.DayOfWeek> jours = new java.util.LinkedHashSet<>();
-        for (String nom : days) {
-            for (java.time.DayOfWeek jour : fr.clubsportif.presences.domain.TrainingDays.ALLOWED) {
-                if (jour.name().equals(nom)) {
-                    jours.add(jour);
-                }
-            }
-        }
-        return jours;
+        return TrainingDays.depuisCases(days);
     }
 
     public boolean hasDay(String nom) {
@@ -117,8 +111,7 @@ public class GroupForm {
         form.setResponsibleMonitorId(
                 group.getResponsibleMonitor() == null ? null : group.getResponsibleMonitor().getId());
         form.setActive(group.isActive());
-        form.setDays(new java.util.ArrayList<>(
-                group.getDays().stream().map(Enum::name).toList()));
+        form.setDays(TrainingDays.enCases(group.getDays()));
 
         // Seuls les jours qui ont une exception remplissent ces cases. Les
         // autres restent vides a l'ecran, ce qui se lit « comme le creneau

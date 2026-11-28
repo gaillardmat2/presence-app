@@ -35,40 +35,7 @@
             <input type="hidden" name="retour" th:value="${retourGrade}">
 
             <div class="form-grid">
-                <div class="field">
-                    <label for="beltCategory">Cursus</label>
-                    <select id="beltCategory" name="beltCategory" data-grade="categorie">
-                        <option value="">Non renseigné</option>
-                        <option th:each="c : ${beltCategories}" th:value="${c.name()}"
-                                th:text="${c.label}"
-                                th:selected="${student.beltCategory != null and student.beltCategory.name() == c.name()}">Cursus</option>
-                    </select>
-                    <span class="hint">
-                        Enfant ou adulte : ce n'est pas un âge, c'est la progression suivie.
-                        Laissé sur « non renseigné », les deux listes sont proposées : le
-                        cursus se déduit de la ceinture choisie. Changer de cursus demande de
-                        rechoisir la ceinture — les deux listes n'ont pas d'équivalence, et
-                        personne ne doit deviner à la place du professeur.
-                    </span>
-                </div>
-
-                <div class="field">
-                    <label for="belt">Ceinture</label>
-                    <select id="belt" name="belt" data-grade="ceinture">
-                        <option value="">Aucune</option>
-                        <optgroup label="Enfant" data-grade-groupe="ENFANT">
-                            <option th:each="b : ${beltsEnfant}" th:value="${b.name()}"
-                                    th:text="${b.label}"
-                                    th:selected="${student.belt != null and student.belt.name() == b.name()}">Ceinture</option>
-                        </optgroup>
-                        <optgroup label="Adulte" data-grade-groupe="ADULTE">
-                            <option th:each="b : ${beltsAdulte}" th:value="${b.name()}"
-                                    th:text="${b.label}"
-                                    th:selected="${student.belt != null and student.belt.name() == b.name()}">Ceinture</option>
-                        </optgroup>
-                    </select>
-                    <span class="hint" data-grade="rappel"></span>
-                </div>
+                <th:block th:replace="~{fragments/champs :: grade(${student.beltCategory}, ${student.belt}, 'Ceinture')}"></th:block>
             </div>
 
             <div class="form-actions">

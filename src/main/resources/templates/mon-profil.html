@@ -84,31 +84,8 @@
             <div class="card-head">Mes coordonnées</div>
             <div class="card-body">
                 <div class="form-grid">
-                    <div class="field">
-                        <label for="firstName">Prénom</label>
-                        <input type="text" id="firstName" th:field="*{firstName}" required>
-                        <span class="field-error" th:if="${#fields.hasErrors('firstName')}"
-                              th:errors="*{firstName}"></span>
-                    </div>
-                    <div class="field">
-                        <label for="lastName">Nom</label>
-                        <input type="text" id="lastName" th:field="*{lastName}" required>
-                        <span class="field-error" th:if="${#fields.hasErrors('lastName')}"
-                              th:errors="*{lastName}"></span>
-                    </div>
-                    <div class="field">
-                        <label for="email">Adresse e-mail</label>
-                        <input type="email" id="email" th:field="*{email}" required>
-                        <span class="hint">C'est aussi votre identifiant de connexion.</span>
-                        <span class="field-error" th:if="${#fields.hasErrors('email')}"
-                              th:errors="*{email}"></span>
-                    </div>
-                    <div class="field">
-                        <label for="phone">Téléphone</label>
-                        <input type="tel" id="phone" th:field="*{phone}">
-                        <span class="field-error" th:if="${#fields.hasErrors('phone')}"
-                              th:errors="*{phone}"></span>
-                    </div>
+                    <th:block th:replace="~{fragments/champs :: nom}"></th:block>
+                    <th:block th:replace="~{fragments/champs :: contact('C’est aussi votre identifiant de connexion.')}"></th:block>
                     <!--
                       Le compte de versement. C'est le seul champ de cette fiche
                       que la personne est vraiment la mieux placée pour tenir à

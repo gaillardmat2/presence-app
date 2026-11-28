@@ -43,28 +43,8 @@
             <div class="card-head">Identité</div>
             <div class="card-body">
                 <div class="form-grid">
-                    <div class="field">
-                        <label for="firstName">Prénom</label>
-                        <input type="text" id="firstName" th:field="*{firstName}" required>
-                        <span class="field-error" th:if="${#fields.hasErrors('firstName')}"
-                              th:errors="*{firstName}"></span>
-                    </div>
-                    <div class="field">
-                        <label for="lastName">Nom</label>
-                        <input type="text" id="lastName" th:field="*{lastName}" required>
-                        <span class="field-error" th:if="${#fields.hasErrors('lastName')}"
-                              th:errors="*{lastName}"></span>
-                    </div>
-                    <div class="field">
-                        <label for="email">Adresse e-mail</label>
-                        <input type="email" id="email" th:field="*{email}" required>
-                        <span class="hint">C'est son identifiant de connexion.</span>
-                        <span class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></span>
-                    </div>
-                    <div class="field">
-                        <label for="phone">Téléphone</label>
-                        <input type="tel" id="phone" th:field="*{phone}">
-                    </div>
+                    <th:block th:replace="~{fragments/champs :: nom}"></th:block>
+                    <th:block th:replace="~{fragments/champs :: contact('C’est son identifiant de connexion.')}"></th:block>
                     <!--
                       L'adresse ne sert pas à joindre quelqu'un — le téléphone
                       et le courriel s'en chargent — mais à le nommer dans sa
@@ -115,33 +95,7 @@
                   fiche pour cocher le jour.
                 -->
                 <div class="form-grid" th:if="${monitor == null}">
-                    <div class="field">
-                        <label for="beltCategory">Cursus</label>
-                        <select id="beltCategory" th:field="*{beltCategory}" data-grade="categorie">
-                            <option value="">Non renseigné</option>
-                            <option th:each="c : ${beltCategories}" th:value="${c.name()}"
-                                    th:text="${c.label}">Cursus</option>
-                        </select>
-                        <span class="hint">
-                            Laissé sur « non renseigné », les deux listes sont proposées :
-                            le cursus se déduit de la ceinture choisie.
-                        </span>
-                    </div>
-                    <div class="field">
-                        <label for="belt">Ceinture</label>
-                        <select id="belt" th:field="*{belt}" data-grade="ceinture">
-                            <option value="">Aucune</option>
-                            <optgroup label="Enfant" data-grade-groupe="ENFANT">
-                                <option th:each="b : ${beltsEnfant}" th:value="${b.name()}"
-                                        th:text="${b.label}">Ceinture</option>
-                            </optgroup>
-                            <optgroup label="Adulte" data-grade-groupe="ADULTE">
-                                <option th:each="b : ${beltsAdulte}" th:value="${b.name()}"
-                                        th:text="${b.label}">Ceinture</option>
-                            </optgroup>
-                        </select>
-                        <span class="hint" data-grade="rappel"></span>
-                    </div>
+                    <th:block th:replace="~{fragments/champs :: grade(*{beltCategory}, *{belt}, 'Ceinture')}"></th:block>
                 </div>
             </div>
         </div>
@@ -287,32 +241,7 @@
             <form method="post" style="margin-top: 18px"
                   th:action="@{/admin/moniteurs/{id}/grade(id=${monitor.id}, club=${club.id})}">
                 <div class="form-grid">
-                    <div class="field">
-                        <label for="beltCategory">Cursus</label>
-                        <select id="beltCategory" name="beltCategory" data-grade="categorie">
-                            <option value="">Non renseigné</option>
-                            <option th:each="c : ${beltCategories}" th:value="${c.name()}"
-                                    th:text="${c.label}"
-                                    th:selected="${monitor.beltCategory != null and monitor.beltCategory.name() == c.name()}">Cursus</option>
-                        </select>
-                    </div>
-                    <div class="field">
-                        <label for="belt">Ceinture</label>
-                        <select id="belt" name="belt" data-grade="ceinture">
-                            <option value="">Aucune</option>
-                            <optgroup label="Enfant" data-grade-groupe="ENFANT">
-                                <option th:each="b : ${beltsEnfant}" th:value="${b.name()}"
-                                        th:text="${b.label}"
-                                        th:selected="${monitor.belt != null and monitor.belt.name() == b.name()}">Ceinture</option>
-                            </optgroup>
-                            <optgroup label="Adulte" data-grade-groupe="ADULTE">
-                                <option th:each="b : ${beltsAdulte}" th:value="${b.name()}"
-                                        th:text="${b.label}"
-                                        th:selected="${monitor.belt != null and monitor.belt.name() == b.name()}">Ceinture</option>
-                            </optgroup>
-                        </select>
-                        <span class="hint" data-grade="rappel"></span>
-                    </div>
+                    <th:block th:replace="~{fragments/champs :: grade(${monitor.beltCategory}, ${monitor.belt}, 'Ceinture')}"></th:block>
                 </div>
                 <div class="form-actions">
                     <button class="btn btn-accent" type="submit">Enregistrer le grade</button>

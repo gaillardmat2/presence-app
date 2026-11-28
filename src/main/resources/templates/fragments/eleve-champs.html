@@ -10,18 +10,7 @@
 
 <!-- Prenom, nom, date de naissance. -->
 <div th:fragment="identite" class="form-grid">
-    <div class="field">
-        <label for="firstName">Prénom</label>
-        <input type="text" id="firstName" th:field="*{firstName}" required>
-        <span class="field-error" th:if="${#fields.hasErrors('firstName')}"
-              th:errors="*{firstName}"></span>
-    </div>
-    <div class="field">
-        <label for="lastName">Nom</label>
-        <input type="text" id="lastName" th:field="*{lastName}" required>
-        <span class="field-error" th:if="${#fields.hasErrors('lastName')}"
-              th:errors="*{lastName}"></span>
-    </div>
+    <th:block th:replace="~{fragments/champs :: nom}"></th:block>
     <div class="field">
         <label for="birthDate">Date de naissance</label>
         <input type="date" id="birthDate" th:field="*{birthDate}">
