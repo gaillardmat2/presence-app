@@ -687,6 +687,31 @@
           </table>
         </div>
 
+        <h3 id="classes-parentes">Les classes parentes, sans table</h3>
+        <p>
+          Plusieurs entités ont les mêmes colonnes. Ce qui se répète est écrit une seule fois,
+          dans une classe parente marquée <code>@MappedSuperclass</code>. Une telle classe n'a
+          <strong>pas de table</strong> : ses champs deviennent des colonnes de la table de chaque
+          classe qui en hérite. La base ne voit aucune différence. Chaque classe fille garde son
+          <code>@Table</code> et ce qui lui est propre.
+        </p>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th scope="col">Classe parente</th><th scope="col">Ce qu'elle apporte</th><th scope="col">Classes filles</th></tr></thead>
+            <tbody>
+              <tr><td><code>ImageStockee</code></td><td><code>content_type</code>, <code>data</code> (en <code>bytea</code>, sans <code>@Lob</code>), <code>updated_at</code></td><td><code>MonitorPhoto</code>, <code>StudentPhoto</code>, <code>ClubSignature</code></td></tr>
+              <tr><td><code>JetonAUsageUnique</code></td><td><code>id</code>, <code>token</code>, <code>monitor_id</code>, <code>expires_at</code>, <code>used_at</code>, <code>created_at</code> et <code>isUsable()</code></td><td><code>InvitationToken</code> (ajoute <code>created_by_id</code>), <code>PasswordResetToken</code></td></tr>
+              <tr><td><code>FichierJoint</code></td><td><code>id</code>, <code>file_name</code>, <code>content_type</code>, <code>size_bytes</code>, <code>content</code>, <code>uploaded_at</code>, <code>uploaded_by_id</code> ; la taille lisible (« 248 Ko ») et le type (PDF, image, lisible en ligne), aussi utilisés par les résumés <code>BoardDocumentResume</code> et <code>CashDocumentRepository.Resume</code></td><td><code>BoardDocument</code>, <code>CashDocument</code></td></tr>
+              <tr><td><code>ElementDeCours</code></td><td><code>id</code>, <code>club_id</code>, <code>nom</code>, <code>actif</code>, <code>created_at</code></td><td><code>CoursAttaque</code>, <code>CoursCleFinale</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="section-note">
+          Piège à éviter : déplacer un champ dans une classe parente ne doit changer ni le nom
+          de sa colonne, ni son type, ni ses contraintes. Sinon la validation du schéma refuse le
+          démarrage en production.
+        </p>
+
         <div class="callout attention">
           <span class="label">Migrations</span>
           <p>En production, le schéma vient de <code>db/migration/V1__schema.sql</code> et Hibernate se contente de le <strong>valider</strong> (<code>ddl-auto: validate</code>). Toute modification d'entité doit donc s'accompagner d'une nouvelle migration, sinon le démarrage échoue. <code>V2__photo_de_profil.sql</code> ajoute <code>monitor.photo_updated_at</code> et la table <code>monitor_photo</code> ; <code>V3__statistiques_tous_groupes.sql</code> ajoute <code>monitor.stats_all_groups</code> ; <code>V4__journal_de_compte.sql</code> crée la table <code>account_event</code> ; <code>V5__notifications_vues.sql</code> ajoute <code>monitor.notifications_seen_at</code> ; <code>V6__clubs_multiples.sql</code> sort le rattachement de <code>monitor</code> pour le porter dans <code>club_membership</code> ; <code>V7__sauvegardes.sql</code> crée la table <code>backup</code> ; <code>V8__temps_preste.sql</code> ajoute <code>monitor_attendance.minutes</code> ; <code>V9__jours_d_entrainement.sql</code> ajoute <code>training_days</code> sur <code>training_group</code>, <code>student</code> et <code>club_membership</code> ; <code>V10__photo_eleve.sql</code> crée <code>student_photo</code> ;
@@ -2319,6 +2344,7 @@
               <tr><td>Prénom et nom</td><td>fragment <code>nom</code> de <code>templates/fragments/champs.html</code></td><td>fiche moniteur, fiche élève (moniteur et administration), Mon profil</td></tr>
               <tr><td>Adresse e-mail et téléphone</td><td>fragment <code>contact(aide)</code> de <code>champs.html</code></td><td>fiche moniteur, Mon profil — seule la phrase d'aide change</td></tr>
               <tr><td>Les listes cursus et ceinture</td><td>fragment <code>grade(categorie, ceinture, libelle)</code> de <code>champs.html</code></td><td>création d'un moniteur, création d'un élève, carte « Grade » de l'élève et du moniteur</td></tr>
+              <tr><td>Colonnes communes à plusieurs entités</td><td>classes parentes <code>ImageStockee</code>, <code>JetonAUsageUnique</code>, <code>FichierJoint</code>, <code>ElementDeCours</code></td><td>photos et signature, liens d'invitation et de mot de passe, documents du CA et pièces comptables, attaques et clés finales — voir <a href="#classes-parentes">Les classes parentes</a></td></tr>
               <tr><td>Cases à cocher ⇄ jours</td><td><code>TrainingDays.depuisCases</code> et <code>TrainingDays.enCases</code></td><td>fiches club, groupe, moniteur et élève (<code>ClubForm</code>, <code>GroupForm</code>, <code>MonitorForm</code>, <code>StudentForm</code>)</td></tr>
               <tr><td>Le logo des pages sans menu</td><td>fragment <code>logo</code> de <code>layout.html</code></td><td>connexion, inscription, mot de passe, hors ligne</td></tr>
               <tr><td>La barre des pages publiques</td><td>fragment <code>entetePublic</code></td><td>répondre à un sondage, merci, sondage indisponible</td></tr>

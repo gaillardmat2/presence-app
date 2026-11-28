@@ -1,11 +1,11 @@
 package fr.clubsportif.presences.repository;
 
 import fr.clubsportif.presences.domain.BoardCategory;
+import fr.clubsportif.presences.domain.FichierJoint;
 import fr.clubsportif.presences.domain.Monitor;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.Set;
 
 /**
  * Une ligne de la liste du depot : tout sauf les octets du fichier.
@@ -24,10 +24,6 @@ public record BoardDocumentResume(Long id,
                                   String notes,
                                   Instant uploadedAt,
                                   Monitor uploadedBy) {
-
-    /** Ce que le navigateur sait afficher sans telecharger. */
-    private static final Set<String> LISIBLES = Set.of(
-            "application/pdf", "image/png", "image/jpeg", "image/webp", "text/plain");
 
     // Les gabarits lisent des getX()/isX(), pas l'accesseur canonique d'un record.
     public Long getId() {
@@ -67,16 +63,11 @@ public record BoardDocumentResume(Long id,
     }
 
     public boolean isLisibleEnLigne() {
-        return contentType != null && LISIBLES.contains(contentType.toLowerCase());
+        return FichierJoint.estLisibleEnLigne(contentType);
     }
 
+    /** « 248 Ko », « 1,4 Mo » : le calcul est ecrit dans FichierJoint. */
     public String getTailleLabel() {
-        if (sizeBytes < 1024) {
-            return sizeBytes + " o";
-        }
-        if (sizeBytes < 1024 * 1024) {
-            return Math.round(sizeBytes / 1024f) + " Ko";
-        }
-        return String.format("%.1f Mo", sizeBytes / (1024f * 1024f)).replace('.', ',');
+        return FichierJoint.tailleLisible(sizeBytes);
     }
 }

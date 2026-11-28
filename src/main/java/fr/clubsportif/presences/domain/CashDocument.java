@@ -2,8 +2,6 @@ package fr.clubsportif.presences.domain;
 
 import jakarta.persistence.*;
 
-import java.time.Instant;
-
 /**
  * Une piece justificative : la facture, le ticket, l'extrait qui prouve un
  * mouvement.
@@ -24,65 +22,13 @@ import java.time.Instant;
  */
 @Entity
 @Table(name = "cash_document")
-public class CashDocument {
-
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+public class CashDocument extends FichierJoint {
 
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "entry_id", nullable = false)
     private CashEntry entry;
 
-    @Column(name = "file_name", nullable = false, length = 200)
-    private String fileName;
-
-    @Column(name = "content_type", nullable = false, length = 100)
-    private String contentType;
-
-    @Column(name = "size_bytes", nullable = false)
-    private long sizeBytes;
-
-    @Column(name = "content", nullable = false)
-    private byte[] content;
-
-    @Column(name = "uploaded_at", nullable = false)
-    private Instant uploadedAt = Instant.now();
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "uploaded_by_id")
-    private Monitor uploadedBy;
-
-    public boolean isPdf() {
-        return "application/pdf".equalsIgnoreCase(contentType);
-    }
-
-    /** Une image s'affiche dans la page ; un PDF s'ouvre a cote. */
-    public boolean isImage() {
-        return contentType != null && contentType.toLowerCase().startsWith("image/");
-    }
-
-    /** « 248 ko », « 1,4 Mo » — la taille telle qu'on la lit, pas en octets. */
-    public String getSizeLabel() {
-        if (sizeBytes < 1024) {
-            return sizeBytes + " o";
-        }
-        if (sizeBytes < 1024 * 1024) {
-            return (sizeBytes / 1024) + " ko";
-        }
-        long dixiemes = (sizeBytes * 10) / (1024 * 1024);
-        return (dixiemes / 10) + "," + (dixiemes % 10) + " Mo";
-    }
-
     // ----------------------------------------------------------- accesseurs
-
-    public Long getId() {
-        return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
 
     public CashEntry getEntry() {
         return entry;
@@ -92,51 +38,4 @@ public class CashDocument {
         this.entry = entry;
     }
 
-    public String getFileName() {
-        return fileName;
-    }
-
-    public void setFileName(String fileName) {
-        this.fileName = fileName;
-    }
-
-    public String getContentType() {
-        return contentType;
-    }
-
-    public void setContentType(String contentType) {
-        this.contentType = contentType;
-    }
-
-    public long getSizeBytes() {
-        return sizeBytes;
-    }
-
-    public void setSizeBytes(long sizeBytes) {
-        this.sizeBytes = sizeBytes;
-    }
-
-    public byte[] getContent() {
-        return content;
-    }
-
-    public void setContent(byte[] content) {
-        this.content = content;
-    }
-
-    public Instant getUploadedAt() {
-        return uploadedAt;
-    }
-
-    public void setUploadedAt(Instant uploadedAt) {
-        this.uploadedAt = uploadedAt;
-    }
-
-    public Monitor getUploadedBy() {
-        return uploadedBy;
-    }
-
-    public void setUploadedBy(Monitor uploadedBy) {
-        this.uploadedBy = uploadedBy;
-    }
 }

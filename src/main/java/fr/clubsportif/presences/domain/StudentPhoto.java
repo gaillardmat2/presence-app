@@ -5,8 +5,6 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-import java.time.Instant;
-
 /**
  * Photo d'un eleve, stockee en base.
  *
@@ -17,28 +15,12 @@ import java.time.Instant;
  */
 @Entity
 @Table(name = "student_photo")
-public class StudentPhoto {
+public class StudentPhoto extends ImageStockee {
 
     /** Identifiant de l'eleve : cle primaire partagee. */
     @Id
     @Column(name = "student_id")
     private Long studentId;
-
-    @Column(name = "content_type", nullable = false, length = 60)
-    private String contentType;
-
-    /**
-     * Octets de l'image, en JPEG recadre.
-     *
-     * Volontairement SANS @Lob : sur PostgreSQL, Hibernate traduirait un
-     * {@code @Lob byte[]} en {@code oid}, et la validation du schema echouerait
-     * au demarrage — l'incident du 4 septembre.
-     */
-    @Column(name = "data", nullable = false)
-    private byte[] data;
-
-    @Column(name = "updated_at", nullable = false)
-    private Instant updatedAt = Instant.now();
 
     // ----------------------------------------------------------- accesseurs
 
@@ -50,27 +32,4 @@ public class StudentPhoto {
         this.studentId = studentId;
     }
 
-    public String getContentType() {
-        return contentType;
-    }
-
-    public void setContentType(String contentType) {
-        this.contentType = contentType;
-    }
-
-    public byte[] getData() {
-        return data;
-    }
-
-    public void setData(byte[] data) {
-        this.data = data;
-    }
-
-    public Instant getUpdatedAt() {
-        return updatedAt;
-    }
-
-    public void setUpdatedAt(Instant updatedAt) {
-        this.updatedAt = updatedAt;
-    }
 }

@@ -1,5 +1,6 @@
 package fr.clubsportif.presences.repository;
 
+import fr.clubsportif.presences.domain.FichierJoint;
 import fr.clubsportif.presences.domain.CashDocument;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -54,24 +55,16 @@ public interface CashDocumentRepository extends JpaRepository<CashDocument, Long
 
         /** Une image s'affiche dans la page ; un PDF s'ouvre a cote. */
         default boolean isImage() {
-            return getContentType() != null && getContentType().toLowerCase().startsWith("image/");
+            return FichierJoint.estImage(getContentType());
         }
 
         default boolean isPdf() {
-            return "application/pdf".equalsIgnoreCase(getContentType());
+            return FichierJoint.estPdf(getContentType());
         }
 
-        /** « 248 ko », « 1,4 Mo » — la taille telle qu'on la lit, pas en octets. */
+        /** « 248 Ko », « 1,4 Mo » : le calcul est ecrit dans FichierJoint. */
         default String getSizeLabel() {
-            long taille = getSizeBytes();
-            if (taille < 1024) {
-                return taille + " o";
-            }
-            if (taille < 1024 * 1024) {
-                return (taille / 1024) + " ko";
-            }
-            long dixiemes = (taille * 10) / (1024 * 1024);
-            return (dixiemes / 10) + "," + (dixiemes % 10) + " Mo";
+            return FichierJoint.tailleLisible(getSizeBytes());
         }
     }
 }

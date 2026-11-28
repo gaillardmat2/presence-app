@@ -7,8 +7,6 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-import java.time.Instant;
-
 /**
  * Signature manuscrite d'un club, stockee en base.
  *
@@ -24,7 +22,7 @@ import java.time.Instant;
  */
 @Entity
 @Table(name = "club_signature")
-public class ClubSignature {
+public class ClubSignature extends ImageStockee {
 
     /**
      * Cle technique. Le club n'est pas la cle primaire : la sauvegarde et la
@@ -37,15 +35,6 @@ public class ClubSignature {
     /** Une signature par club. */
     @Column(name = "club_id", nullable = false, unique = true)
     private Long clubId;
-
-    @Column(name = "content_type", nullable = false, length = 60)
-    private String contentType;
-
-    @Column(name = "data", nullable = false)
-    private byte[] data;
-
-    @Column(name = "updated_at", nullable = false)
-    private Instant updatedAt = Instant.now();
 
     // ----------------------------------------------------------- accesseurs
 
@@ -65,27 +54,4 @@ public class ClubSignature {
         this.clubId = clubId;
     }
 
-    public String getContentType() {
-        return contentType;
-    }
-
-    public void setContentType(String contentType) {
-        this.contentType = contentType;
-    }
-
-    public byte[] getData() {
-        return data;
-    }
-
-    public void setData(byte[] data) {
-        this.data = data;
-    }
-
-    public Instant getUpdatedAt() {
-        return updatedAt;
-    }
-
-    public void setUpdatedAt(Instant updatedAt) {
-        this.updatedAt = updatedAt;
-    }
 }
