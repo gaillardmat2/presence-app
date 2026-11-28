@@ -64,42 +64,7 @@
     <div class="card section">
         <div class="card-head">Où est l'argent</div>
         <div class="card-body">
-            <div class="table-wrap">
-                <table>
-                    <thead>
-                    <tr>
-                        <th></th>
-                        <th style="text-align: right">1<sup>er</sup> janvier</th>
-                        <th style="text-align: right">Mouvements</th>
-                        <th style="text-align: right">Solde</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    <tr>
-                        <td>Banque</td>
-                        <td class="num" style="text-align: right" th:text="${soldes.ouvertureBanque}">0,00</td>
-                        <td class="num" style="text-align: right" th:text="${soldes.mouvementsBanque}">0,00</td>
-                        <td class="num" style="text-align: right" th:text="${soldes.clotureBanque}">0,00</td>
-                    </tr>
-                    <tr>
-                        <td>Caisse</td>
-                        <td class="num" style="text-align: right" th:text="${soldes.ouvertureCaisse}">0,00</td>
-                        <td class="num" style="text-align: right" th:text="${soldes.mouvementsCaisse}">0,00</td>
-                        <td class="num" style="text-align: right" th:text="${soldes.clotureCaisse}">0,00</td>
-                    </tr>
-                    </tbody>
-                    <tfoot>
-                    <tr>
-                        <td><strong>Total</strong></td>
-                        <td class="num" style="text-align: right" th:text="${soldes.ouvertureTotal}">0,00</td>
-                        <td class="num" style="text-align: right" th:text="${soldes.mouvementsTotal}">0,00</td>
-                        <td class="num" style="text-align: right"
-                            th:classappend="${soldes.decouvert} ? 'montant-depense' : 'montant-recette'"
-                            th:text="${soldes.clotureTotal}">0,00</td>
-                    </tr>
-                    </tfoot>
-                </table>
-            </div>
+            <div th:replace="~{compta/soldes :: tableau}"></div>
 
             <p class="hint" th:if="${soldes.ouvertureSaisie}" style="margin: 12px 0 0">
                 La colonne de droite est un solde réel, au dernier mouvement inscrit.

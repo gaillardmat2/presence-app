@@ -878,39 +878,17 @@ public class ComptaBankController {
     // -------------------------------------------------------------- outils
 
     private void contexte(Model model, Club club, List<Club> clubs, int annee) {
-        model.addAttribute("club", club);
-        model.addAttribute("clubs", clubs);
-        model.addAttribute("plusieursClubs", clubs.size() > 1);
+        ChoixDuClub.dansLaPage(model, club, clubs);
         model.addAttribute("annee", annee);
         model.addAttribute("annees", exercices());
     }
 
     private List<Club> clubsVisibles() {
-        List<Club> visibles = new ArrayList<>();
-        for (Club club : clubService.allClubs()) {
-            if (guard.canAccessClub(club.getId())) {
-                visibles.add(club);
-            }
-        }
-        return visibles;
+        return ChoixDuClub.visibles(clubService.allClubs(), guard::canAccessClub);
     }
 
     private Club clubChoisi(List<Club> clubs, Long demande) {
-        if (demande != null) {
-            for (Club club : clubs) {
-                if (demande.equals(club.getId())) {
-                    return club;
-                }
-            }
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Ce club ne vous est pas accessible");
-        }
-        Long actif = currentUser.requirePrincipal().getClubId();
-        for (Club club : clubs) {
-            if (club.getId().equals(actif)) {
-                return club;
-            }
-        }
-        return clubs.get(0);
+        return ChoixDuClub.choisir(clubs, demande, currentUser.requirePrincipal().getClubId());
     }
 
     /**

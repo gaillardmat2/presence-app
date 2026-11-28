@@ -413,41 +413,16 @@ public class CoursController {
     // --------------------------------------------------------------- outils
 
     private void contexte(Model model, Club club, List<Club> clubs) {
-        model.addAttribute("club", club);
-        model.addAttribute("clubs", clubs);
-        model.addAttribute("plusieursClubs", clubs.size() > 1);
+        ChoixDuClub.dansLaPage(model, club, clubs);
     }
 
     /** Les clubs ou le module Cours a ete ouvert a cette personne. */
     private List<Club> clubsVisibles() {
-        List<Club> visibles = new ArrayList<>();
-        for (Club club : clubService.allClubs()) {
-            if (guard.canUseCours(club.getId())) {
-                visibles.add(club);
-            }
-        }
-        return visibles;
+        return ChoixDuClub.visibles(clubService.allClubs(), guard::canUseCours);
     }
 
     private Club clubChoisi(List<Club> clubs, Long demande) {
-        if (clubs.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Le module Cours ne vous est pas ouvert");
-        }
-        if (demande != null) {
-            for (Club club : clubs) {
-                if (demande.equals(club.getId())) {
-                    return club;
-                }
-            }
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Ce club ne vous est pas accessible");
-        }
-        Long actif = currentUser.requirePrincipal().getClubId();
-        for (Club club : clubs) {
-            if (club.getId().equals(actif)) {
-                return club;
-            }
-        }
-        return clubs.get(0);
+        return ChoixDuClub.choisir(clubs, demande, currentUser.requirePrincipal().getClubId());
     }
 
     /** Un club ou l'on a le droit d'ecrire le programme. Leve sinon. */

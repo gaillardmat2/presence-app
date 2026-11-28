@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<!--
+  Le solde d'ouverture et les soldes de l'exercice : les morceaux de page que
+  plusieurs ecrans de la comptabilite affichent a l'identique (tableau de bord,
+  ecran Ouverture, onglet Parametre). Ecrits une fois ici, inclus la-bas.
+
+  Variables attendues dans la page : club, annee, soldes (tableau),
+  ecartOuverture et ecartOuvertureLabel (ecart), ouverture (formulaire).
+-->
+<body>
+
+<!-- Banque, caisse et total : 1er janvier, mouvements, solde. -->
+<div th:fragment="tableau" class="table-wrap">
+    <table>
+        <thead>
+        <tr>
+            <th></th>
+            <th style="text-align: right">1<sup>er</sup> janvier</th>
+            <th style="text-align: right">Mouvements</th>
+            <th style="text-align: right">Solde</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr>
+            <td>Banque</td>
+            <td class="num" style="text-align: right" th:text="${soldes.ouvertureBanque}">0,00</td>
+            <td class="num" style="text-align: right" th:text="${soldes.mouvementsBanque}">0,00</td>
+            <td class="num" style="text-align: right" th:text="${soldes.clotureBanque}">0,00</td>
+        </tr>
+        <tr>
+            <td>Caisse</td>
+            <td class="num" style="text-align: right" th:text="${soldes.ouvertureCaisse}">0,00</td>
+            <td class="num" style="text-align: right" th:text="${soldes.mouvementsCaisse}">0,00</td>
+            <td class="num" style="text-align: right" th:text="${soldes.clotureCaisse}">0,00</td>
+        </tr>
+        </tbody>
+        <tfoot>
+        <tr>
+            <td><strong>Total</strong></td>
+            <td class="num" style="text-align: right" th:text="${soldes.ouvertureTotal}">0,00</td>
+            <td class="num" style="text-align: right" th:text="${soldes.mouvementsTotal}">0,00</td>
+            <td class="num" style="text-align: right"
+                th:classappend="${soldes.decouvert} ? 'montant-depense' : 'montant-recette'"
+                th:text="${soldes.clotureTotal}">0,00</td>
+        </tr>
+        </tfoot>
+    </table>
+</div>
+
+<!-- L'ouverture doit egaler la cloture de l'exercice precedent. -->
+<th:block th:fragment="ecart">
+    <div class="flash flash-error" th:if="${ecartOuverture != null and ecartOuverture != 0}">
+        <strong>Les deux exercices ne se tiennent pas.</strong>
+        La clôture de <span th:text="${annee - 1}">2025</span> et cette ouverture diffèrent de
+        <strong th:text="${ecartOuvertureLabel}">12,34</strong> EUR.
+        Soit un mouvement manque à l'exercice précédent, soit ce solde a été saisi de travers.
+    </div>
+    <div class="flash flash-ok" th:if="${ecartOuverture != null and ecartOuverture == 0}">
+        Cette ouverture correspond exactement à la clôture de
+        <span th:text="${annee - 1}">2025</span>. Les deux exercices se tiennent.
+    </div>
+</th:block>
+
+<!--
+  Le formulaire du solde d'ouverture, et les boutons Reprendre / Supprimer.
+  retour : ou revenir apres l'enregistrement (« parametres »), ou null pour
+  l'ecran Ouverture lui-meme.
+-->
+<th:block th:fragment="formulaire(retour)">
+    <form method="post" th:action="@{/compta/ouverture}" class="form-grid">
+        <input type="hidden" name="club" th:value="${club.id}">
+        <input type="hidden" name="annee" th:value="${annee}">
+        <input type="hidden" name="retour" th:if="${retour != null}" th:value="${retour}">
+
+        <div class="field">
+            <label for="banque">Banque (EUR)</label>
+            <input id="banque" name="banque" inputmode="decimal" required
+                   th:value="${ouverture != null} ? ${ouverture.bankLabel} : '0,00'"
+                   placeholder="3412,55">
+            <span class="hint">Le solde lu sur le premier extrait de l'année.</span>
+        </div>
+        <div class="field">
+            <label for="caisse">Caisse (EUR)</label>
+            <input id="caisse" name="caisse" inputmode="decimal" required
+                   th:value="${ouverture != null} ? ${ouverture.cashLabel} : '0,00'"
+                   placeholder="50,00">
+            <span class="hint">L'espèce réellement en boîte au 1<sup>er</sup> janvier.</span>
+        </div>
+        <div class="field full">
+            <label for="note">D'où vient le chiffre</label>
+            <input id="note" name="note" maxlength="500"
+                   th:value="${ouverture != null and ouverture.note != null} ? ${ouverture.note} : ''"
+                   placeholder="Extrait ING n° 1 du 02/01/2026, et comptage de la caisse">
+            <span class="hint">
+                Facultatif, mais c'est ce qui permettra de refaire le raisonnement dans
+                deux ans.
+            </span>
+        </div>
+
+        <div class="form-actions">
+            <button class="btn btn-accent" type="submit">Enregistrer</button>
+        </div>
+    </form>
+
+    <!--
+      Reprendre la clôture précédente plutôt que la retaper : le chiffre
+      existe déjà, et le recopier à la main n'ajoute qu'une occasion de
+      se tromper.
+    -->
+    <div class="form-actions section">
+        <form method="post" th:action="@{/compta/ouverture/reprendre}" class="inline">
+            <input type="hidden" name="club" th:value="${club.id}">
+            <input type="hidden" name="annee" th:value="${annee}">
+            <input type="hidden" name="retour" th:if="${retour != null}" th:value="${retour}">
+            <button class="btn btn-outline" type="submit"
+                    th:text="|Reprendre la clôture de ${annee - 1}|">Reprendre la clôture</button>
+        </form>
+        <form method="post" th:action="@{/compta/ouverture/supprimer}" class="inline"
+              th:if="${ouverture != null}"
+              data-confirmer="Supprimer le solde d'ouverture de cet exercice ?">
+            <input type="hidden" name="club" th:value="${club.id}">
+            <input type="hidden" name="annee" th:value="${annee}">
+            <input type="hidden" name="retour" th:if="${retour != null}" th:value="${retour}">
+            <button class="btn btn-ghost" type="submit">Supprimer</button>
+        </form>
+    </div>
+</th:block>
+
+</body>
+</html>

@@ -526,13 +526,7 @@ public class ComptaController {
 
     /** Les clubs dont la personne peut voir la comptabilite. */
     private List<Club> clubsVisibles() {
-        List<Club> visibles = new ArrayList<>();
-        for (Club club : clubService.allClubs()) {
-            if (guard.canAccessClub(club.getId())) {
-                visibles.add(club);
-            }
-        }
-        return visibles;
+        return ChoixDuClub.visibles(clubService.allClubs(), guard::canAccessClub);
     }
 
     /**
@@ -541,21 +535,7 @@ public class ComptaController {
      * remplace : la personne doit savoir qu'elle regarde un autre livre.
      */
     private Club clubChoisi(List<Club> clubs, Long demande) {
-        if (demande != null) {
-            for (Club club : clubs) {
-                if (demande.equals(club.getId())) {
-                    return club;
-                }
-            }
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Ce club ne vous est pas accessible");
-        }
-        Long actif = currentUser.requirePrincipal().getClubId();
-        for (Club club : clubs) {
-            if (club.getId().equals(actif)) {
-                return club;
-            }
-        }
-        return clubs.get(0);
+        return ChoixDuClub.choisir(clubs, demande, currentUser.requirePrincipal().getClubId());
     }
 
     /** L'exercice demande, borne au raisonnable : l'annee en cours a defaut. */

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<!--
+  Les champs de la fiche eleve communs aux deux formulaires : celui du moniteur
+  (eleves/formulaire.html) et celui de l'administration
+  (admin/eleve-formulaire.html). A inclure DANS un formulaire th:object="${studentForm}" :
+  les champs *{...} visent cet objet.
+-->
+<body>
+
+<!-- Prenom, nom, date de naissance. -->
+<div th:fragment="identite" class="form-grid">
+    <div class="field">
+        <label for="firstName">Prénom</label>
+        <input type="text" id="firstName" th:field="*{firstName}" required>
+        <span class="field-error" th:if="${#fields.hasErrors('firstName')}"
+              th:errors="*{firstName}"></span>
+    </div>
+    <div class="field">
+        <label for="lastName">Nom</label>
+        <input type="text" id="lastName" th:field="*{lastName}" required>
+        <span class="field-error" th:if="${#fields.hasErrors('lastName')}"
+              th:errors="*{lastName}"></span>
+    </div>
+    <div class="field">
+        <label for="birthDate">Date de naissance</label>
+        <input type="date" id="birthDate" th:field="*{birthDate}">
+    </div>
+</div>
+
+<!-- Responsable legal et telephones : quatre champs de la grille « Coordonnees ». -->
+<th:block th:fragment="responsable">
+    <div class="field">
+        <label for="guardianName">Responsable légal</label>
+        <input type="text" id="guardianName" th:field="*{guardianName}"
+               placeholder="Prénom et nom du parent">
+    </div>
+    <div class="field">
+        <label for="guardianPhone">Téléphone du responsable</label>
+        <input type="tel" id="guardianPhone" th:field="*{guardianPhone}">
+    </div>
+    <div class="field">
+        <label for="guardianEmail">E-mail du responsable</label>
+        <input type="email" id="guardianEmail" th:field="*{guardianEmail}">
+        <span class="field-error" th:if="${#fields.hasErrors('guardianEmail')}"
+              th:errors="*{guardianEmail}"></span>
+    </div>
+    <div class="field">
+        <label for="studentPhone">Téléphone de l'élève</label>
+        <input type="tel" id="studentPhone" th:field="*{studentPhone}">
+    </div>
+</th:block>
+
+</body>
+</html>

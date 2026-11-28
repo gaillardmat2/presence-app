@@ -444,6 +444,7 @@
         <li><a href="#modules">Les quatre modules</a></li>
         <li><a href="#comptabilite">Comptabilité</a></li>
         <li><a href="#navigation">La navigation</a></li>
+        <li><a href="#partage">Écrit une fois, utilisé partout</a></li>
         <li><a href="#classeurs">Les classeurs Excel calculent eux-mêmes</a></li>
         <li><a href="#erreurs">Quand quelque chose ne va pas</a></li>
         <li><a href="#securite">Sécurité et rôles</a></li>
@@ -2293,6 +2294,28 @@
           <code>NavigationTest</code> verrouille les promesses : un moniteur ne voit ni
           administration ni comptabilité, le système reste réservé à l'administrateur système, et ni
           une adresse ni un libellé n'apparaît deux fois dans le menu le plus complet.
+        </p>
+      </section>
+
+      <section id="partage">
+        <h2 class="section">Écrit une fois, utilisé partout</h2>
+        <p class="section-note">Novembre 2026 : ce qui existait en plusieurs copies n'en a plus qu'une. Corriger à un endroit corrige partout.</p>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th scope="col">Quoi</th><th scope="col">Où</th><th scope="col">Utilisé par</th></tr></thead>
+            <tbody>
+              <tr><td>Le menu (contenu)</td><td><code>web/Navigation.java</code></td><td>colonne, panneau téléphone, sous-navigation, tuiles de l'accueil</td></tr>
+              <tr><td>Le choix du club affiché</td><td><code>web/ChoixDuClub.java</code></td><td>comptabilité, banque, cours, sondages — seule la règle « à quels clubs a-t-on droit » reste propre à chaque écran</td></tr>
+              <tr><td>La fenêtre d'erreur</td><td><code>static/js/erreur.js</code>, <code>GlobalErrorAdvice</code></td><td>toutes les pages</td></tr>
+              <tr><td>Soldes, écart d'ouverture, formulaire d'ouverture</td><td><code>templates/compta/soldes.html</code></td><td>tableau de bord, écran Ouverture, onglet Paramètre</td></tr>
+              <tr><td>Identité et responsable d'un élève</td><td><code>templates/fragments/eleve-champs.html</code></td><td>fiche élève du moniteur et de l'administration</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Règle pour la suite : avant de recopier un bloc d'une page ou d'une classe à une autre,
+          le mettre dans un fragment Thymeleaf (<code>th:fragment</code> / <code>th:replace</code>) ou
+          une méthode partagée, et l'inclure aux deux endroits.
         </p>
       </section>
 
